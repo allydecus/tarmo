@@ -2698,17 +2698,25 @@ function efHTML(){
     ${det('efHow',tr('How it’s worked out'),`<p class="small">${tr('Each dot is an easy or long run of 20 minutes or more: your average speed in metres a minute divided by your average heart rate. The line is the trend. Heat, hills and wind lower it on the day, so look at the trend, not one run.')}</p>`)}</div>`;
 }
 function decOf(r){const v=r.icuDec??r.an?.dec;if(v!=null&&isFinite(+v))return +v;return r.an?.dur?.pct!=null?100-r.an.dur.pct:null}
+/* decoupling as a line: one point per long run, the 5% target dashed, points above it in red */
+function decLineSVG(L,val,lab,tip,act){
+  const W=330,H=120,pl=30,pr=10,pt=10,pb=10, vs=L.map(val), lo=Math.min(-2,...vs)-1, hi=Math.max(8,...vs)+1;
+  const X=i=>pl+(L.length>1?i/(L.length-1):0.5)*(W-pl-pr), Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  const tick=v=>`<text x="${pl-5}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--mut)">${v}%</text>`;
+  return `<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(lab)}"${scrubA(W,H,L.map((r,i)=>[X(i),tip(r),Y(val(r))]))}>
+    <line x1="${pl}" x2="${W-pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)"/>${tick(0)}
+    <line x1="${pl}" x2="${W-pr}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/>${tick(5)}
+    ${L.length>1?`<polyline points="${L.map((r,i)=>X(i).toFixed(1)+','+Y(val(r)).toFixed(1)).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>`:''}
+    ${L.map((r,i)=>`<g data-act="${act}" data-id="${esc(r.id)}" style="cursor:pointer"><circle cx="${X(i).toFixed(1)}" cy="${Y(val(r)).toFixed(1)}" r="9" fill="transparent"/><circle cx="${X(i).toFixed(1)}" cy="${Y(val(r)).toFixed(1)}" r="4" fill="${val(r)>5?'var(--brand)':'var(--fg)'}"/></g>`).join('')}</svg>`;
+}
 function decHTML(){
-  const L=runReviews().filter(r=>+r.durationSec>=3600&&decOf(r)!=null).sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+  const L=runReviews().filter(r=>+r.durationSec>=3600&&decOf(r)!=null).sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
   if(!L.length)return null;
-  const mx=Math.max(10,...L.map(r=>Math.abs(decOf(r)))), W=330,H=110,pt=14,bw=(W-10)/8-8, Y=v=>pt+(1-Math.max(0,v)/mx)*(H-pt-4), last=L[L.length-1], lv=decOf(last);
-  const bars=L.map((r,i)=>{const v=decOf(r),y=Y(v);return `<g data-act="hist" data-id="${esc(r.id)}" style="cursor:pointer"><title>${esc(fmtDate(r.date,{day:'numeric',month:'short'})+': '+v.toFixed(1)+'%')}</title><rect x="${(5+i*(bw+8)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(3,H-4-y).toFixed(1)}" rx="3" fill="${v>5?'var(--brand)':'var(--mut)'}"/></g>`}).join('');
+  const lv=decOf(L[L.length-1]);
   return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Decoupling · long runs'))}"><p class="lbl">${tr('Decoupling · long runs')}</p>
-    <svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long runs'))}"${scrubA(W,H,L.map((r,i)=>[5+i*(bw+8)+bw/2,`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}
-${decOf(r).toFixed(1)}% · ${fmtKm(+r.distanceKm||0)} km
-${tr('Tap to open')}`,null]))}><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>${bars}</svg>
-    <p class="mline">${tr('Last long run')}: <b>${lv.toFixed(1)}%</b>. ${lv<=5?tr('Your heart rate stayed level with your pace.'):tr('Your heart rate rose while your pace held or dropped. Heat, fuelling or tiredness can all do this.')} ${L.some(r=>decOf(r)>5)?tr('Runs above 5% are in red.'):''}</p>
-    ${det('decHow',tr('What decoupling means'),`<p class="small">${tr('It compares your pace for each heartbeat in the first and second halves of a run. Under 5% on a steady long run is a sign of good aerobic endurance. Tap a bar to open that run.')}</p>`)}</div>`;
+    ${decLineSVG(L,decOf,tr('Heart rate drift on your last long runs'),r=>`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}\n${decOf(r).toFixed(1)}% · ${fmtKm(+r.distanceKm||0)} km\n${tr('Tap to open')}`,'hist')}
+    <p class="mline">${tr('Last long run')}: <b>${lv.toFixed(1)}%</b>. ${lv<0?tr('Below zero means you finished more efficiently than you started, as on a progression run or a cool start.'):lv<=5?tr('Your heart rate stayed level with your pace.'):tr('Your heart rate rose while your pace held or dropped. Heat, fuelling or tiredness can all do this.')} ${tr('The dashed line is the 5% target; runs above it are in red.')}</p>
+    ${det('decHow',tr('What decoupling means'),`<p class="small">${tr('It compares your pace for each heartbeat in the first and second halves of a run. Under 5% on a steady long run is a sign of good aerobic endurance. Tap a point to open that run.')}</p>`)}</div>`;
 }
 function curveWin(from,to){const o={};runReviews().filter(r=>r.date>=from&&r.date<to&&r.an?.curve?.f).forEach(r=>{for(const [L,p] of Object.entries(r.an.curve.f))if(!o[L]||p<o[L])o[L]=p});return o}
 const durL=x=>x<3600?Math.round(x/60)+'′':'60′';
@@ -2732,7 +2740,12 @@ ${tr('6 weeks before')} ${fmtClock(Math.round(B[x]))}/km`,sy(A[x])]))}>${yt}${pl
 function csModel(){
   const C=curveData(90);if(!C)return null;const P=[180,300,600,1200].filter(t=>C.out.f[t]).map(t=>[t,t*1000/C.out.f[t]]);
   if(P.length<3)return null;const mx=avg(P.map(p=>p[0])),my=avg(P.map(p=>p[1]));let a=0,b=0;P.forEach(([x,y])=>{a+=(x-mx)**2;b+=(x-mx)*(y-my)});
-  const cs=b/a, dp=my-cs*mx; if(!(cs>2.4&&cs<7&&dp>60&&dp<700))return null; return {cs,dp,pace:1000/cs};
+  const cs=b/a, dp=my-cs*mx; if(!(cs>2.4&&cs<7))return null;
+  /* checks: critical speed must be slower than every best effort it came from, the line must fit each point within 6%,
+     and it can't be quicker than your predicted 5K pace (a 5K is run above critical speed) */
+  let p5=null;try{const R=racePredict(90),o=R&&R.out.find(x=>x.D===5000);if(o)p5=o.sec/5}catch(e){}
+  const bad=dp<60||dp>700||P.some(([t,d])=>cs>=d/t)||P.some(([t,d])=>Math.abs(dp+cs*t-d)/d>0.06)||(p5&&1000/cs<p5);
+  return bad?{bad:true}:{cs,dp,pace:1000/cs};
 }
 function reserveRun(M){
   const from=addDays(today(),-28);
@@ -2750,7 +2763,9 @@ function reserveRun(M){
   return null;
 }
 function csHTML(){
-  const M=csModel();if(!M)return null;const X=reserveRun(M);
+  const M=csModel();if(!M)return null;
+  if(M.bad)return `<div class="panel stack small mchart"><p class="lbl">${tr('Critical speed and reserve')}</p><p class="mline">${tr('Your best efforts from the last 90 days don’t fit together well enough to give an accurate figure yet. Usually that means one of the shorter ones wasn’t flat out.')}</p><p class="mline">${tr('A hard 3 to 5 minute effort and a hard 12 to 20 minute effort (a parkrun works) within a few weeks of each other will fix it.')}</p></div>`;
+  const X=reserveRun(M);
   let ch='';
   if(X&&X.min<-15)ch=`<p class="mline">${tr('Your last session')}, ${esc(X.r.title||tr('reps'))}, ${tr('was quicker than these bests suggest you can hold, so your critical speed is probably higher than shown. A hard 3-minute and 12-minute effort would bring it up to date.')}</p>`;
   else if(X){const W=330,H=100,pd=10,t1=X.pts[X.pts.length-1][0],lo=Math.min(0,X.min),sx=t=>pd+t/t1*(W-2*pd),sy=v=>pd+(100-v)/(100-lo)*(H-2*pd-6);
@@ -2760,7 +2775,7 @@ ${tr('Reserve')} ${Math.max(0,Math.round(p[1]))}%`,sy(p[1])]}))}><line x1="${pd}
       <p class="mline">${tr('Last session')}, ${esc(X.r.title||tr('reps'))}: ${X.min<=0?`${tr('your reserve ran out on rep')} ${X.minI+1}.`:`${tr('your reserve dropped to')} ${Math.round(X.min)}% ${tr('on rep')} ${X.minI+1}.`} ${X.refill>=0.6?tr('It filled back up well in the recoveries.'):tr('The recoveries only refilled part of it, so the later reps started lower.')}</p>`}
   return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Critical speed and reserve'))}"><p class="lbl">${tr('Critical speed and reserve')}</p>
     <div class="mpair"><div><span class="mbig">${fmtClock(Math.round(M.pace))}</span><span class="mu">/km</span><small>${tr('Critical speed')}</small></div><div><span class="mbig">${Math.round(M.dp)}</span><span class="mu">m</span><small>${tr('Reserve above it')}</small></div></div>
-    <p class="mline">${tr('You can hold')} ${fmtClock(Math.round(M.pace))}/km ${tr('for a long time. Anything quicker uses up your')} ${Math.round(M.dp)} m ${tr('of reserve.')}</p>${ch}
+    <p class="mline">${tr('Critical speed is the quickest pace your body can hold in a steady state. Flat out, most trained runners can hold it for about 20 to 40 minutes. Anything quicker uses up your')} ${Math.round(M.dp)} m ${tr('of reserve, and once that’s gone you have to slow down.')}</p>${ch}
     ${det('csHow',tr('Using this for rep targets'),`<p class="small">${tr('Worked out from your best 3, 5, 10 and 20 minute efforts in the last 90 days. Reps a little quicker than critical speed with short recoveries train you to hold pace; for 800 m reps, aim to finish the set with some reserve left. It’s built for efforts from about 2 to 20 minutes, so it isn’t a guide to half or full marathon pace.')}</p>`)}</div>`;
 }
 function rampHTML(){
@@ -10253,6 +10268,36 @@ const TKIND={endurance:'Endurance',tempo:'Tempo',sweetspot:'Sweet spot',threshol
 const TBF={recovery:'Recovery',base:'Base',endurance:'Endurance',durability:'Durability',aerobic:'Aerobic',threshold:'Threshold',climbing:'Climbing',topend:'Top-end fitness',attacks:'Attacks',speed:'Speed',pedalling:'Pedalling',pstrength:'Pedalling strength',explosive:'Explosive power',tt:'Time trials',sportive:'Sportives',racing:'Racing',zones:'Setting zones'};
 const TLVL={b:'Beginner',m:'Moderate',e:'Experienced'};
 
+/* ================= Tarmo: pedalling drills =================
+   Single-leg work: Abbiss et al. 2011 (J Appl Physiol), greater oxidative adaptation than two-leg riding.
+   Low-cadence work at sweet spot or harder: Paton et al. 2009, Nimmerichter et al. 2012; no benefit at 40 rpm and
+   moderate effort (Kristoffersen et al. 2014); review: tentative support only (Hansen and Rønnestad 2017).
+   High-cadence work changes freely chosen cadence (Whitty et al. 2016). Pulling up raises effectiveness but lowers
+   efficiency (Korff et al. 2007; Mornieux et al. 2008), so the cues ask for even pressure, not pulling up. */
+const PEDAL=[
+{id:'pd1',n:'Spin-ups',k:'pedal',l:'b',bf:'pedalling',s:[W10,TR(6,[TS(1,'E',{t:'Spin-up',cad:'Build from 95 to 115+ rpm'}),TS(2,'E',{t:'Easy',cad:'85–95 rpm'})]),TS(15,'E',{t:'Steady',cad:'85–95 rpm'}),C5],
+ cue:'Keep your hips still on the saddle. If you start to bounce, ease the cadence back until you stop.',
+ why:'Short bursts at a cadence above your normal one train your legs to fire in time with each other. Riders who did high-cadence intervals ended up with a higher natural cadence (Whitty et al. 2016).'},
+{id:'pd2',n:'Rev-outs',k:'pedal',l:'m',bf:'pedalling',s:[W15,TR(6,[TS(0.25,'R',{t:'Rev-out',cad:'As fast as you can stay smooth'}),TS(4,'E',{t:'Easy',cad:'85–95 rpm'})]),TS(10,'E',{t:'Steady'}),C5],
+ cue:'Use a light gear and spin up over 15 seconds. Stop the moment you bounce.',
+ why:'Very short, very fast spins practise relaxing the muscles that should be resting while the others push. It’s a coaching drill rather than one tested in a trial, so treat it as practice, not training load.'},
+{id:'pd3',n:'Single-leg drills',k:'pedal',l:'b',bf:'pedalling',in:1,s:[W10,TR(5,[TS(1,'R',{t:'Left leg only',cad:'70–85 rpm'}),TS(1,'E',{t:'Both legs'}),TS(1,'R',{t:'Right leg only',cad:'70–85 rpm'}),TS(1,'E',{t:'Both legs'})],1),TS(5,'E',{t:'Steady'}),C5],
+ cue:'Indoor trainer only. Unclip one foot and rest it on a stool. Keep the pressure even all the way round, with no clunk at the top.',
+ note:'Use a light gear: power on one leg is about half your normal.',
+ why:'Riding with one leg shows up the flat spot at the top of the stroke. Hard single-leg intervals improved the muscles’ ability to use oxygen more than the same work on two legs (Abbiss et al. 2011).'},
+{id:'pd4',n:'Cadence ladder',k:'pedal',l:'b',bf:'pedalling',s:[W10,TS(5,'E',{t:'80 rpm',cad:'80 rpm'}),TS(5,'E',{t:'90 rpm',cad:'90 rpm'}),TS(5,'E',{t:'100 rpm',cad:'100 rpm'}),TS(5,'E',{t:'110 rpm',cad:'110 rpm'}),TS(5,'E',{t:'Your own cadence',cad:'85–95 rpm'}),C5],
+ cue:'Change gear so the effort stays the same while the cadence climbs.',
+ why:'Holding each cadence at the same easy effort teaches smooth pedalling across the range you use in a race.'},
+{id:'pd5',n:'Cadence switches',k:'pedal',l:'m',bf:'pedalling',s:[W15,TR(6,[TS(2,'T',{t:'Low cadence',cad:'60 rpm'}),TS(2,'T',{t:'High cadence',cad:'100 rpm'})],1),TS(5,'E',{t:'Easy'}),C5],
+ cue:'Same power for both. Change gear, not effort, on each switch.',
+ why:'Switching between pushing and spinning at tempo practises the changes of pace that happen on rolling roads and in races.'},
+{id:'pd6',n:'Torque intervals',k:'pedal',l:'m',bf:'pstrength',s:[W15,TR(5,[TS(5,'SS',{t:'Torque',cad:'55–65 rpm, seated'}),TS(3,'E',{t:'Easy',cad:'85–95 rpm'})]),C10],
+ cue:'Stay seated with your upper body still. Stop if your knees ache.',note:KNEE.note,
+ why:'Low-cadence intervals at a hard effort improved performance more than the same intervals at a high cadence (Paton et al. 2009). At an easy effort and 40 rpm they didn’t help (Kristoffersen et al. 2014), so these are at sweet spot and 55–65 rpm.'}
+];
+PEDAL.forEach(r=>{r.note=[r.cue,r.note].filter(Boolean).join(' ');RIDES.push(r);RIDE_BY[r.id]=r});
+TKIND.pedal='Pedalling drills';
+
 /* ================= Tarmo: rider numbers, targets and ride steps ================= */
 const isRide=s=>!!s&&s.type==='ride';
 /* the rider's kit and numbers live in the profile: power meter, heart-rate strap, GPS device, FTP, threshold HR, weight */
@@ -10584,7 +10629,7 @@ function wkBlocks(s){
 function icuStepLine(x){
   const z=zoneOf(x), R=rider(), x2=x[2]||{}, d=x[0]>=1&&Number.isInteger(+x[0].toFixed(4))?`${Math.round(x[0])}m`:`${Math.round(x[0]*60)}s`;
   const cue=(x2.t||z.n||'').replace(/[^A-Za-z0-9 ,.'’-]/g,' ').replace(/\s+/g,' ').trim();
-  const cad=x2.cad&&/\d+/.test(x2.cad)?` ${x2.cad.match(/\d+/)[0]}rpm`:'';
+  const cn=x2.cad?String(x2.cad).match(/\d+/g):null, cad=cn?(cn.length>1&&+cn[1]>+cn[0]?` ${cn[0]}-${cn[1]}rpm`:` ${cn[0]}rpm`):'';
   let t='';
   if(z.max)t='';
   else if(R.pm&&z.p)t=z.p[0]===0?` ${Math.max(40,z.p[1]-10)}-${z.p[1]}%`:z.p[0]===z.p[1]?` ${z.p[0]}%`:` ${z.p[0]}-${z.p[1]}%`;
@@ -10627,15 +10672,16 @@ const RTILE={endurance:'ring',tempo:'bars2',sweetspot:'steps',threshold:'line',v
 const BIKE='<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="38" cy="92" r="20"/><circle cx="112" cy="92" r="20"/><path d="M38 92 62 54h40l10 38M62 54l18 38h32M80 92 62 54M98 40h14M60 46h14"/></g>';
 function rideTileArt(k){return `<svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" fill="currentColor" stroke="currentColor" style="color:var(--tshape)">${TSHAPE[RTILE[k]||'square']||''}</g><g transform="translate(78 8) scale(.42)" style="color:var(--fg)">${BIKE}</g></svg>`}
 /* eight tiles; each opens with filters for the kinds inside it */
-const TGROUPS=[['endurance','Endurance',['endurance']],['tempo','Tempo and sweet spot',['tempo','sweetspot']],['threshold','Threshold',['threshold']],['vo2','VO2 max',['vo2long','vo2short']],['anaerobic','Anaerobic and sprints',['anaerobic','sprints']],['torque','Torque and hills',['torque','hills']],['racing','Racing',['racesim','durability']],['indoor','Indoor and tests',['indoor','test']]];
+const TGROUPS_ALL=[['pedal','Pedalling drills',['pedal']],['endurance','Endurance',['endurance']],['tempo','Tempo and sweet spot',['tempo','sweetspot']],['threshold','Threshold',['threshold']],['vo2','VO2 max',['vo2long','vo2short']],['anaerobic','Anaerobic and sprints',['anaerobic','sprints']],['torque','Torque and hills',['torque','hills']],['racing','Racing',['racesim','durability']],['indoor','Indoor and tests',['indoor','test']]];
+const TGROUPS=TGROUPS_ALL.filter(g=>g[0]!=='pedal');
 const TSUBS={racesim:'Race sim',torque:'Torque',hills:'Hills'};
 const TSUBL={vo2long:'Long reps',vo2short:'Short reps',racesim:'Race simulation',durability:'Fatigue resistance',torque:'Torque and cadence',hills:'Hill intervals',tempo:'Tempo',sweetspot:'Sweet spot',anaerobic:'Anaerobic',sprints:'Sprints',indoor:'Indoor',test:'Tests'};
-const tGroupOf=k=>TGROUPS.find(g=>g[0]===k)||TGROUPS.find(g=>g[2].includes(k));
+const tGroupOf=k=>TGROUPS.find(g=>g[0]===k)||TGROUPS.find(g=>g[2].includes(k))||TGROUPS_ALL.find(g=>g[0]===k);
 function rideTilesHTML(date){
   const G=TGROUPS.map(g=>[g[0],g[1],g[2].filter(k=>RIDES.some(r=>r.k===k))]).filter(g=>g[2].length);
   const sup=Object.keys(LIB).filter(k=>['strength','mobility'].includes(k));
   return `<h3 class="sect">${tr('Riding')}</h3><div class="tiles">${G.map(([id,l,ks])=>{const n=RIDES.filter(r=>ks.includes(r.k)).length;return `<button class="tile" data-act="tTile" data-k="${id}" data-d="${esc(date||'')}">${rideTileArt(ks[0])}<span class="tn">${esc(tr(l))}</span><span class="tb">${ks.length>1?ks.map(k=>esc(tr(TSUBS[k]||TSUBL[k]||TKIND[k]))).join(' · '):`${n} ${tr('rides')}`}</span></button>`}).join('')}</div>
-   ${sup.length?`<h3 class="sect">${tr('Support work')}</h3><div class="tiles">${sup.map(k=>{const t=LIB[k],c=(TILE[k]||[])[0]||'var(--chrome)';return `<button class="tile tk-${k}" style="--tc:${c}" data-act="libTile" data-k="${k}" data-d="${esc(date||'')}">${tileArt(k)}<span class="tn">${esc(t.label)}</span></button>`}).join('')}</div>`:''}`;
+   <h3 class="sect">${tr('Support work')}</h3><div class="tiles"><button class="tile tpedal" data-act="tTile" data-k="pedal" data-d="${esc(date||'')}"><svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" style="color:var(--tshape)"><circle cx="104" cy="92" r="34" fill="none" stroke="currentColor" stroke-width="10"/></g></svg><span class="tn">${tr('Pedalling drills')}</span><span class="tb">${PEDAL.length} ${tr('drills')}</span></button>${sup.length?`${sup.map(k=>{const t=LIB[k],c=(TILE[k]||[])[0]||'var(--chrome)';return `<button class="tile tk-${k}" style="--tc:${c}" data-act="libTile" data-k="${k}" data-d="${esc(date||'')}">${tileArt(k)}<span class="tn">${esc(t.label)}</span></button>`}).join('')}`:''}</div>`;
 }
 function tUserLvl(){const m=planMeta();return m.level||tAutoLevel({hours:m.hours||6})}
 function openAddRun(date){
@@ -10656,13 +10702,13 @@ function openRideTile(k,date){
   if(date)S.lib.date=date; const G=tGroupOf(k); if(!G)return; if(S.lib.tile!==G[0])S.lib.sub=null; S.lib.tile=G[0]; const lv=tUserLvl();
   const kinds=G[2].filter(x=>RIDES.some(r=>r.k===x)), on=S.lib.sub&&kinds.includes(S.lib.sub)?[S.lib.sub]:kinds;
   const all=RIDES.filter(r=>on.includes(r.k)), mine=all.filter(r=>r.l===lv), rest=all.filter(r=>r.l!==lv);
-  const show=S.lib.all?all:mine.length?mine:all, cnt=x=>RIDES.filter(r=>r.k===x&&(S.lib.all||!mine.length||r.l===lv)).length;
+  const show=S.lib.all||G[0]==='pedal'?all:mine.length?mine:all, cnt=x=>RIDES.filter(r=>r.k===x&&(S.lib.all||!mine.length||r.l===lv)).length;
   const chips=kinds.length>1?`<div class="chips tchips">${[[null,tr('All')],...kinds.map(x=>[x,tr(TSUBL[x]||TKIND[x])])].map(([v,l])=>`<button type="button" class="chipc${(S.lib.sub||null)===v?' on':''}" data-act="tSub" data-v="${v||''}" aria-pressed="${(S.lib.sub||null)===v}">${esc(l)} <span class="mut">${v?cnt(v):kinds.reduce((a,x)=>a+cnt(x),0)}</span></button>`).join('')}</div>`:'';
   const groups=on.map(x=>[x,show.filter(r=>r.k===x)]).filter(g=>g[1].length);
   showSheet(`<div class="bar"><button class="btn sm ghost" data-act="tBack">← ${tr('Back')}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
-   <h2 class="libh">${esc(tr(G[1]))}</h2><p class="small mut libsub">${S.lib.all?tr('All levels'):`${tr('For you')}: ${tr(TLVL[lv]).toLowerCase()}`}</p>${chips}
+   <h2 class="libh">${esc(tr(G[1]))}</h2><p class="small mut libsub">${G[0]==='pedal'?tr('Short sessions to make your pedalling smoother. Each one is a full ride with a warm-up.'):S.lib.all?tr('All levels'):`${tr('For you')}: ${tr(TLVL[lv]).toLowerCase()}`}</p>${chips}
    ${groups.map(([x,L])=>`${groups.length>1?`<h3 class="sect">${esc(tr(TSUBL[x]||TKIND[x]))}</h3>`:''}<div class="lcards">${L.map(r=>rideCardHTML(r)).join('')}</div>`).join('')}
-   ${!S.lib.all&&rest.length&&mine.length?`<button class="btn block" data-act="tAll" style="margin-top:10px">${tr('See all')} ${all.length} ${tr('rides')}</button>`:''}`);
+   ${G[0]!=='pedal'&&!S.lib.all&&rest.length&&mine.length?`<button class="btn block" data-act="tAll" style="margin-top:10px">${tr('See all')} ${all.length} ${tr('rides')}</button>`:''}`);
 }
 function openRideDraft(id){
   const r=RIDE_BY[id]; if(!r)return; S.lib.pick=id; const d=S.lib.date, s=rideSession(r,d);
@@ -10937,6 +10983,8 @@ function cpModel(){
   const n=pts.length,sx=pts.reduce((a,p)=>a+p[0],0),sy=pts.reduce((a,p)=>a+p[1],0),sxx=pts.reduce((a,p)=>a+p[0]*p[0],0),sxy=pts.reduce((a,p)=>a+p[0]*p[1],0);
   const cp=(n*sxy-sx*sy)/(n*sxx-sx*sx), w0=(sy-cp*sx)/n;
   if(!(cp>80&&cp<600&&w0>4000&&w0<45000))return null;
+  /* critical power must be below every best it came from, and the line must fit each within 6% */
+  if(pts.some(([t,w])=>cp>=w/t)||pts.some(([t,w])=>Math.abs(w0+cp*t-w)/w>0.06))return null;
   return {cp:Math.round(cp),w0:Math.round(w0),src:'est'};
 }
 /* the reserve through a ride (Skiba's model): it drains above CP and refills below it, faster the further below */
@@ -11141,16 +11189,13 @@ function tEfHTML(){
     ${det('tEfHow',tr('How it’s worked out'),`<p class="small">${tr('Each dot is a steady ride of 40 minutes or more: average power divided by average heart rate. The line is the trend. Look at the trend, not one ride.')}</p>`)}</div>`;
 }
 function tDecHTML(){
-  const L=rideRevs().filter(r=>+r.durationSec>=5400&&r.icuDec!=null&&isFinite(+r.icuDec)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+  const L=rideRevs().filter(r=>+r.durationSec>=5400&&r.icuDec!=null&&isFinite(+r.icuDec)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
   if(!L.length)return null;
-  const v=r=>+r.icuDec, mx=Math.max(10,...L.map(r=>Math.abs(v(r)))), W=330,H=110,pt=14,bw=(W-10)/8-8, Y=x=>pt+(1-Math.max(0,x)/mx)*(H-pt-4), lv=v(L[L.length-1]);
+  const v=r=>+r.icuDec, lv=v(L[L.length-1]);
   return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Decoupling · long rides'))}"><p class="lbl">${tr('Decoupling · long rides')}</p>
-    <svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long rides'))}"${scrubA(W,H,L.map((r,i)=>[5+i*(bw+8)+bw/2,`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}
-${v(r).toFixed(1)}% · ${fmtMin(Math.round(r.durationSec/60))}
-${tr('Tap to open')}`,null]))}><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>
-    ${L.map((r,i)=>{const y=Y(v(r));return `<g data-act="hist" data-id="${esc(r.id)}" style="cursor:pointer"><title>${esc(fmtDate(r.date,{day:'numeric',month:'short'})+': '+v(r).toFixed(1)+'%')}</title><rect x="${(5+i*(bw+8)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(3,H-4-y).toFixed(1)}" rx="3" fill="${v(r)>5?'var(--brand)':'var(--mut)'}"/></g>`}).join('')}</svg>
-    <p class="mline">${tr('Last long ride')}: <b>${lv.toFixed(1)}%</b>. ${lv<=5?tr('Your heart rate stayed level with your power.'):tr('Your heart rate rose while your power held or dropped. Heat, fuelling or tiredness can all do this.')}</p>
-    ${det('tDecHow',tr('What decoupling means'),`<p class="small">${tr('It compares power for each heartbeat in the first and second halves of a ride. Under 5% on a steady ride of 90 minutes or more is a sign of good aerobic endurance. Tap a bar to open that ride.')}</p>`)}</div>`;
+    ${decLineSVG(L,v,tr('Heart rate drift on your last long rides'),r=>`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}\n${v(r).toFixed(1)}% · ${fmtMin(Math.round(r.durationSec/60))}\n${tr('Tap to open')}`,'hist')}
+    <p class="mline">${tr('Last long ride')}: <b>${lv.toFixed(1)}%</b>. ${lv<0?tr('Below zero means you finished more efficiently than you started.'):lv<=5?tr('Your heart rate stayed level with your power.'):tr('Your heart rate rose while your power held or dropped. Heat, fuelling or tiredness can all do this.')} ${tr('The dashed line is the 5% target; rides above it are in red.')}</p>
+    ${det('tDecHow',tr('What decoupling means'),`<p class="small">${tr('It compares power for each heartbeat in the first and second halves of a ride. Under 5% on a steady ride of 90 minutes or more is a sign of good aerobic endurance. Tap a point to open that ride.')}</p>`)}</div>`;
 }
 const TPP={male:{5:[10.17,24.04],60:[5.64,11.5],300:[2.33,7.6],ftp:[1.86,6.4]},female:{5:[8.33,19.42],60:[4.65,9.29],300:[2.0,6.61],ftp:[1.5,5.69]}};
 function tProfileHTML(){
