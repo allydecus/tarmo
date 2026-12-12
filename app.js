@@ -2511,10 +2511,15 @@ function routeSVG(route,h){
 }
 function runStatsHTML(r,big){
   const f=big?34:26, st=(l,v,u)=>`<div class="stat"><p class="lbl">${l}</p><div class="num" style="font-size:${f}px">${v}${u?`<small>${u}</small>`:''}</div></div>`;
-  return `<div class="row" style="gap:24px">${r.distanceKm?st('Distance',fmtKm2(r.distanceKm),'km'):''}${r.durationSec?st('Time',fmtClock(r.durationSec),''):''}${r.paceSec?st('Pace',fmtClock(r.paceSec),'/km'):''}${r.avgHr?st('Avg HR',r.avgHr,'bpm'):''}</div>`;
+  return `<div class="row" style="gap:24px">${r.distanceKm?st('Distance',fmtKm2(r.distanceKm),'km'):''}${r.durationSec?st('Time',fmtClock(r.durationSec),''):''}${r.paceSec?st('Pace',fmtClock(r.paceSec),'/km'):''}${r.avgHr?st('Avg HR',r.avgHr,'bpm'):''}${(()=>{const c=runClimbDev(r)??r.an?.gain??r.elevation;return c!=null&&c!==''&&+c>0?st(tr('Climb'),Math.round(+c),'m'):''})()}</div>`;
 }
 const runReviewBtn=(r,cls)=>{const need=r.needsReview;return r.sessionId&&sessionById(r.sessionId)?`<button class="btn ${need?'primary':''} ${cls||''}" data-act="review" data-id="${esc(r.sessionId)}">${need?'Complete post-run review':'Edit review'}</button>`
   :`<button class="btn ${need?'primary':''} ${cls||''}" data-act="reviewExtra" data-id="${esc(r.id)}">${need?'Complete post-run review':'Edit review'}</button>`};
+/* the map on the Today card: once the run is analysed you can drag along it or use the slider, as in Analysis.
+   It uses its own key so it doesn't clash with the same map open in Analysis. Before that, tapping it opens Analysis. */
+function todayMapHTML(r){const an=r.an,k='today-'+r.id;
+  if(!an?.tm)return `<button type="button" class="tmapbtn" data-act="hist" data-id="${esc(r.id)}" aria-label="${esc(tr('Open the map and analysis'))}">${mapSVG(r.route,{})||routeSVG(r.route)}</button>`;
+  return `<div class="chartx" data-title="${esc(tr('Map'))}"><div class="mapwrap">${mapSVG(r.route,{scrub:k})}</div><div class="mapscrub"><input type="range" class="mapslide" data-rid="${esc(k)}" min="0" max="1000" value="0" aria-label="${esc(tr('Move along the run'))}"><div class="stkread mono small" id="mapr_${esc(k)}"><span></span></div></div></div>`}
 function todayRunsHTML(date,skipSessionId){
   const runs=S.reviews.filter(r=>r.date===date&&isRun(r.type||'run')&&r.completion!=='rest'&&r.completion!=='skipped'&&(r.distanceKm||r.durationSec)&&(!skipSessionId||r.sessionId!==skipSessionId))
     .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
@@ -2522,7 +2527,7 @@ function todayRunsHTML(date,skipSessionId){
   runs.forEach(r=>{if(needsStreams(r))ensureRoute(r)});
   return runs.map(r=>`<div class="panel stack todayrun"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Today’s run')}${r.source==='intervals'?' · '+tr('synced from your watch'):''}</p>${r.needsReview?`<span class="tag">${tr('Needs review')}</span>`:''}</div>
     <h2>${esc(r.title||'Run')}</h2>
-    ${r.route?routeSVG(r.route):''}
+    ${r.route?todayMapHTML(r):''}
     ${runStatsHTML(r)}
     <div class="row" style="gap:8px">${runReviewBtn(r)}<button class="btn" data-act="hist" data-id="${esc(r.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button></div></div>`).join('');
 }
@@ -4814,7 +4819,7 @@ function runAnalysisHTML(r){
   const bests=r.best?PB_DIST.filter(([D,l])=>r.best[D]&&pbShown(l)).map(([D,l])=>`<span class="chip${pbs.some(x=>x.D===D)?' pbchip':''}">${esc(tr(l))} ${fmtClock(r.best[D])}${pbs.some(x=>x.D===D)?' · PB':''}</span>`).join(''):'';
   const laps=(r.laps&&r.laps.length?r.laps:r.file?.laps||[]).filter(l=>l.sec>0);
   const RP=an?runReport(r):null;
-  const key4=`<div class="keynums"><div class="kr k2">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Pace',pace?fmtClock(Math.round(pace)):'','/km'],['Heart rate',an?.hr||r.avgHr,'bpm']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div></div>`;
+  const key4=`<div class="keynums"><div class="kr k2">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Pace',pace?fmtClock(Math.round(pace)):'','/km'],['Heart rate',an?.hr||r.avgHr,'bpm'],['Climb',climb!=null&&+climb>0?Math.round(+climb):null,'m']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div></div>`;
   const REPS=`${RP&&RP.R&&RP.R.list.length>=2?repsHTML(r,RP):RP?'':complianceHTML(r,s)}${laps.length>1?`<div class="panel stack small"><p class="lbl">Laps and reps</p><div class="scroll"><table class="t"><thead><tr><th>#</th><th>Distance</th><th>Time</th><th>Pace</th><th>HR</th></tr></thead><tbody>${laps.map((l,i)=>`<tr class="${l.intensity===1?'reclap':''}"><td class="n">${i+1}</td><td class="n">${l.km?(l.km<1?Math.round(l.km*1000)+' m':fmtKm(Math.round(l.km*100)/100)+' km'):'–'}</td><td class="n">${fmtClock(Math.round(l.sec))}</td><td class="n">${l.km?fmtClock(Math.round(l.sec/l.km)):'–'}</td><td class="n">${l.hr||''}</td></tr>`).join('')}</tbody></table></div>${laps.some(l=>l.intensity===1)?'<p class="small mut">Recovery laps are dimmed.</p>':''}</div>`:''}`, rid=r.id;
   let RT=S.rTabId===r.id&&S.rTab?S.rTab:'sum';
   const TB=[['sum','Summary'],REPS.trim()?['reps','Reps']:null,an?['charts','Charts']:null,r.route?['map','Map']:null].filter(Boolean);
@@ -5399,7 +5404,7 @@ function mapAt(rid,f,from){
   let i=1;while(i<M.cum.length-1&&M.cum[i]<f)i++; const a=M.xy[i-1],b=M.xy[i],seg=(M.cum[i]-M.cum[i-1])||1,t=(f-M.cum[i-1])/seg, x=a[0]+(b[0]-a[0])*t, y=a[1]+(b[1]-a[1])*t, ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+90;
   const g=svg.querySelector('.mapcur'); if(g)g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(0)})`);
   const sl=document.querySelector(`.mapslide[data-rid="${rid}"]`); if(sl&&from!=='slide')sl.value=Math.round(f*1000);
-  const r=S.reviews.find(z=>z.id===rid), an=r&&r.an; if(!an?.tm)return;
+  const r=S.reviews.find(z=>z.id===String(rid).replace(/^today-/,'')), an=r&&r.an; if(!an?.tm)return;
   const km=f*an.x[an.x.length-1]; let k=0;for(let j=1;j<an.x.length;j++)if(Math.abs(an.x[j]-km)<Math.abs(an.x[k]-km))k=j;
   const out=document.getElementById('mapr_'+rid);
   if(out)out.innerHTML=`<strong>${mmss(an.tm[k])}</strong><span>${fmtKm(Math.round(an.x[k]*100)/100)} km</span>${an.p?.[k]!=null?`<span>${fmtClock(Math.round(an.p[k]))}/km</span>`:''}${an.h?.[k]!=null?`<span>${an.h[k]} bpm</span>`:''}${an.c?.[k]!=null?`<span>${Math.round(an.c[k])} spm</span>`:''}${an.a?.[k]!=null?`<span>${Math.round(an.a[k])} m</span>`:''}`;
