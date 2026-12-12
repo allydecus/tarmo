@@ -17,6 +17,7 @@ const LOCALE=()=>LANG==='it'?'it-IT':'en-GB';
 const NUMRX=/\d+(?:[.,:]\d+)*(?:\s?[–-]\s?\d+(?:[.,:]\d+)*)?/g;
 let IT_EXACT=null, IT_TPL=null;
 const IT_RX=[[/^Add to (.+)$/,'Aggiungi a $1'],[/^Next up · (.+)$/,'Prossima · $1'],[/^Completed (.+?): (.+)$/,'Completata $1: $2'],[/^Planned (.+?): (.+)$/,'Prevista $1: $2'],[/^Swap with (.+)$/,'Scambia con $1'],[/^Moved to (.+?)\. Heads up: it’s now next to (.+)\. Two hard days in a row raise fatigue\.$/,'Spostata a $1. Attenzione: ora è accanto a $2. Due giorni duri di fila aumentano la fatica.'],[/^Moved to (.+)$/,'Spostata a $1'],[/^(.+) added$/,'$1 aggiunta'],[/^(.+) swapped in$/,'$1 inserita al posto'],[/^“(.+)” restored$/,'“$1” ripristinato'],[/^Plan created: starts (.+)$/,'Piano creato: inizia $1'],[/^(.+) · race (.+)$/,'$1 · gara $2'],[/^· (\d+) weeks from (.+)$/,'· $1 settimane dal $2'],[/^Last checked (.+) at (.+)$/,'Ultimo controllo $1 alle $2'],[/^Week (\d+) · (.+)$/,'Settimana $1 · $2'],[/^Today · (.+)$/,'Oggi · $1'],[/^Race in (\d+) days$/,'Gara tra $1 giorni'],[/^Drag to move (.+)$/,'Trascina per spostare $1'],[/^Delete (.+)$/,'Elimina $1'],[/^Heads up: (.+)$/,'Attenzione: $1']];
+Object.assign(typeof IT_DICT==='undefined'?{}:IT_DICT,{"Your week":"La tua settimana","Active days":"Giorni attivi","Elevation":"Dislivello","Biggest month":"Mese migliore","Rides":"Uscite","Longest ride":"Uscita più lunga","Key session":"Seduta chiave","Gym sessions":"Sedute in palestra","planned":"previsti","last week":"la settimana scorsa","up on":"in più rispetto a","down on":"in meno rispetto a","Same as":"Come"});
 function i18nPrep(){
   if(IT_EXACT||typeof IT_DICT==='undefined')return;
   IT_EXACT=new Map(); IT_TPL=new Map();
@@ -2270,6 +2271,7 @@ function icuItem(a){
     km:a.distance?Math.round(a.distance/10)/100:null,dur:Math.round(a.moving_time||a.elapsed_time||0)||null,hr:a.average_heartrate?Math.round(a.average_heartrate):null,
     maxHr:a.max_heartrate?Math.round(a.max_heartrate):null,cad:a.average_cadence?Math.round(a.average_cadence*(a.average_cadence<120?2:1)):null,elev:a.total_elevation_gain?Math.round(a.total_elevation_gain):null,dec:Number.isFinite(+a.decoupling)&&a.decoupling!==null?Math.round(+a.decoupling*10)/10:null,
     runW:a.icu_average_watts?Math.round(a.icu_average_watts):a.average_watts?Math.round(a.average_watts):null,
+    start:String(a.start_date_local||'').slice(11,16)||null,dev:a.device_name?String(a.device_name).trim():null,
     stub:a.source==='STRAVA'&&!!a._note,icuId:a.id,avgW:a.icu_average_watts?Math.round(a.icu_average_watts):null,zt:Array.isArray(a.icu_zone_times)?a.icu_zone_times.map(z=>({id:z.id,secs:z.secs})):null,wAvgW:a.icu_weighted_avg_watts?Math.round(a.icu_weighted_avg_watts):null};
 }
 function findLogged(o){
@@ -2298,7 +2300,7 @@ async function syncIntervals(manual){
         const sp=s&&laps?lapSplits(s,laps):null;
         const r={id:s?s.id:'icu-'+o.icuId,sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'ride',title:s?s.title:(o.title||'Ride'),avgW:o.avgW,wAvgW:o.wAvgW,zt:o.zt||undefined,rideReps:await tIcuReps(c,o.icuId)||undefined,bestW:await tIcuBest(c,o.icuId)||undefined,wbal:reserveOf(S._lastW)||undefined,durationMin:o.dur?Math.round(o.dur/60):undefined,completion:'done',
           distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr,maxHr:o.maxHr,cadence:o.cad,elevation:o.elev,devElev:o.elev,icuDec:o.dec,icuSum:true,icuPw:true,runW:o.runW,
-          splits:sp||undefined,file:laps&&laps.length?{name:o.title||'intervals.icu',source:'intervals.icu',laps}:undefined,source:'intervals',extId:o.extId,needsReview:true,createdAt:now,updatedAt:now};
+          splits:sp||undefined,file:laps&&laps.length?{name:o.title||'intervals.icu',source:'intervals.icu',laps}:undefined,source:'intervals',extId:o.extId,needsReview:true,startTime:o.start,device:o.dev,createdAt:now,updatedAt:now};
         applyStreams(r,await icuStreams(c,o.icuId)); if(S.profile?.defaultShoe)r.shoeId=S.profile.defaultShoe;
         Object.keys(r).forEach(k=>(r[k]===undefined||r[k]===null)&&delete r[k]);
         await save(S.refs.reviews.doc(r.id),r); if(s)await mutateSession(s.id,x=>{x.status='done'},'',{noAudit:true}); runs++;
@@ -2522,13 +2524,40 @@ const runReviewBtn=(r,cls)=>{const need=r.needsReview;return r.sessionId&&sessio
 function todayMapHTML(r){const an=r.an,k='today-'+r.id;
   if(!an?.tm)return `<button type="button" class="tmapbtn" data-act="hist" data-id="${esc(r.id)}" aria-label="${esc(tr('Open the map and analysis'))}">${mapSVG(r.route,{})||routeSVG(r.route)}</button>`;
   return `<div class="chartx" data-title="${esc(tr('Map'))}"><div class="mapwrap">${mapSVG(r.route,{scrub:k})}</div><div class="mapscrub"><input type="range" class="mapslide" data-rid="${esc(k)}" min="0" max="1000" value="0" aria-label="${esc(tr('Move along the run'))}"><div class="stkread mono small" id="mapr_${esc(k)}"><span></span></div></div></div>`}
+/* the Today card header, as in Strava's feed: when the run started and on which watch, then where. No repeated labels. */
+const PIN_SVG='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>';
+function runMetaHTML(r){
+  const when=(r.date===today()?tr('Today'):fmtDate(r.date,{weekday:'long',day:'numeric',month:'short'}))+(r.startTime?` ${tr('at')} ${esc(r.startTime)}`:'');
+  return `<div class="runmeta"><div class="rmtext"><p class="rmw">${esc(when)}${r.device?` · <span data-notr>${esc(r.device)}</span>`:''}</p>${r.place?`<p class="rmp">${PIN_SVG}<span data-notr>${esc(r.place)}</span></p>`:''}</div>${r.needsReview?`<span class="tag">${tr('Needs review')}</span>`:''}</div>`;
+}
+/* the start area comes from the first GPS point, rounded to about a kilometre before it leaves the phone */
+async function placeName(lat,lon){
+  try{const u=`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=${LANG==='it'?'it':'en-GB'}&lat=${(+lat).toFixed(2)}&lon=${(+lon).toFixed(2)}`;
+    const res=await fetch(u,{headers:{Accept:'application/json'}}); if(!res.ok)return null; const a=(await res.json()).address||{};
+    const local=a.suburb||a.neighbourhood||a.quarter||a.village||a.town||a.city_district||'', wide=a.city||a.town||a.county||a.state||'';
+    return [local,wide&&wide!==local?wide:''].filter(Boolean).join(', ')||null}catch(e){return null}
+}
+const metaBusy=new Set(), metaTried=new Set();
+async function ensureRunMeta(r){
+  if(S.readonly||!r||metaBusy.has(r.id)||metaTried.has(r.id))return false;
+  const pts=r.route?unpackRoute(r.route):[];
+  const needIcu=/^icu-/.test(r.extId||'')&&!r.metaV&&!!S.sync?.apiKey&&!!S.refs.sync, needPlace=!r.place&&r.placeTried!==today()&&pts.length>0;
+  if(!needIcu&&!needPlace)return false; metaBusy.add(r.id);
+  try{const n=clone(r);let ch=false;
+    if(needIcu){try{const o=icuItem(await icuGet(S.sync,`/activity/${encodeURIComponent(r.extId.slice(4))}`)||{});if(o.start)n.startTime=o.start;if(o.dev)n.device=o.dev;n.metaV=1;ch=true}catch(e){}}
+    if(needPlace){const pl=await placeName(pts[0][0],pts[0][1]);if(pl){n.place=pl;delete n.placeTried}else n.placeTried=today();ch=true}
+    if(!ch){metaTried.add(r.id);return false}
+    await save(S.refs.reviews.doc(r.id),n);Object.assign(r,n);if(!needIcu||n.metaV)metaTried.add(r.id);return !!(n.startTime||n.device||n.place)}
+  catch(e){metaTried.add(r.id);return false}finally{metaBusy.delete(r.id)}
+}
 function todayRunsHTML(date,skipSessionId){
   const runs=S.reviews.filter(r=>r.date===date&&isRun(r.type||'run')&&r.completion!=='rest'&&r.completion!=='skipped'&&(r.distanceKm||r.durationSec)&&(!skipSessionId||r.sessionId!==skipSessionId))
     .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   if(!runs.length)return '';
   runs.forEach(r=>{if(needsStreams(r))ensureRoute(r);else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch)render()})});
-  return runs.map(r=>`<div class="panel stack todayrun"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Today’s run')}${r.source==='intervals'?' · '+tr('synced from your watch'):''}</p>${r.needsReview?`<span class="tag">${tr('Needs review')}</span>`:''}</div>
-    <h2>${esc(r.title||'Run')}</h2>
+  if(!S.readonly)runs.forEach(r=>ensureRunMeta(r).then(ch=>{if(ch)render()}));
+  return runs.map(r=>`<div class="panel stack todayrun">${runMetaHTML(r)}
+    <h2 class="runh">${esc(r.title||'Run')}</h2>
     ${r.route?todayMapHTML(r):''}
     ${runStatsHTML(r)}
     <div class="row" style="gap:8px">${runReviewBtn(r)}<button class="btn" data-act="hist" data-id="${esc(r.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button></div></div>`).join('');
@@ -2684,54 +2713,100 @@ document.addEventListener('pointerdown',scrubEv);document.addEventListener('poin
    with the same number of days last month), a bar for each week or month, then the highlights. */
 const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function perRange(k,off){const t=new Date(today()+'T12:00:00');
+  if(k==='w'){const m=addDays(mondayOf(today()),off*7);return [m,addDays(m,6)]}
   if(k==='y'){const y=t.getFullYear()+off;return [`${y}-01-01`,`${y}-12-31`]}
   const a=new Date(t.getFullYear(),t.getMonth()+off,1,12),b=new Date(t.getFullYear(),t.getMonth()+off+1,0,12);return [isoD(a),isoD(b)]}
 const runClimb=r=>{const c=runClimbDev(r)??r.an?.gain??r.elevation;return +c>0?+c:0};
-function perStats(a,b){const R=runReviews().filter(r=>r.date>=a&&r.date<=b);
-  return {R,n:R.length,km:R.reduce((s,r)=>s+(+r.distanceKm||0),0),sec:R.reduce((s,r)=>s+(+r.durationSec||0),0),up:R.reduce((s,r)=>s+runClimb(r),0)}}
+const rideDone=()=>S.reviews.filter(r=>r.type==='ride'&&doneish(r.completion)&&isDate(r.date));
+function perStats(a,b){const R=rideDone().filter(r=>r.date>=a&&r.date<=b);
+  return {R,n:R.length,km:R.reduce((s,r)=>s+(+r.distanceKm||0),0),sec:R.reduce((s,r)=>s+(+r.durationSec||(+r.durationMin||0)*60),0),up:R.reduce((s,r)=>s+runClimb(r),0)}}
+/* ISO week number, as on a UK calendar */
+function isoWeek(s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7)+3);const j=new Date(d.getFullYear(),0,4,12);j.setDate(j.getDate()-((j.getDay()+6)%7)+3);return 1+Math.round((d-j)/(7*864e5))}
+/* a day counts as active when anything was done that day: a run, gym, plyometrics or cross-training */
+function activeDays(a,b){return new Set(S.reviews.filter(r=>isDate(r.date)&&r.date>=a&&r.date<=b&&r.completion!=='rest'&&r.completion!=='skipped'&&(+r.distanceKm||+r.durationSec||doneish(r.completion))).map(r=>r.date))}
+/* ================= Passo: your week, month and year =================
+   A recap card in the style of a monthly sports summary: the period in red capitals, the distance as one big number,
+   a dot for every day (red when you trained), then four tiles. The month and year keep their line chart and highlights. */
 function periodHTML(){
-  const k=S.perK||'m', off=Math.min(0,S.perOff||0), [a,b]=perRange(k,off), t=today(), end=b<t?b:t;
-  const all=runReviews(); if(!all.length)return '';
-  const first=all.reduce((m,r)=>r.date<m?r.date:m,all[0].date), canBack=first<a;
+  const k=['w','m','y'].includes(S.perK)?S.perK:'m', off=Math.min(0,S.perOff||0), [a,b]=perRange(k,off), t=today(), end=b<t?b:t;
+  const all=rideDone(); if(!all.length&&!S.reviews.length)return '';
+  const first=[...all,...S.reviews].reduce((m,r)=>isDate(r.date)&&r.date<m?r.date:m,t), canBack=first<a;
   const P=perStats(a,end), days=diffDays(a,end);
   const [pa]=perRange(k,off-1), pe=addDays(pa,days), Q=perStats(pa,pe);
-  const label=k==='y'?String(a).slice(0,4):fmtDate(a,{month:'long',year:'numeric'}), prevL=k==='y'?String(pa).slice(0,4):fmtDate(pa,{month:'long'});
-  const ch=(x,y)=>!y?'':(()=>{const p=Math.round((x/y-1)*100);return p===0?`<small class="mut">${tr('same as')} ${esc(prevL)}</small>`:`<small class="${p>0?'up':'mut'}">${p>0?'+':''}${p}% ${tr('on')} ${esc(prevL)}${end<b?' '+tr('so far'):''}</small>`})();
-  const hm=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h>=100?`${Math.round(s/3600).toLocaleString(LOCALE())} h`:h?`${h} h ${m} min`:`${m} min`};
-  const cell=(l,v,u,c)=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div>${c||''}</div>`;
-  /* bars: each week of the month, or each month of the year */
-  let B=[];
-  if(k==='y'){for(let m=0;m<12;m++){const [x,y]=[`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,isoD(new Date(+a.slice(0,4),m+1,0,12))];B.push({l:fmtDate(x,{month:'narrow'}),tip:fmtDate(x,{month:'long'}),a:x,b:y,km:perStats(x,y).km,now:t>=x&&t<=y,fut:x>t})}}
-  else{let w=mondayOf(a);while(w<=b){const y=addDays(w,6);B.push({l:fmtDate(w<a?a:w,{day:'numeric'}),tip:`${fmtDate(w,{day:'numeric',month:'short'})} – ${fmtDate(y,{day:'numeric',month:'short'})}`,a:w,b:y,km:perStats(w<a?a:w,y>b?b:y).km,now:t>=w&&t<=y,fut:w>t});w=addDays(w,7)}}
-  /* a line through each week (or month); the current one in red; the rest of the period left blank */
-  const W=330,H=120,pl=8,pr=8,pt=12,pb=20,mx=Math.max(1,...B.map(x=>x.km)), X=i=>pl+(B.length>1?i/(B.length-1):0.5)*(W-pl-pr), Y=v=>pt+(1-v/mx)*(H-pt-pb), D=B.map((x,i)=>({x,i})).filter(o=>!o.x.fut);
-  const bars=`<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Distance for each part of the period'))}"${scrubA(W,H,D.map(({x,i})=>[X(i),`${x.tip}\n${fmtKm(Math.round(x.km*10)/10)} km${x.now?' '+tr('so far'):''}`,Y(x.km)]))}>
-    <line x1="${pl}" x2="${W-pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)"/>
-    ${D.length>1?`<path d="M${D.map(({x,i})=>X(i).toFixed(1)+','+Y(x.km).toFixed(1)).join(' L')} L${X(D[D.length-1].i).toFixed(1)},${Y(0).toFixed(1)} L${X(D[0].i).toFixed(1)},${Y(0).toFixed(1)} Z" fill="var(--fg)" opacity=".07"/>${(()=>{const done=D.filter(o=>!o.x.now),cur=D.find(o=>o.x.now),pt=o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1);return `${done.length>1?`<polyline points="${done.map(pt).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>`:''}${cur&&done.length?`<line x1="${X(done[done.length-1].i).toFixed(1)}" y1="${Y(done[done.length-1].x.km).toFixed(1)}" x2="${X(cur.i).toFixed(1)}" y2="${Y(cur.x.km).toFixed(1)}" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 4"/>`:''}`})()}`:''}
-    ${D.map(({x,i})=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.km).toFixed(1)}" r="${x.now?4.5:3.2}" fill="${x.now?'var(--brand)':'var(--fg)'}"/>`).join('')}
-    ${B.map((x,i)=>`<text x="${X(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10" fill="${x.now?'var(--brand)':'var(--mut)'}">${esc(x.l)}</text>`).join('')}</svg>`;
-  /* highlights */
-  const H2=[];
+  const sd=o=>fmtDate(o,{day:'numeric',month:'short'});
+  const label=k==='y'?String(a).slice(0,4)+(off===0?' '+tr('so far'):''):k==='w'?`${tr('Week')} ${isoWeek(a)} · ${sd(a)} – ${sd(b)}`:fmtDate(a,{month:'long',year:'numeric'});
+  const prevL=k==='y'?String(pa).slice(0,4):k==='w'?tr('last week'):fmtDate(pa,{month:'long'});
+  const chg=(x,y)=>{if(!y)return '';const p=Math.round((x/y-1)*100);return p===0?`${tr('Same as')} ${prevL}`:`${Math.abs(p)}% ${p>0?tr('up on'):tr('down on')} ${prevL}${end<b?' '+tr('so far'):''}`};
+  const hm=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h>=10?`${Math.round(s/3600).toLocaleString(LOCALE())} h`:h?(m?`${h} h ${m} min`:`${h} h`):`${m} min`};
+  const bigKm=P.km>=1000?Math.round(P.km).toLocaleString(LOCALE()):P.km>=100||k!=='w'?String(Math.round(P.km)):fmtKm(P.km);
+  const act=activeDays(a,end);
+  /* the week's plan, when there is one */
+  const ps=hasPlan()?allSessions().filter(s=>s.date>=a&&s.date<=b&&s.type!=='rest'):[], prun=ps.filter(s=>s.type==='ride'&&s.kind!=='event'&&!s.event), plMin=prun.reduce((x,s)=>x+(+s.durationMin||0),0), plKm=plMin;
+  const side=k==='w'&&plMin?`${hm(P.sec)} ${tr('of')} ${hm(plMin*60)} ${tr('planned')}`:chg(P.km,Q.km);
+  /* dots */
+  const dot=(d,big)=>{const on=act.has(d),fut=d>t;return `<i class="${on?'on':''}${fut?' fut':''}${d===t?' now':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}"></i>`};
+  let dots='';
+  if(k==='w')dots=`<div class="rcdw">${Array.from({length:7},(_,i)=>{const d=addDays(a,i);return `<div>${dot(d)}<span>${esc(fmtDate(d,{weekday:'narrow'}))}</span></div>`}).join('')}</div>`
+    +(plMin?`<div class="wkprog rcprog"><i style="width:${Math.min(100,P.sec/60/plMin*100).toFixed(1)}%"></i></div>`:'');
+  else if(k==='m'){const n=diffDays(a,b)+1;dots=`<div class="rcdm">${Array.from({length:n},(_,i)=>dot(addDays(a,i))).join('')}</div>`}
+  else{const y=+a.slice(0,4);dots=`<div class="rcdy">${Array.from({length:12},(_,m)=>{const n=new Date(y,m+1,0,12).getDate();return `<div class="rcyr"><span>${esc(fmtDate(isoD(new Date(y,m,1,12)),{month:'narrow'}))}</span><div>${Array.from({length:31},(_,d)=>d<n?dot(isoD(new Date(y,m,d+1,12))):'<b></b>').join('')}</div></div>`}).join('')}</div>`}
+  /* four tiles */
   const L=P.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);
-  if(L)H2.push([tr('Longest run'),`${fmtKm2(+L.distanceKm)} km · ${fmtDate(L.date,{day:'numeric',month:'short'})}`,L.id]);
-  const E=pbEfforts(), best={};E.forEach(e=>{if(!best[e.d]||e.sec<best[e.d].sec)best[e.d]=e});
-  const inP=PB_DIST.map(([D,l])=>{const x=E.filter(e=>e.d===D&&e.date>=a&&e.date<=end).sort((p,q)=>p.sec-q.sec)[0];return x?{l,x,pb:best[D]&&best[D].rid===x.rid&&best[D].sec===x.sec}:null}).filter(Boolean);
+  const E=[], best5=E.filter(e=>e.d===5000&&e.date>=a&&e.date<=end).sort((p,q)=>p.sec-q.sec)[0];
+  const tile=(l,v,id,u)=>id?`<button type="button" class="rct" data-act="hist" data-id="${esc(id)}"><span class="lbl">${tr(l)}</span><b>${v}${u?`<small>${u}</small>`:''}</b></button>`:`<div class="rct"><span class="lbl">${tr(l)}</span><b>${v}${u?`<small>${u}</small>`:''}</b></div>`;
+  const T=[];
+  if(k==='w'){
+    T.push(tile('Rides',String(P.n),null,prun.length?` ${tr('of')} ${prun.length}`:''));
+    T.push(tile('Time',P.sec?hm(P.sec):'0 min'));
+    const ks=prun.filter(isKeySess), kd=ks.find(s=>{const r=reviewFor(s.id);return r&&doneish(r.completion)})||ks[0];
+    if(kd){const kr=reviewFor(kd.id);T.push(tile('Key session',esc(String(kd.title||'').split(' · ').slice(-1)[0]||kd.title),kr&&doneish(kr.completion)?kr.id:null))}
+    else T.push(tile('Longest ride',L?fmtKm(+L.distanceKm):'–',L?.id,L?' km':''));
+    const gp=ps.filter(s=>['strength','plyo','mobility','cross'].includes(sessionKind(s)));
+    if(gp.length){const gd=gp.filter(s=>{const r=reviewFor(s.id);return r&&doneish(r.completion)}).length;T.push(tile('Gym sessions',String(gd),null,` ${tr('of')} ${gp.length}`))}
+    else T.push(tile('Elevation',Math.round(P.up).toLocaleString(LOCALE()),null,' m'));
+  }else if(k==='m'){
+    T.push(tile('Active days',String(act.size)));T.push(tile('Time',P.sec?hm(P.sec):'0 min'));
+    T.push(tile('Elevation',Math.round(P.up).toLocaleString(LOCALE()),null,' m'));T.push(tile('Longest ride',L?fmtKm(+L.distanceKm):'–',L?.id,L?' km':''));
+  }else{
+    const y=+a.slice(0,4), M=Array.from({length:12},(_,m)=>{const x=isoD(new Date(y,m,1,12)),z=isoD(new Date(y,m+1,0,12));return {m:x,km:perStats(x,z).km}}).sort((p,q)=>q.km-p.km)[0];
+    T.push(tile('Active days',String(act.size)));T.push(tile('Time',P.sec?hm(P.sec):'0 min'));
+    T.push(tile('Biggest month',M&&M.km?`${esc(fmtDate(M.m,{month:'short'}))} · ${Math.round(M.km)}`:'–',null,M&&M.km?' km':''));
+    T.push(tile('Longest ride',L?fmtKm(+L.distanceKm):'–',L?.id,L?' km':''));void best5;
+  }
+  /* line chart: each week of the month, or each month of the year; the current one in red */
+  let chart='';
+  if(k!=='w'&&P.n){
+    let B=[];
+    if(k==='y'){for(let m=0;m<12;m++){const [x,y]=[`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,isoD(new Date(+a.slice(0,4),m+1,0,12))];B.push({l:fmtDate(x,{month:'narrow'}),tip:fmtDate(x,{month:'long'}),a:x,b:y,km:perStats(x,y).km,now:t>=x&&t<=y,fut:x>t})}}
+    else{let w=mondayOf(a);while(w<=b){const y=addDays(w,6);B.push({l:fmtDate(w<a?a:w,{day:'numeric'}),tip:`${sd(w)} – ${sd(y)}`,a:w,b:y,km:perStats(w<a?a:w,y>b?b:y).km,now:t>=w&&t<=y,fut:w>t});w=addDays(w,7)}}
+    const W=330,H=110,pl=8,pr=8,pt=12,pb=20,mx=Math.max(1,...B.map(x=>x.km)), X=i=>pl+(B.length>1?i/(B.length-1):0.5)*(W-pl-pr), Y=v=>pt+(1-v/mx)*(H-pt-pb), D=B.map((x,i)=>({x,i})).filter(o=>!o.x.fut);
+    chart=`<div class="chartx rcchart" data-title="${esc(label)}"><svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Distance for each part of the period'))}"${scrubA(W,H,D.map(({x,i})=>[X(i),`${x.tip}\n${fmtKm(Math.round(x.km*10)/10)} km${x.now?' '+tr('so far'):''}`,Y(x.km)]))}>
+    <line x1="${pl}" x2="${W-pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)"/>
+    ${D.length>1?(()=>{const done=D.filter(o=>!o.x.now),cur=D.find(o=>o.x.now),q=o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1);return `${done.length>1?`<polyline points="${done.map(q).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>`:''}${cur&&done.length?`<line x1="${X(done[done.length-1].i).toFixed(1)}" y1="${Y(done[done.length-1].x.km).toFixed(1)}" x2="${X(cur.i).toFixed(1)}" y2="${Y(cur.x.km).toFixed(1)}" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 4"/>`:''}`})():''}
+    ${D.map(({x,i})=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.km).toFixed(1)}" r="${x.now?4.5:3.2}" fill="${x.now?'var(--brand)':'var(--fg)'}"/>`).join('')}
+    ${B.map((x,i)=>`<text x="${X(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10" fill="${x.now?'var(--brand)':'var(--mut)'}">${esc(x.l)}</text>`).join('')}</svg></div>`;
+  }
+  /* highlights that the tiles don't already show */
+  const H2=[];
+  const pbAll={};E.forEach(e=>{if(!pbAll[e.d]||e.sec<pbAll[e.d].sec)pbAll[e.d]=e});
+  const inP=PB_DIST.map(([Dd,l])=>{const x=E.filter(e=>e.d===Dd&&e.date>=a&&e.date<=end).sort((p,q)=>p.sec-q.sec)[0];return x?{l,x,pb:pbAll[Dd]&&pbAll[Dd].rid===x.rid&&pbAll[Dd].sec===x.sec}:null}).filter(Boolean);
   const pbs=inP.filter(z=>z.pb);
   if(pbs.length)H2.push([tr(pbs.length===1?'Personal best':'Personal bests'),pbs.slice(0,3).map(z=>`${tr(z.l)} ${fmtClock(z.x.sec)}`).join(' · ')+(pbs.length>3?` · +${pbs.length-3}`:''),pbs[0].x.rid]);
-  else if(inP.length){const z=inP.find(q=>q.l==='5K')||inP.find(q=>q.l==='10K')||inP[0];H2.push([tr('Quickest')+' '+tr(z.l),`${fmtClock(z.x.sec)} · ${fmtDate(z.x.date,{day:'numeric',month:'short'})}`,z.x.rid])}
-  if(hasPlan()){const S2=allSessions().filter(s=>s.date>=a&&s.date<=end&&s.date<t&&s.type!=='rest'&&!s.event);if(S2.length){const done=S2.filter(s=>{const r=reviewFor(s.id);return r&&doneish(r.completion)}).length;H2.push([tr('Plan sessions'),`${done} ${tr('of')} ${S2.length} ${tr('done')} (${Math.round(done/S2.length*100)}%)`,null])}}
-  {const nW=Math.floor(diffDays(mondayOf(a),mondayOf(end))/7)+1, act=new Set(P.R.map(r=>mondayOf(r.date))).size;if(nW>1)H2.push([tr('Weeks with a run'),`${act} ${tr('of')} ${nW}`,null])}
-  const F=pmcSeries(), f0=F.find(x=>x.d>=a), f1=[...F].reverse().find(x=>x.d<=end);
-  if(f0&&f1&&f1.d>f0.d){const u=Math.round(f0.ctl),v=Math.round(f1.ctl),d=v-u;H2.push([tr('Fitness'),`${u} → ${v} (${d>0?'+':''}${d})`,null])}
-  return `<div class="section"><div class="hd"><h3>${tr(k==='y'?'Your year':'Your month')}</h3><div class="perk" role="tablist">${[['m','Month'],['y','Year']].map(([v,l])=>`<button type="button" role="tab" class="chipc${k===v?' on':''}" aria-selected="${k===v}" data-act="perK" data-v="${v}">${tr(l)}</button>`).join('')}</div></div>
-   <div class="panel stack small">
-    <div class="pernav"><button type="button" class="btn sm ghost" data-act="perGo" data-v="-1" ${canBack?'':'disabled'} aria-label="${tr('Earlier')}">‹</button><strong>${esc(label)}</strong><button type="button" class="btn sm ghost" data-act="perGo" data-v="1" ${off<0?'':'disabled'} aria-label="${tr('Later')}">›</button></div>
-    ${P.n?`<div class="keynums k6">${cell('Distance',P.km>=1000?Math.round(P.km).toLocaleString(LOCALE()):fmtKm(Math.round(P.km*10)/10),'km',ch(P.km,Q.km))}${cell('Time',hm(P.sec),'',ch(P.sec,Q.sec))}${cell('Runs',P.n,'',ch(P.n,Q.n))}${cell('Climb',Math.round(P.up).toLocaleString(LOCALE()),'m',ch(P.up,Q.up))}</div>
-    <div class="chartx" data-title="${esc(label)}">${bars}</div>
-    ${H2.length?`<div class="povrows perhl">${H2.map(([l,v,id])=>id?`<button type="button" data-act="hist" data-id="${esc(id)}"><span>${esc(l)}</span><span>${esc(v)} ›</span></button>`:`<div><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}`
-    :`<p class="small mut">${tr('No runs logged in')} ${esc(label)}.</p>`}
+  if(k!=='w'&&hasPlan()){const S2=allSessions().filter(s=>s.date>=a&&s.date<=end&&s.date<t&&s.type!=='rest'&&!s.event);if(S2.length){const done=S2.filter(s=>{const r=reviewFor(s.id);return r&&doneish(r.completion)}).length;H2.push([tr('Plan sessions'),`${done} ${tr('of')} ${S2.length} ${tr('done')} (${Math.round(done/S2.length*100)}%)`,null])}}
+  if(k!=='w'){const F=pmcSeries(), f0=F.find(x=>x.d>=a), f1=[...F].reverse().find(x=>x.d<=end);
+    if(f0&&f1&&f1.d>f0.d){const u=Math.round(f0.ctl),v=Math.round(f1.ctl),d=v-u;H2.push([tr('Fitness'),`${u} → ${v} (${d>0?'+':''}${d})`,null])}}
+  const head=k==='y'?'Your year':k==='w'?'Your week':'Your month';
+  return `<div class="section"><div class="hd"><h3>${tr(head)}</h3><div class="perk" role="tablist">${[['w','Week'],['m','Month'],['y','Year']].map(([v,l])=>`<button type="button" role="tab" class="chipc${k===v?' on':''}" aria-selected="${k===v}" data-act="perK" data-v="${v}">${tr(l)}</button>`).join('')}</div></div>
+   <div class="rcap">
+    <div class="rcnav"><button type="button" class="rcarr" data-act="perGo" data-v="-1" ${canBack?'':'disabled'} aria-label="${tr('Earlier')}">‹</button><p class="rclab">${esc(label)}</p><button type="button" class="rcarr" data-act="perGo" data-v="1" ${off<0?'':'disabled'} aria-label="${tr('Later')}">›</button></div>
+    <div class="rcbig"><span class="rcn">${bigKm}</span><span class="rcu">km</span>${side?`<span class="rcside">${esc(side)}</span>`:''}</div>
+    ${dots}
+    <div class="rctiles">${T.join('')}</div>
+    ${chart}
+    ${H2.length?`<div class="povrows perhl">${H2.map(([l,v,id])=>id?`<button type="button" data-act="hist" data-id="${esc(id)}"><span>${esc(l)}</span><span>${esc(v)} ›</span></button>`:`<div><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}
    </div></div>`;
 }
+
 const EASYK=['easy','long','recovery','progression'];
 function efSeries(){
   const from=addDays(today(),-112);
@@ -7447,7 +7522,7 @@ function planWeeksData_P(){
       const wu=+(s.warmup&&s.warmup.km)||0, cd=+s.cooldownKm||0, main=Math.max(0,Math.min(km,(wu||cd)?km-wu-cd:km*0.5));
       z[0]+=km-main; z[hard?2:1]+=main});
     const W=S.weeks[w], ph=(W&&W.phase)||PHASE[w]||'';
-    return {w,km:st.plannedKm,z,past:st.rg[1]<t,cur:w===cw,done:st.done,planned:st.planned,doneKm:st.doneKm,phase:ph,load:wkLoad(w)}});
+    return {w,km:st.plannedKm,z,past:st.rg[1]<t,cur:w===cw,nxt:cw<1&&w===1,race:st.ses.some(s=>sessionKind(s)==='race'),done:st.done,planned:st.planned,doneKm:st.doneKm,phase:ph,load:wkLoad(w)}});
 }
 /* a hard session gets a small "Key session" label on the Plan page */
 function isKeySess_P(s){return isRun(s.type)&&!s.event&&['intervals','hills','fartlek','threshold'].includes(sessionKind(s))}
@@ -7456,14 +7531,14 @@ function planBarsHTML(D,sel,big){
   return `<div class="povbars${big?' big':''}" role="group" aria-label="${esc(tr('Weeks of your plan'))}">${D.map(x=>{const tot=x.z[0]+x.z[1]+x.z[2]||1;
     /* weeks gone by are as solid as the share of sessions you did; weeks to come are faded */
     const op=x.past||x.cur?(x.planned?0.32+0.68*Math.min(1,x.done/x.planned):1):0.32;
-    return `<button data-act="pweek" data-w="${x.w}" class="${x.w===sel?'sel':''} ${x.cur?'cur':''} ${x.past?'past':''}" style="height:${Math.max(6,Math.round(x.km/mx*100))}%;--op:${op.toFixed(2)}" aria-pressed="${x.w===sel}" aria-label="${esc(`${tr('Week')} ${x.w}, ${fmtKm(Math.round(x.km))} km`)}"><i class="e" style="flex:${x.z[0]/tot}"></i><i class="m" style="flex:${x.z[1]/tot}"></i><i class="h" style="flex:${x.z[2]/tot}"></i></button>`}).join('')}</div>
-    <div class="povlab">${D.map(x=>`<span class="${x.w===sel?'sel':''} ${x.cur?'cur':''}">${(D.length>26?(x.w-1)%4:D.length>16?(x.w-1)%2:0)&&x.w!==sel?'':x.w}</span>`).join('')}</div>`;
+    return `<button data-act="pweek" data-w="${x.w}" class="${x.w===sel?'sel':''} ${x.cur?'cur':''} ${x.nxt?'nxt':''} ${x.race?'race':''} ${x.past?'past':''}" style="height:${Math.max(6,Math.round(x.km/mx*100))}%;--op:${op.toFixed(2)}" aria-pressed="${x.w===sel}" aria-label="${esc(`${tr('Week')} ${x.w}, ${fmtKm(Math.round(x.km))} km`)}"><i class="e" style="flex:${x.z[0]/tot}"></i><i class="m" style="flex:${x.z[1]/tot}"></i><i class="h" style="flex:${x.z[2]/tot}"></i></button>`}).join('')}</div>
+    <div class="povlab">${D.map(x=>`<span class="${x.w===sel?'sel':''} ${x.cur||x.nxt?'cur':''}">${(D.length>26?(x.w-1)%4:D.length>16?(x.w-1)%2:0)&&x.w!==sel?'':x.w}</span>`).join('')}</div>`;
 }
 function planCardHTML(sel){
   const D=planWeeksData(), cw=currentWeek(), N=D.length, M=planMeta(), cur=D[Math.min(Math.max(cw,1),N)-1];
   const runKm=runReviews().filter(r=>r.date>=S.profile.startDate&&r.date<=today()).reduce((a,r)=>a+(+r.distanceKm||0),0), tot=D.reduce((a,x)=>a+x.km,0);
   const left=cw<1?N:Math.max(0,N-cw);
-  return `<div class="povcard"><button class="povhd" data-act="planOv"><b>${esc(M.label||tr('Your plan'))}</b><span>${isSeason()&&cur?esc(tr(cur.phase||''))+' · ':''}${cw<1?`${tr('Starts')} ${esc(fmtDate(S.profile.startDate,{day:'numeric',month:'short'}))}`:(M.gymOnly?`${cur?cur.done:0} ${tr('of')} ${cur?cur.planned:0} ${tr('this week')}`:`${planMeta().sport==='ride'?volTxt(cur?cur.doneKm||0:0,cur?cur.km||0:0):`${fmtKm(Math.round(cur?cur.doneKm||0:0))} ${tr('of')} ${fmtKm(Math.round(cur?cur.km||0:0))} km`} ${tr('this week')}`)} ›</span></button>
+  return `<div class="povcard"><button class="povhd" data-act="planOv"><b>${esc(M.label||tr('Your plan'))}</b><span>${isSeason()&&cur?esc(tr(cur.phase||''))+' · ':''}${cw<1?`${tr('Starts')} ${esc(fmtDate(S.profile.startDate,{day:'numeric',month:'short'}))}`:(M.gymOnly?`${cur?cur.done:0} ${tr('of')} ${cur?cur.planned:0} ${tr('this week')}`:`${planMeta().sport==='ride'?volTxt(cur?cur.doneKm||0:0,cur?cur.km||0:0):`${fmtKm(Math.round(cur?cur.doneKm||0:0))} ${tr('of')} ${fmtKm(Math.round(cur?cur.km||0:0))} km`} ${tr('this week')}`)} <i class="chev">›</i></span></button>
     ${planBarsHTML(D,sel)}</div>`;
 }
 /* change when race season starts: the rest of the season is rebuilt from this week, logged runs stay where they are */
@@ -7551,8 +7626,8 @@ function vPlan(){
   const days=Array.from({length:7},(_,i)=>addDays(st.rg[0],i));
   return `<div class="stack pstack">
    ${planCardHTML(w)}
-   <div class="pov"><button class="btn sm" data-act="planOv">${tr('Plan overview')} ›</button></div>
-   <div class="wkhead wkh2"><div class="wkt"><p class="h17w">${tr('Week')} ${w}${(W?.phase||PHASE[w])?' · '+esc(PHASE_L[String(W?.phase||PHASE[w]).toLowerCase()]||W?.phase||PHASE[w]):''}${['deload','taper'].includes(wkLoad(w))&&!/deload|taper/i.test(String(W?.phase||PHASE[w]))?` · ${wkLoad(w)==='taper'?tr('Taper'):tr('Lighter')}`:''}</p><p class="small mut">${esc(fmtDate(st.rg[0],{day:'numeric',month:'short'}))} – ${esc(fmtDate(st.rg[1],{day:'numeric',month:'short'}))} · ${planMeta().gymOnly?`${st.done}/${st.planned} ${tr('sessions')}`:`${st.plannedMin!=null?volTxt(st.doneKm,st.plannedKm):`${fmtKm(Math.round(st.doneKm))} ${tr('of')} ${fmtKm(Math.round(st.plannedKm))} km`}`}</p></div>
+   <div class="pov"><button class="btn sm" data-act="planOv">${tr('Plan overview')} <i class="chev">›</i></button></div>
+   <div class="wkhead wkh2"><div class="wkt"><p class="h17w">${tr('Week')} ${w}${(W?.phase||PHASE[w])?' · '+esc(PHASE_L[String(W?.phase||PHASE[w]).toLowerCase()]||W?.phase||PHASE[w]):''}${['deload','taper'].includes(wkLoad(w))&&!/deload|taper/i.test(String(W?.phase||PHASE[w]))?` · ${wkLoad(w)==='taper'?tr('Taper'):tr('Lighter')}`:''}</p><p class="small mut">${esc(fmtDate(st.rg[0],{day:'numeric',month:'short'}))} – ${esc(fmtDate(st.rg[1],{day:'numeric',month:'short'}))} · ${planMeta().gymOnly?`${st.done}/${st.planned} ${tr('sessions')}`:`${st.plannedMin!=null?volTxt(st.doneKm,st.plannedKm):`<b class="wkdone">${fmtKm(Math.round(st.doneKm))}</b> ${tr('of')} ${fmtKm(Math.round(st.plannedKm))} km`}`}</p>${(()=>{const pl=st.plannedMin!=null?st.plannedMin:st.plannedKm, dn=st.plannedMin!=null?st.doneMin:st.doneKm;return planMeta().gymOnly||!pl?'':`<div class="wkprog" role="img" aria-label="${esc(Math.round(Math.min(100,dn/pl*100))+'% '+tr('done'))}"><i style="width:${Math.min(100,dn/pl*100).toFixed(1)}%"></i></div>`})()}</div>
      <div class="row" style="gap:8px">${wkMenuHTML(w,st,t)}${cw>=N?`<button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button>`:''}</div></div>
    ${cycPlanFlagHTML(days)}
    ${(()=>{try{return localStorage.getItem('tarmo-dragtip')||S.readonly?'':`<p class="dragtip">${tr('Hold a session, then drag it to another day.')}</p>`}catch(e){return ''}})()}
@@ -7562,9 +7637,9 @@ function vPlan(){
      if(!ss.length)return `<div class="pdrow"><div class="${dcl}">${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards"><div class="prest">${tr('Rest')}</div>${addBox}</div></div>`;
      const shown=ss.filter(x=>x.type!=='rest'), rs=ss.find(x=>x.type==='rest');
      const card=s=>{const parts=String(s.title||'').split(' · '), nm=parts[0], extra=parts.slice(1).filter(x=>!/^\d+(\.\d+)? ?km$/.test(x)).join(' · ');
-       const det=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${esc(s.paceMin)}–${esc(s.paceMax)}`:'',!isRun(s.type)&&extra?esc(extra):''].filter(Boolean).join(' · ');
+       const det=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?(isKeySess(s)?`<span class="kpace">${esc(s.paceMin)}–${esc(s.paceMax)}</span>`:`${esc(s.paceMin)}–${esc(s.paceMax)}`):'',!isRun(s.type)&&extra?esc(extra):''].filter(Boolean).join(' · ');
        const e=effStatus(s), st=['done','modified','partial','replaced','stopped'].includes(e)?`<span class="ptick done" title="${esc(STATUS_LABEL[e])}" aria-label="${esc(tr('Complete'))}"></span>`:'';
-       return `<button class="item pday pcard ${typeCls(s.type)}" style="--sc:${sessionColour(s)}" data-act="detail" data-id="${esc(s.id)}"${reviewFor(s.id)||S.readonly?'':` data-mv="${esc(s.id)}"`} title="${esc(s.title)}"><div class="pdt">${isKeySess(s)?`<span class="pkey2">${tr('Key session')}</span>`:''}<div class="t">${esc(nm)}${s.adjustedBy?' <span class="mut" style="font-weight:400">*</span>':''}</div><div class="m">${det}</div></div><span class="rcol">${st}</span></button>`};
+       return `<button class="item pday pcard ${typeCls(s.type)}${isKeySess(s)?' keyc':''}" style="--sc:${sessionColour(s)}" data-act="detail" data-id="${esc(s.id)}"${reviewFor(s.id)||S.readonly?'':` data-mv="${esc(s.id)}"`} title="${esc(s.title)}"><div class="pdt">${isKeySess(s)?`<span class="pkey2">${tr('Key session')}</span>`:''}<div class="t">${esc(nm)}${s.adjustedBy?' <span class="mut" style="font-weight:400">*</span>':''}</div><div class="m">${det}</div></div><span class="rcol">${st}</span></button>`};
      return `<div class="pdrow"><div class="${dcl}"${miss?` aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric'})+': '+tr('incomplete'))}"`:''}>${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards">${shown.length?shown.map(card).join(''):`<div class="prest">${rs&&rs.breakBy?esc(rs.title):tr('Rest')}</div>`}${shown.length<=1?addBox:''}</div></div>`;
 })()}</div>`}).join('')}</div>
    <p class="pkey" aria-label="${tr('Key')}"><span><i class="ptick done"></i>${tr('Complete')}</span><span><b class="pkmiss">${(()=>{const m=days.find(d=>sessionsOn(d).some(x=>effStatus(x)==='missed'))||days[2];return esc(DOWS[dowIdx(m)]+' '+pd(m).getDate())})()}</b> ${tr('Incomplete')}</span></p>
@@ -11206,7 +11281,7 @@ function tZonesTab(){
 function tLogTab(){
   const revs=rideRevs(addDays(today(),-84)).filter(r=>r.rpe);
   const items=revs.slice(-14).map(r=>({l:fmtDate(r.date,{day:'numeric',month:'short'}),v:r.rpe}));
-  return `<div class="section"><div class="hd"><h3>${tr('How hard rides felt')}</h3></div>${items.length>=3?`<div class="pghero" style="padding-top:6px">${lineA(items.map(x=>x.v),{label:tr('Effort for recent rides')})}<div class="pbl"><span>${esc(items[0].l)}</span><span>${esc(items[items.length-1].l)}</span></div></div>`:`<p class="small mut">${tr('Appears after three logged rides.')}</p>`}</div>${niggleHTML()}`;
+  return `${periodHTML()}<div class="section"><div class="hd"><h3>${tr('How hard rides felt')}</h3></div>${items.length>=3?`<div class="pghero" style="padding-top:6px">${lineA(items.map(x=>x.v),{label:tr('Effort for recent rides')})}<div class="pbl"><span>${esc(items[0].l)}</span><span>${esc(items[items.length-1].l)}</span></div></div>`:`<p class="small mut">${tr('Appears after three logged rides.')}</p>`}</div>${niggleHTML()}`;
 }
 function vAnalytics(){
   const T=[['fit','Fitness'],['pow','Power'],['zones','Zones'],['log','Log']], tab=T.some(x=>x[0]===S.anTab)?S.anTab:'fit';
