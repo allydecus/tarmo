@@ -3,9 +3,7 @@
    This key is designed to be public; row-level security protects your data.
    Never put the secret or service_role key here. */
 window.PASSO_CONFIG = {
-  supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
-  supabaseAnonKey: 'YOUR-PUBLISHABLE-KEY',
-  /* Your free CARTO basemaps key (carto.com/basemaps/apikey). It shows the map under your runs.
-     Restrict it to passo-mu.vercel.app in the CARTO dashboard. Without it, routes show on a plain background. */
-  mapKey: ''
+  supabaseUrl: 'https://wmmtvjjftyfrlommtytd.supabase.co',
+  supabaseAnonKey: 'sb_publishable_jQmmHx0OhUQBIL6Em771fw_MExW8ghM',
+  mapKey: 'cb1_5dda_1_de8435659d62397aaf30debe'
 };
