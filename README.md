@@ -4,9 +4,12 @@ Cycling training app built from the same codebase as Passo: Passo's source plus 
 Riders sign in with the same account as Passo; Tarmo keeps its own data (paths under `tarmo/users/<uid>`).
 
 ## Deploy
-1. Create a new GitHub repo and upload everything in this zip.
-2. Add `config.js` yourself (copy `config.example.js`) with the same Supabase URL and publishable key as Passo. Never commit it.
-3. Import the repo into Vercel as a new project.
+1. Create a new GitHub repository (for example `tarmo`) and upload everything in this zip.
+2. In the repository, use **Add file → Create new file**, name it `config.js` and paste in the same Supabase URL and publishable key as Passo (copy the layout from `config.example.js`). The zip never includes `config.js`, so updates can't overwrite it. Never put the secret or service_role key in it.
+3. In Vercel, **Add New → Project**, import the repository and deploy. No build settings are needed.
+4. In Supabase → Authentication → URL Configuration, leave the Site URL as Passo's and add Tarmo's address followed by `/**` under Redirect URLs.
+5. If you use a CARTO map key, add Tarmo's address to its allowed domains.
+6. On the iPhone, open the Tarmo address in Safari, sign in with your Passo account, then Share → Add to Home Screen.
 
 ## What's in v1
 - Loading screen: Tarmo, with "by Passo" underneath in Passo's font

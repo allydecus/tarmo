@@ -2662,18 +2662,29 @@ function paceCurveHTML(){
    Efficiency (Friel's efficiency factor: speed over heart rate, here metres per heartbeat), decoupling on long runs
    (TrainingPeaks Pa:HR, under 5% is the usual target), best pace this block against the last, critical speed and
    reserve (D′; Jones and Vanhatalo 2017, fitted from 3–20 minute bests) and ramp rate (change in fitness over 7 days). */
+/* drag or tap across a chart: a line and a label follow your finger. Each point is [x, label lines, y] in the chart's own units */
+function scrubA(W,H,pts){return ` data-w="${W}" data-h="${H}" data-pts="${esc(JSON.stringify(pts.map(p=>[+(+p[0]).toFixed(1),p[1],p[2]!=null?+(+p[2]).toFixed(1):null])))}"`}
+function scrubEv(e){const svg=e.target.closest&&e.target.closest('svg.scrub');if(!svg)return;if(e.type==='pointermove'&&e.pointerType!=='mouse'&&!e.buttons&&e.pressure===0)return;
+  let P;try{P=JSON.parse(svg.dataset.pts)}catch(x){return}if(!P||!P.length)return;const W=+svg.dataset.w,H=+svg.dataset.h;
+  let x;try{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;x=pt.matrixTransform(svg.getScreenCTM().inverse()).x}catch(z){const r=svg.getBoundingClientRect();x=(e.clientX-r.left)/r.width*W}
+  let k=0;P.forEach((p,i)=>{if(Math.abs(p[0]-x)<Math.abs(P[k][0]-x))k=i});const p=P[k];if(svg.dataset.k===String(k))return;svg.dataset.k=k;
+  const L=String(p[1]).split('\n'),bw=Math.max(...L.map(l=>l.length))*6.1+14,bh=L.length*14+8,bx=p[0]+8+bw>W?p[0]-8-bw:p[0]+8;
+  let g=svg.querySelector('.scrubg');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','scrubg');svg.appendChild(g)}
+  g.innerHTML=`<line x1="${p[0]}" x2="${p[0]}" y1="0" y2="${H}" stroke="var(--mut)" stroke-dasharray="2 3"/>${p[2]!=null?`<circle cx="${p[0]}" cy="${p[2]}" r="4.5" fill="var(--fg)" stroke="var(--bg)" stroke-width="2"/>`:''}<rect x="${bx}" y="3" width="${bw}" height="${bh}" rx="6" fill="var(--bg)" stroke="var(--line)"/>${L.map((l,j)=>`<text x="${bx+7}" y="${3+15+j*14}" font-size="11" fill="${j?'var(--mut)':'var(--fg)'}" font-weight="${j?400:700}">${esc(l)}</text>`).join('')}`}
+document.addEventListener('pointerdown',scrubEv);document.addEventListener('pointermove',scrubEv);
 const EASYK=['easy','long','recovery','progression'];
 function efSeries(){
   const from=addDays(today(),-112);
   return runReviews().filter(r=>r.date>=from&&+r.paceSec>0&&+r.avgHr>80&&+r.durationSec>=1200&&(()=>{const s=r.sessionId&&sessionById(r.sessionId);const k=s?sessionKind(s):String(r.type||'');return EASYK.includes(k)||['easy','long','recovery'].includes(r.type)})())
     .map(r=>({r,d:r.date,v:(60000/+r.paceSec)/+r.avgHr})).filter(x=>x.v>0.4&&x.v<4).sort((a,b)=>a.d.localeCompare(b.d));
 }
-function dotsTrendSVG(P,lab){
+function dotsTrendSVG(P,lab,fmt){
   const W=330,H=110,pd=12, t0=+pd0(P[0].d), t1=+pd0(P[P.length-1].d)||t0+1, vs=P.map(p=>p.v);
   let lo=Math.min(...vs),hi=Math.max(...vs);const sp=(hi-lo)||hi*0.05;lo-=sp*0.15;hi+=sp*0.15;
   const X=d=>pd+((+pd0(d))-t0)/((t1-t0)||1)*(W-2*pd), Y=v=>pd+(hi-v)/(hi-lo)*(H-2*pd);
   const xs=P.map(p=>X(p.d)), mx=avg(xs), my=avg(vs);let a=0,b=0;xs.forEach((x,i)=>{a+=(x-mx)**2;b+=(x-mx)*(vs[i]-my)});const k=a?b/a:0;
-  return `<svg class="linea" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(lab)}">${P.map((p,i)=>`<circle cx="${xs[i].toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="var(--mut)"/>`).join('')}
+  return `<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(lab)}"${scrubA(W,H,P.map((p,i)=>[xs[i],`${fmtDate(p.d,{weekday:'short',day:'numeric',month:'short'})}
+${fmt?fmt(p):p.v.toFixed(2)}`,Y(p.v)]))}>${P.map((p,i)=>`<circle cx="${xs[i].toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.4" fill="var(--mut)"/>`).join('')}
     <line x1="${xs[0].toFixed(1)}" y1="${Y(my+k*(xs[0]-mx)).toFixed(1)}" x2="${xs[xs.length-1].toFixed(1)}" y2="${Y(my+k*(xs[xs.length-1]-mx)).toFixed(1)}" stroke="var(--fg)" stroke-width="2"/></svg>`;
 }
 const pd0=d=>new Date(d+'T12:00:00');
@@ -2682,8 +2693,8 @@ function efHTML(){
   const now=avg(P.slice(-3).map(p=>p.v)), old=P.filter(p=>p.d<=addDays(today(),-49)), base=old.length>=3?avg(old.slice(-3).map(p=>p.v)):avg(P.slice(0,3).map(p=>p.v));
   const ch=(now/base-1)*100, since=old.length>=3?tr('in 8 weeks'):`${tr('since')} ${fmtDate(P[0].d,{day:'numeric',month:'short'})}`;
   const line=ch>=2?tr('You’re covering more ground for each heartbeat on easy runs.'):ch<=-2?tr('You’re covering less ground for each heartbeat than before. Heat, tiredness or illness can all do this.'):tr('About the same as before.');
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Efficiency · easy runs')}</p><p><span class="mbig">${now.toFixed(2)}</span><span class="mu">${tr('m per heartbeat')} · ${ch>=0?tr('up'):tr('down')} ${Math.abs(ch).toFixed(0)}% ${since}</span></p>
-    ${dotsTrendSVG(P,tr('Metres covered per heartbeat on each easy run'))}<p class="mline">${line}</p>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Efficiency · easy runs'))}"><p class="lbl">${tr('Efficiency · easy runs')}</p><p><span class="mbig">${now.toFixed(2)}</span><span class="mu">${tr('m per heartbeat')} · ${ch>=0?tr('up'):tr('down')} ${Math.abs(ch).toFixed(0)}% ${since}</span></p>
+    ${dotsTrendSVG(P,tr('Metres covered per heartbeat on each easy run'),p=>`${p.v.toFixed(2)} ${tr('m per heartbeat')} · ${fmtKm(+p.r.distanceKm||0)} km`)}<p class="mline">${line}</p>
     ${det('efHow',tr('How it’s worked out'),`<p class="small">${tr('Each dot is an easy or long run of 20 minutes or more: your average speed in metres a minute divided by your average heart rate. The line is the trend. Heat, hills and wind lower it on the day, so look at the trend, not one run.')}</p>`)}</div>`;
 }
 function decOf(r){const v=r.icuDec??r.an?.dec;if(v!=null&&isFinite(+v))return +v;return r.an?.dur?.pct!=null?100-r.an.dur.pct:null}
@@ -2692,8 +2703,10 @@ function decHTML(){
   if(!L.length)return null;
   const mx=Math.max(10,...L.map(r=>Math.abs(decOf(r)))), W=330,H=110,pt=14,bw=(W-10)/8-8, Y=v=>pt+(1-Math.max(0,v)/mx)*(H-pt-4), last=L[L.length-1], lv=decOf(last);
   const bars=L.map((r,i)=>{const v=decOf(r),y=Y(v);return `<g data-act="hist" data-id="${esc(r.id)}" style="cursor:pointer"><title>${esc(fmtDate(r.date,{day:'numeric',month:'short'})+': '+v.toFixed(1)+'%')}</title><rect x="${(5+i*(bw+8)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(3,H-4-y).toFixed(1)}" rx="3" fill="${v>5?'var(--brand)':'var(--mut)'}"/></g>`}).join('');
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Decoupling · long runs')}</p>
-    <svg class="linea" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long runs'))}"><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>${bars}</svg>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Decoupling · long runs'))}"><p class="lbl">${tr('Decoupling · long runs')}</p>
+    <svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long runs'))}"${scrubA(W,H,L.map((r,i)=>[5+i*(bw+8)+bw/2,`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}
+${decOf(r).toFixed(1)}% · ${fmtKm(+r.distanceKm||0)} km
+${tr('Tap to open')}`,null]))}><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>${bars}</svg>
     <p class="mline">${tr('Last long run')}: <b>${lv.toFixed(1)}%</b>. ${lv<=5?tr('Your heart rate stayed level with your pace.'):tr('Your heart rate rose while your pace held or dropped. Heat, fuelling or tiredness can all do this.')} ${L.some(r=>decOf(r)>5)?tr('Runs above 5% are in red.'):''}</p>
     ${det('decHow',tr('What decoupling means'),`<p class="small">${tr('It compares your pace for each heartbeat in the first and second halves of a run. Under 5% on a steady long run is a sign of good aerobic endurance. Tap a bar to open that run.')}</p>`)}</div>`;
 }
@@ -2708,8 +2721,10 @@ function curveCmpHTML(){
   const yt=[lo+4,(lo+hi)/2,hi-4].map(v=>`<text x="${pl-5}" y="${(sy(v)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--mut)">${fmtClock(Math.round(v))}</text><line x1="${pl}" x2="${W-pr}" y1="${sy(v).toFixed(1)}" y2="${sy(v).toFixed(1)}" stroke="var(--line)"/>`).join('');
   const d=L.map(x=>({x,d:A[x]-B[x]})), q=d.filter(z=>z.d<=-2), s=d.filter(z=>z.d>=2), bq=q.sort((a,b)=>a.d-b.d)[0];
   const line=!q.length&&!s.length?tr('About the same as the 6 weeks before.'):[q.length?`${tr('Quicker at')} ${q.map(z=>durL(z.x)).sort((a,b)=>parseInt(a)-parseInt(b)).join(', ')}, ${tr('by up to')} ${Math.round(-bq.d)} s/km ${tr('at')} ${durL(bq.x)}.`:'',s.length?`${tr('Slower at')} ${s.map(z=>durL(z.x)).join(', ')}.`:''].filter(Boolean).join(' ');
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Best pace · this block against the last')}</p>
-    <svg class="linea" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Best pace for each length of time, last 6 weeks against the 6 weeks before'))}">${yt}${pl2(B,'stroke="var(--mut)" stroke-width="1.6" stroke-dasharray="4 3"')}${pl2(A,'stroke="var(--brand)" stroke-width="2.2"')}${L.map((x,i)=>`<text x="${sx(i).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="var(--mut)">${durL(x)}</text>`).join('')}</svg>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Best pace · this block against the last'))}"><p class="lbl">${tr('Best pace · this block against the last')}</p>
+    <svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Best pace for each length of time, last 6 weeks against the 6 weeks before'))}"${scrubA(W,H,L.map((x,i)=>[sx(i),`${tr('Best')} ${durL(x)}
+${tr('Last 6 weeks')} ${fmtClock(Math.round(A[x]))}/km
+${tr('6 weeks before')} ${fmtClock(Math.round(B[x]))}/km`,sy(A[x])]))}>${yt}${pl2(B,'stroke="var(--mut)" stroke-width="1.6" stroke-dasharray="4 3"')}${pl2(A,'stroke="var(--brand)" stroke-width="2.2"')}${L.map((x,i)=>`<text x="${sx(i).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="var(--mut)">${durL(x)}</text>`).join('')}</svg>
     <div class="legend"><span><i class="ln" style="background:var(--brand)"></i>${tr('Last 6 weeks')}</span><span><i class="ln" style="background:var(--mut)"></i>${tr('6 weeks before')}</span></div>
     <p class="mline">${line}</p>${det('curveFresh',tr('Fresh, after 30 and after 60 minutes'),paceCurveHTML())}</div>`;
 }
@@ -2739,10 +2754,11 @@ function csHTML(){
   let ch='';
   if(X&&X.min<-15)ch=`<p class="mline">${tr('Your last session')}, ${esc(X.r.title||tr('reps'))}, ${tr('was quicker than these bests suggest you can hold, so your critical speed is probably higher than shown. A hard 3-minute and 12-minute effort would bring it up to date.')}</p>`;
   else if(X){const W=330,H=100,pd=10,t1=X.pts[X.pts.length-1][0],lo=Math.min(0,X.min),sx=t=>pd+t/t1*(W-2*pd),sy=v=>pd+(100-v)/(100-lo)*(H-2*pd-6);
-    ch=`<svg class="linea" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Your reserve above critical speed through the session'))}"><line x1="${pd}" x2="${W-pd}" y1="${sy(0).toFixed(1)}" y2="${sy(0).toFixed(1)}" stroke="var(--brand)" stroke-dasharray="3 3"/><text x="${pd}" y="${(sy(0)-4).toFixed(1)}" font-size="10" fill="var(--brand)">${tr('Empty')}</text>
+    ch=`<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Your reserve above critical speed through the session'))}"${scrubA(W,H,X.pts.map((p,i)=>{const rep=X.L.findIndex(x=>Math.abs(x.t1-p[0])<1);return [sx(p[0]),`${Math.floor(p[0]/60)}:${String(Math.round(p[0]%60)).padStart(2,'0')} ${tr('in')}${rep>=0?` · ${tr('end of rep')} ${rep+1}`:''}
+${tr('Reserve')} ${Math.max(0,Math.round(p[1]))}%`,sy(p[1])]}))}><line x1="${pd}" x2="${W-pd}" y1="${sy(0).toFixed(1)}" y2="${sy(0).toFixed(1)}" stroke="var(--brand)" stroke-dasharray="3 3"/><text x="${pd}" y="${(sy(0)-4).toFixed(1)}" font-size="10" fill="var(--brand)">${tr('Empty')}</text>
       <polyline points="${X.pts.map(p=>sx(p[0]).toFixed(1)+','+sy(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2"/></svg>
       <p class="mline">${tr('Last session')}, ${esc(X.r.title||tr('reps'))}: ${X.min<=0?`${tr('your reserve ran out on rep')} ${X.minI+1}.`:`${tr('your reserve dropped to')} ${Math.round(X.min)}% ${tr('on rep')} ${X.minI+1}.`} ${X.refill>=0.6?tr('It filled back up well in the recoveries.'):tr('The recoveries only refilled part of it, so the later reps started lower.')}</p>`}
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Critical speed and reserve')}</p>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Critical speed and reserve'))}"><p class="lbl">${tr('Critical speed and reserve')}</p>
     <div class="mpair"><div><span class="mbig">${fmtClock(Math.round(M.pace))}</span><span class="mu">/km</span><small>${tr('Critical speed')}</small></div><div><span class="mbig">${Math.round(M.dp)}</span><span class="mu">m</span><small>${tr('Reserve above it')}</small></div></div>
     <p class="mline">${tr('You can hold')} ${fmtClock(Math.round(M.pace))}/km ${tr('for a long time. Anything quicker uses up your')} ${Math.round(M.dp)} m ${tr('of reserve.')}</p>${ch}
     ${det('csHow',tr('Using this for rep targets'),`<p class="small">${tr('Worked out from your best 3, 5, 10 and 20 minute efforts in the last 90 days. Reps a little quicker than critical speed with short recoveries train you to hold pace; for 800 m reps, aim to finish the set with some reserve left. It’s built for efforts from about 2 to 20 minutes, so it isn’t a guide to half or full marathon pace.')}</p>`)}</div>`;
@@ -8535,7 +8551,9 @@ function insightsHTML(noSum){
   let I=[];try{I=insights()}catch(e){} S.ins=I; const P=patternsPick(I);
   if(!I.length)return `<div class="section"><div class="hd"><h3>${tr('Patterns')}</h3></div><p class="small mut">${tr('Patterns appear once you’ve logged a few weeks of runs.')}</p></div>`;
   if(!P.length)return `<div class="section"><div class="hd"><h3>${tr('Patterns')}</h3></div><p class="small mut">${tr('Nothing stands out right now. Keep going with the plan.')}</p></div>`;
-  return `<div class="section"><div class="hd"><h3>${tr('Patterns')}</h3></div><div class="pfinds">${P.map(patternRowHTML).join('')}</div></div>`;
+  let open=false;try{open=localStorage.getItem('tarmo-patterns')==='open'}catch(e){}
+  return `<div class="section"><div class="hd"><h3>${tr('Patterns')}</h3><button type="button" class="btn sm ghost" data-act="patTog" aria-expanded="${open}">${open?tr('Show less'):`${tr('Show all')} ${P.length}`}</button></div>
+    ${open?`<div class="pfinds">${P.map(patternRowHTML).join('')}</div>`:`<div class="pminis">${P.map(x=>`<button type="button" class="pmini" data-act="patTog"><b>${esc(x.big||'·')}</b><span class="mut">${esc(tr(x.unit||''))}</span><span class="pmt">${esc(x.title.charAt(0).toUpperCase()+x.title.slice(1))}</span></button>`).join('')}</div>`}</div>`;
 }
 function insightTodayHTML(){let I=[];try{I=insights()}catch(e){} S.ins=I; const x=I[0]; if(!x||x.w<3)return '';
   return `<a class="panel itoday" href="#analytics"><p class="lbl">${tr('Pattern')}</p><div class="irow ${x.tone}"><div class="ifig"><span class="num">${esc(x.big||'·')}</span><small>${esc(tr(x.unit||''))}</small></div><div class="itext"><span class="icat"><i></i>${esc(tr(x.cat))}</span><p class="ititle">${esc(x.title)}</p><span class="small mut">${tr('See all patterns')} →</span></div></div></a>`}
@@ -8551,8 +8569,8 @@ function pbCurveHTML(){
   const path=a=>{let k=0;return a.map((v,i)=>v==null?'':(k++?'L':'M')+X(D[i].d).toFixed(1)+' '+Y(v).toFixed(1)).join(' ')};
   const lbl=D.filter(x=>['400 m','1K','5K','10K','Half marathon','1 mile','10 mile'].includes(x.l));
   return `<div class="section pcurve"><div class="hd"><h3>${tr('Best pace by distance')}</h3><span class="small mut">${tr('Higher is quicker')}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Best pace by distance, last six weeks against best ever'))}"><path d="${path(ever)}" fill="none" stroke="var(--mut)" stroke-width="2"/>${recent.filter(Boolean).length>=2?`<path d="${path(recent)}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>`:''}${recent.map((v,i)=>v==null?'':`<circle cx="${X(D[i].d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="var(--brand)"><title>${esc(D[i].l)}: ${fmtClock(Math.round(v))}/km</title></circle>`).join('')}</svg>
-    <div class="pcax">${lbl.map(x=>`<span style="left:${((X(x.d)-0)/W*100).toFixed(1)}%">${esc(x.l.replace('Half marathon','Half'))}</span>`).join('')}</div>
+    <div class="chartx" data-title="${esc(tr('Best pace by distance'))}"><svg class="scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Best pace by distance, last six weeks against best ever'))}"${scrubA(W,H,D.map((x,i)=>ever[i]==null?null:[X(x.d),`${x.l}\n${tr('Best ever')} ${fmtClock(Math.round(ever[i]))}/km\n${tr('Last 6 weeks')} ${recent[i]?fmtClock(Math.round(recent[i]))+'/km':'–'}`,Y(recent[i]||ever[i])]).filter(Boolean))}><path d="${path(ever)}" fill="none" stroke="var(--mut)" stroke-width="2"/>${recent.filter(Boolean).length>=2?`<path d="${path(recent)}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>`:''}${recent.map((v,i)=>v==null?'':`<circle cx="${X(D[i].d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="var(--brand)"><title>${esc(D[i].l)}: ${fmtClock(Math.round(v))}/km</title></circle>`).join('')}</svg>
+    <div class="pcax">${lbl.map(x=>`<span style="left:${((X(x.d)-0)/W*100).toFixed(1)}%">${esc(x.l.replace('Half marathon','Half'))}</span>`).join('')}</div></div>
     <p class="small mut" style="margin-top:22px"><span class="pck" style="background:var(--brand)"></span>${tr('Last 6 weeks')} <span class="pck" style="background:var(--mut);margin-left:12px"></span>${tr('Best ever')}. ${tr('A gap shows a distance you haven’t raced or run hard lately.')}</p></div>`;
 }
 /* style A line chart: red line with shading, the latest point solid; optional goal line and a dotted projection to a date */
@@ -9968,6 +9986,7 @@ const ACT={
   shareFlag:async el=>{const k=el.dataset.k,on=el.checked;if(on&&!(await confirmBox(`${tr('Allow this coach to')} ${tr((SHARE_PERMS.find(x=>x[0]===k)||[,''])[1]).toLowerCase()}? ${tr((SHARE_PERMS.find(x=>x[0]===k)||[,,''])[2])}`,tr('Allow')))){el.checked=false;return}
     try{const {error}=await SB.from('shares').update({[k]:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x[k]=on;toast(on?tr('Allowed'):tr('Turned off'))}catch(e){el.checked=!on;toast(tr('Couldn’t change that. If this is new, run coach-access.sql in Supabase first.'),true)}},
   shareNotes:async el=>{try{const on=el.checked;const {error}=await SB.from('shares').update({allow_notes:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x.allow_notes=on;toast(el.checked?tr('Notes allowed on this link'):tr('Notes turned off for this link'))}catch(e){el.checked=!el.checked;toast(tr('Couldn’t change that. If notes are new, run coach-notes.sql in Supabase first.'),true)}},
+  patTog:()=>{let o=false;try{o=localStorage.getItem('tarmo-patterns')==='open';localStorage.setItem('tarmo-patterns',o?'closed':'open')}catch(e){}render()},
   coEdit:el=>openCoachEdit(el.dataset.id||null,el.dataset.w?+el.dataset.w:null),coWB:()=>coachWB(),
   coWBBack:()=>{const E=S.coEdit;if(E)openCoachEdit(E.id,E.week)},
   coWBSave:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}coachEditSubmit('save',R.x)},coRest:()=>coachEditSubmit('rest'),coRemove:async()=>{if(await confirmBox(tr('Remove this session from their plan?'),tr('Remove'),'danger'))coachEditSubmit('remove')},
@@ -11052,11 +11071,11 @@ function tPowerTab(){
   let gap=null;for(const [k,l] of ks){if(now[k]){const g=(all[k].w-now[k].w)/all[k].w;if(g>0.04&&(!gap||g>gap.g))gap={k,l,g,d:all[k].w-now[k].w}}}
   const M=cpModel(), lab=ks.filter(([k])=>[5,60,300,1200,3600].includes(k));
   const est=now[1200]?Math.round(now[1200].w*0.95):null;
-  return `<div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(ks.map(([k,l])=>`${l}: ${now[k]?now[k].w+' W':'–'} ${tr('last 6 weeks')}, ${all[k].w} W ${tr('best ever')}`).join('; '))}">${line(all,'var(--mut)',2)}${line(now,'var(--fg)',2.5)}
+  return `<div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div><div class="chartx" data-title="${esc(tr('Best power by duration'))}">
+    <svg class="scrub" viewBox="0 0 ${W} ${H}" width="100%"${scrubA(W,H,ks.map(([k,l])=>[X(k),`${l}\n${tr('Last 6 weeks')} ${now[k]?now[k].w+' W':'–'}${now[k]&&R.kg?` · ${(now[k].w/R.kg).toFixed(1)} W/kg`:''}\n${tr('Best ever')} ${all[k].w} W`,Y(now[k]?now[k].w:all[k].w)]))} role="img" aria-label="${esc(ks.map(([k,l])=>`${l}: ${now[k]?now[k].w+' W':'–'} ${tr('last 6 weeks')}, ${all[k].w} W ${tr('best ever')}`).join('; '))}">${line(all,'var(--mut)',2)}${line(now,'var(--fg)',2.5)}
       ${gap?`<line x1="${X(gap.k)}" x2="${X(gap.k)}" y1="${Y(all[gap.k].w)}" y2="${Y(now[gap.k].w)}" stroke="var(--brand)" stroke-width="3"/>`:''}
       ${ks.filter(([k])=>now[k]).map(([k])=>`<circle cx="${X(k).toFixed(1)}" cy="${Y(now[k].w).toFixed(1)}" r="2.6" fill="var(--fg)"/>`).join('')}</svg>
-    <div class="pcax">${lab.map(([k,l])=>`<span style="left:${(X(k)/W*100).toFixed(1)}%">${l}</span>`).join('')}</div>
+    <div class="pcax">${lab.map(([k,l])=>`<span style="left:${(X(k)/W*100).toFixed(1)}%">${l}</span>`).join('')}</div></div>
     <p class="small mut" style="margin-top:22px"><span class="pck" style="background:var(--fg)"></span>${tr('Last 6 weeks')} <span class="pck" style="background:var(--mut);margin-left:12px"></span>${tr('Best ever')}</p>
     ${gap?`<p class="small"><span style="color:var(--brand)">${gap.d} W</span> ${tr('below your best at')} ${gap.l}. ${tr('That’s the duration you’ve gone hardest at least recently.')}</p>`:''}
     ${det('tPwTable',tr('All durations'),`<div class="scroll"><table class="t"><thead><tr><th></th><th>${tr('Last 6 weeks')}</th><th>${tr('Best ever')}</th></tr></thead><tbody>${ks.map(([k,l])=>`<tr><td>${l}</td><td class="n"><b>${now[k]?now[k].w+' W':'–'}</b>${now[k]&&R.kg?` <span class="mut">${(now[k].w/R.kg).toFixed(1)} W/kg</span>`:''}</td><td class="n mut">${all[k].w} W</td></tr>`).join('')}</tbody></table></div>`,false)}</div>
@@ -11117,16 +11136,18 @@ function tEfHTML(){
   if(P.length<6)return null;
   const now=avg(P.slice(-3).map(p=>p.v)), old=P.filter(p=>p.d<=addDays(today(),-49)), base=old.length>=3?avg(old.slice(-3).map(p=>p.v)):avg(P.slice(0,3).map(p=>p.v)), ch=(now/base-1)*100;
   const since=old.length>=3?tr('in 8 weeks'):`${tr('since')} ${fmtDate(P[0].d,{day:'numeric',month:'short'})}`;
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Efficiency · steady rides')}</p><p><span class="mbig">${now.toFixed(2)}</span><span class="mu">${tr('watts per heartbeat')} · ${ch>=0?tr('up'):tr('down')} ${Math.abs(ch).toFixed(0)}% ${since}</span></p>
-    ${dotsTrendSVG(P,tr('Watts per heartbeat on each steady ride'))}<p class="mline">${ch>=2?tr('You’re producing more power for the same heart rate.'):ch<=-2?tr('Less power for the same heart rate than before. Heat, tiredness or illness can all do this.'):tr('About the same as before.')}</p>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Efficiency · steady rides'))}"><p class="lbl">${tr('Efficiency · steady rides')}</p><p><span class="mbig">${now.toFixed(2)}</span><span class="mu">${tr('watts per heartbeat')} · ${ch>=0?tr('up'):tr('down')} ${Math.abs(ch).toFixed(0)}% ${since}</span></p>
+    ${dotsTrendSVG(P,tr('Watts per heartbeat on each steady ride'),p=>`${p.v.toFixed(2)} ${tr('W per heartbeat')} · ${Math.round(+p.r.avgW)} W`)}<p class="mline">${ch>=2?tr('You’re producing more power for the same heart rate.'):ch<=-2?tr('Less power for the same heart rate than before. Heat, tiredness or illness can all do this.'):tr('About the same as before.')}</p>
     ${det('tEfHow',tr('How it’s worked out'),`<p class="small">${tr('Each dot is a steady ride of 40 minutes or more: average power divided by average heart rate. The line is the trend. Look at the trend, not one ride.')}</p>`)}</div>`;
 }
 function tDecHTML(){
   const L=rideRevs().filter(r=>+r.durationSec>=5400&&r.icuDec!=null&&isFinite(+r.icuDec)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
   if(!L.length)return null;
   const v=r=>+r.icuDec, mx=Math.max(10,...L.map(r=>Math.abs(v(r)))), W=330,H=110,pt=14,bw=(W-10)/8-8, Y=x=>pt+(1-Math.max(0,x)/mx)*(H-pt-4), lv=v(L[L.length-1]);
-  return `<div class="panel stack small mchart"><p class="lbl">${tr('Decoupling · long rides')}</p>
-    <svg class="linea" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long rides'))}"><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Decoupling · long rides'))}"><p class="lbl">${tr('Decoupling · long rides')}</p>
+    <svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Heart rate drift on your last long rides'))}"${scrubA(W,H,L.map((r,i)=>[5+i*(bw+8)+bw/2,`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}
+${v(r).toFixed(1)}% · ${fmtMin(Math.round(r.durationSec/60))}
+${tr('Tap to open')}`,null]))}><line x1="0" x2="${W}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W-2}" y="${(Y(5)-4).toFixed(1)}" font-size="11" fill="var(--mut)" text-anchor="end">${tr('5% target')}</text>
     ${L.map((r,i)=>{const y=Y(v(r));return `<g data-act="hist" data-id="${esc(r.id)}" style="cursor:pointer"><title>${esc(fmtDate(r.date,{day:'numeric',month:'short'})+': '+v(r).toFixed(1)+'%')}</title><rect x="${(5+i*(bw+8)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(3,H-4-y).toFixed(1)}" rx="3" fill="${v(r)>5?'var(--brand)':'var(--mut)'}"/></g>`}).join('')}</svg>
     <p class="mline">${tr('Last long ride')}: <b>${lv.toFixed(1)}%</b>. ${lv<=5?tr('Your heart rate stayed level with your power.'):tr('Your heart rate rose while your power held or dropped. Heat, fuelling or tiredness can all do this.')}</p>
     ${det('tDecHow',tr('What decoupling means'),`<p class="small">${tr('It compares power for each heartbeat in the first and second halves of a ride. Under 5% on a steady ride of 90 minutes or more is a sign of good aerobic endurance. Tap a bar to open that ride.')}</p>`)}</div>`;
@@ -11145,7 +11166,7 @@ function tProfileHTML(){
   const poly=got.length>=3?`<polygon points="${X.map((x,i)=>x.score!=null?pt(i,x.score).map(z=>z.toFixed(1)).join(','):null).filter(Boolean).join(' ')}" class="rpoly"/>`:'';
   const labels=X.map((x,i)=>{const c=Math.cos(ang(i)),s=Math.sin(ang(i)),lx=cx+c*(Rr+16),ly=cy+s*(Rr+16)+(s>0.3?8:s<-0.3?-12:0),anc=c>0.3?'start':c<-0.3?'end':'middle';return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anc}" class="rlab"><tspan class="rname">${x.l}</tspan><tspan x="${lx.toFixed(1)}" dy="13" class="${x.score!=null?'rsc':'rnone'}">${x.score!=null?x.score.toFixed(1):'–'}</tspan></text>`}).join('');
   const top=[...got].sort((a,b)=>b.score-a.score)[0], low=[...got].sort((a,b)=>a.score-b.score)[0];
-  return `<div class="section"><div class="hd"><h3>${tr('Power profile')}</h3><span class="small mut">${tr('Last 12 months')}</span></div><div class="panel stack"><p class="lbl">${tr('W/kg')} · ${sex==='female'?tr('women'):tr('men')}</p>
+  return `<div class="section"><div class="hd"><h3>${tr('Power profile')}</h3><span class="small mut">${tr('Last 12 months')}</span></div><div class="panel stack chartx" data-title="${esc(tr('Power profile'))}"><p class="lbl">${tr('W/kg')} · ${sex==='female'?tr('women'):tr('men')}</p>
     <svg viewBox="0 0 340 290" class="radar" role="img" aria-label="${esc(tr('Power profile'))}">${rings}${X.map((_,i)=>{const [x,y]=pt(i,10);return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="rspoke"/>`}).join('')}${poly}${got.map(x=>{const i=X.indexOf(x),[a,b]=pt(i,x.score);return `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" class="rdot"/>`}).join('')}${labels}</svg>
     <p><strong>${tr('Strongest at')} ${top.l}: ${top.score.toFixed(1)} ${tr('out of 10')}.</strong>${low!==top?` ${tr('The most room to improve is at')} <strong>${low.l}</strong> (${low.score.toFixed(1)}).`:''}</p>
     ${det('tProfHow',tr('Your numbers and how the scores work'),`<div class="scroll"><table class="t"><thead><tr><th></th><th>${tr('Best')}</th><th>W/kg</th><th>${tr('Score')}</th></tr></thead><tbody>${X.map(x=>`<tr><td>${x.l}</td><td class="n">${x.w?x.w+' W':'–'}</td><td class="n">${x.wk?x.wk.toFixed(2):'–'}</td><td class="n"><b>${x.score!=null?x.score.toFixed(1):'–'}</b></td></tr>`).join('')}</tbody></table></div>
