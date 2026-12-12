@@ -2269,6 +2269,7 @@ function icuItem(a){
   return {extId:'icu-'+a.id,date:String(a.start_date_local||'').slice(0,10),title:a.name||'',sport:ICU_RUN.test(a.type||'')?'run':ICU_GYM.test(a.type||'')?'gym':'other',
     km:a.distance?Math.round(a.distance/10)/100:null,dur:Math.round(a.moving_time||a.elapsed_time||0)||null,hr:a.average_heartrate?Math.round(a.average_heartrate):null,
     maxHr:a.max_heartrate?Math.round(a.max_heartrate):null,cad:a.average_cadence?Math.round(a.average_cadence*(a.average_cadence<120?2:1)):null,elev:a.total_elevation_gain?Math.round(a.total_elevation_gain):null,dec:Number.isFinite(+a.decoupling)&&a.decoupling!==null?Math.round(+a.decoupling*10)/10:null,
+    runW:a.icu_average_watts?Math.round(a.icu_average_watts):a.average_watts?Math.round(a.average_watts):null,
     stub:a.source==='STRAVA'&&!!a._note,icuId:a.id,avgW:a.icu_average_watts?Math.round(a.icu_average_watts):null,zt:Array.isArray(a.icu_zone_times)?a.icu_zone_times.map(z=>({id:z.id,secs:z.secs})):null,wAvgW:a.icu_weighted_avg_watts?Math.round(a.icu_weighted_avg_watts):null};
 }
 function findLogged(o){
@@ -2296,7 +2297,7 @@ async function syncIntervals(manual){
         laps=await icuLaps(c,o.icuId);
         const sp=s&&laps?lapSplits(s,laps):null;
         const r={id:s?s.id:'icu-'+o.icuId,sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'ride',title:s?s.title:(o.title||'Ride'),avgW:o.avgW,wAvgW:o.wAvgW,zt:o.zt||undefined,rideReps:await tIcuReps(c,o.icuId)||undefined,bestW:await tIcuBest(c,o.icuId)||undefined,wbal:reserveOf(S._lastW)||undefined,durationMin:o.dur?Math.round(o.dur/60):undefined,completion:'done',
-          distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr,maxHr:o.maxHr,cadence:o.cad,elevation:o.elev,devElev:o.elev,icuDec:o.dec,icuSum:true,
+          distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr,maxHr:o.maxHr,cadence:o.cad,elevation:o.elev,devElev:o.elev,icuDec:o.dec,icuSum:true,icuPw:true,runW:o.runW,
           splits:sp||undefined,file:laps&&laps.length?{name:o.title||'intervals.icu',source:'intervals.icu',laps}:undefined,source:'intervals',extId:o.extId,needsReview:true,createdAt:now,updatedAt:now};
         applyStreams(r,await icuStreams(c,o.icuId)); if(S.profile?.defaultShoe)r.shoeId=S.profile.defaultShoe;
         Object.keys(r).forEach(k=>(r[k]===undefined||r[k]===null)&&delete r[k]);
@@ -2400,7 +2401,7 @@ function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=(v,b,unit,lowGood,d
   const lines=['st','c','gc','pw'].filter(k=>an[k]&&an[k].some(v=>v!=null));
   const notes=[];if(m.gctD!=null&&Math.abs(m.gctD)>=8)notes.push(m.gctD>0?tr(`Your ground contact rose by ${m.gctD} ms in the second half. That’s normal as you tire; the smaller the rise, the better you’re holding your form.`):tr(`Your ground contact got ${-m.gctD} ms shorter in the second half, so you were still running light at the end.`));
   if(m.stepD!=null&&Math.abs(m.stepD)>=0.05)notes.push(m.stepD<0?tr(`Your steps shortened by ${Math.round(-m.stepD*100)} cm in the second half.`):tr(`Your steps lengthened by ${Math.round(m.stepD*100)} cm in the second half.`));
-  return `<div class="panel stack small"><p class="lbl">${tr('Stride metrics')}</p>${(()=>{const G=an.tm?tiles.filter(x=>lines.includes(x[0])):[], rest=tiles.filter(x=>!G.includes(x));
+  return `<div class="panel stack small"><p class="lbl">${an.pw&&an.pw.some(v=>v!=null)?tr('Stride metrics and power'):tr('Stride metrics')}</p>${(()=>{const G=an.tm?tiles.filter(x=>lines.includes(x[0])):[], rest=tiles.filter(x=>!G.includes(x));
       return `${G.length?`<div class="stc-wrap chartx" data-title="${esc(tr('Stride metrics'))}" data-rid="${esc(r.id)}">${G.map(x=>strideChart(r,x)).join('')}</div>`:''}
       ${rest.length?`<div class="stgrid">${rest.map(([k,l,v,u,c])=>`<div class="stt"><span class="small mut">${l}</span><span class="num">${v}<small>${u}</small></span>${c}</div>`).join('')}</div>`:''}
       ${G.length?`<button type="button" class="btn sm" data-act="stkShow" data-rid="${esc(r.id)}" data-k="${lines.join(',')}">${tr('See them together with pace and heart rate')}</button>`:''}`})()}
@@ -2473,12 +2474,12 @@ async function icuLaps(c,icuId){
   try{const iv=await icuGet(c,`/activity/${encodeURIComponent(icuId)}/intervals`);
     return (iv.icu_intervals||[]).map(l=>({km:l.distance?Math.round(l.distance)/1000:null,sec:Math.round(l.moving_time||l.elapsed_time||0),hr:l.average_heartrate?Math.round(l.average_heartrate):null,intensity:l.type==='WORK'?0:1})).filter(l=>l.sec>0).slice(0,80)}catch(e){return null}
 }
-function applyStreams(r,x){r.streamed=true;delete r.anErr;delete r.anErrAt;
+function applyStreams(r,x){r.streamed=true;if(+r.runW>0)r.pwTried=true;delete r.anErr;delete r.anErrAt;
   if(x.err&&x.err!=='empty'&&!x.A&&!x.route){r.anErr=x.err;r.anErrAt=new Date().toISOString();return}
   if(r.an){r.reTried=true;r.reTriedV=AN_V} r.anTried=true; if(x.err==='empty'&&!x.A)r.anErr='empty';
   if(x.A)applyAnalysis(r,x.A);if(x.route)r.route=x.route;else if(!r.route)r.routeTried=true;if(x.best&&Object.keys(x.best).length)r.best=x.best}
 const routeBusy=new Set();
-const needsStreams=r=>!!r&&/^icu-/.test(r.extId||'')&&(r.an?(r.an.v||1)<AN_V&&(r.reTriedV||0)<AN_V:!r.anTried)&&(!r.anErrAt||Date.now()-Date.parse(r.anErrAt)>6*3600*1000);
+const needsStreams=r=>!!r&&/^icu-/.test(r.extId||'')&&(r.an?((r.an.v||1)<AN_V&&(r.reTriedV||0)<AN_V)||(+r.runW>0&&!r.an.pw&&!r.pwTried):!r.anTried)&&(!r.anErrAt||Date.now()-Date.parse(r.anErrAt)>6*3600*1000);
 async function ensureRoute(r,quiet){
   const c=S.sync; if(!c||!c.apiKey||!S.refs.sync||!needsStreams(r)||routeBusy.has(r.id))return;
   routeBusy.add(r.id);
@@ -2509,9 +2510,10 @@ function routeSVG(route,h){
     <rect x="${(+sx-6).toFixed(1)}" y="${(+sy-6).toFixed(1)}" width="12" height="12" style="fill:var(--chrome)"><title>${esc(tr('Start'))}</title></rect>
     <circle cx="${ex}" cy="${ey}" r="6" style="fill:var(--fg);stroke:var(--bg);stroke-width:2"><title>${esc(tr('Finish'))}</title></circle></svg>`;
 }
+/* the Today card shows three numbers, as in Strava's feed: distance, pace, time. The full six are in Analysis. */
 function runStatsHTML(r,big){
-  const f=big?34:26, st=(l,v,u)=>`<div class="stat"><p class="lbl">${l}</p><div class="num" style="font-size:${f}px">${v}${u?`<small>${u}</small>`:''}</div></div>`;
-  return `<div class="row" style="gap:24px">${r.distanceKm?st('Distance',fmtKm2(r.distanceKm),'km'):''}${r.durationSec?st('Time',fmtClock(r.durationSec),''):''}${r.paceSec?st('Pace',fmtClock(r.paceSec),'/km'):''}${r.avgHr?st('Avg HR',r.avgHr,'bpm'):''}${(()=>{const c=runClimbDev(r)??r.an?.gain??r.elevation;return c!=null&&c!==''&&+c>0?st(tr('Climb'),Math.round(+c),'m'):''})()}</div>`;
+  const f=big?34:26, st=(l,v,u)=>`<div class="stat"><p class="lbl">${tr(l)}</p><div class="num" style="font-size:min(${f}px,${big?8:6.4}vw)">${v}${u?`<small>${u}</small>`:''}</div></div>`;
+  return `<div class="rstats">${r.distanceKm?st('Distance',fmtKm2(r.distanceKm),'km'):''}${r.paceSec?st('Pace',fmtClock(r.paceSec),'/km'):''}${r.durationSec?st('Time',fmtClock(r.durationSec),''):''}</div>`;
 }
 const runReviewBtn=(r,cls)=>{const need=r.needsReview;return r.sessionId&&sessionById(r.sessionId)?`<button class="btn ${need?'primary':''} ${cls||''}" data-act="review" data-id="${esc(r.sessionId)}">${need?'Complete post-run review':'Edit review'}</button>`
   :`<button class="btn ${need?'primary':''} ${cls||''}" data-act="reviewExtra" data-id="${esc(r.id)}">${need?'Complete post-run review':'Edit review'}</button>`};
@@ -2524,7 +2526,7 @@ function todayRunsHTML(date,skipSessionId){
   const runs=S.reviews.filter(r=>r.date===date&&isRun(r.type||'run')&&r.completion!=='rest'&&r.completion!=='skipped'&&(r.distanceKm||r.durationSec)&&(!skipSessionId||r.sessionId!==skipSessionId))
     .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   if(!runs.length)return '';
-  runs.forEach(r=>{if(needsStreams(r))ensureRoute(r)});
+  runs.forEach(r=>{if(needsStreams(r))ensureRoute(r);else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch)render()})});
   return runs.map(r=>`<div class="panel stack todayrun"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Today’s run')}${r.source==='intervals'?' · '+tr('synced from your watch'):''}</p>${r.needsReview?`<span class="tag">${tr('Needs review')}</span>`:''}</div>
     <h2>${esc(r.title||'Run')}</h2>
     ${r.route?todayMapHTML(r):''}
@@ -2677,6 +2679,59 @@ function scrubEv(e){const svg=e.target.closest&&e.target.closest('svg.scrub');if
   let g=svg.querySelector('.scrubg');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','scrubg');svg.appendChild(g)}
   g.innerHTML=`<line x1="${p[0]}" x2="${p[0]}" y1="0" y2="${H}" stroke="var(--mut)" stroke-dasharray="2 3"/>${p[2]!=null?`<circle cx="${p[0]}" cy="${p[2]}" r="4.5" fill="var(--fg)" stroke="var(--bg)" stroke-width="2"/>`:''}<rect x="${bx}" y="3" width="${bw}" height="${bh}" rx="6" fill="var(--bg)" stroke="var(--line)"/>${L.map((l,j)=>`<text x="${bx+7}" y="${3+15+j*14}" font-size="11" fill="${j?'var(--mut)':'var(--fg)'}" font-weight="${j?400:700}">${esc(l)}</text>`).join('')}`}
 document.addEventListener('pointerdown',scrubEv);document.addEventListener('pointermove',scrubEv);
+/* ================= Tarmo: your month and your year =================
+   Distance, time, runs and climb against the same stretch of the period before (so a month in progress is compared
+   with the same number of days last month), a bar for each week or month, then the highlights. */
+const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function perRange(k,off){const t=new Date(today()+'T12:00:00');
+  if(k==='y'){const y=t.getFullYear()+off;return [`${y}-01-01`,`${y}-12-31`]}
+  const a=new Date(t.getFullYear(),t.getMonth()+off,1,12),b=new Date(t.getFullYear(),t.getMonth()+off+1,0,12);return [isoD(a),isoD(b)]}
+const runClimb=r=>{const c=runClimbDev(r)??r.an?.gain??r.elevation;return +c>0?+c:0};
+function perStats(a,b){const R=runReviews().filter(r=>r.date>=a&&r.date<=b);
+  return {R,n:R.length,km:R.reduce((s,r)=>s+(+r.distanceKm||0),0),sec:R.reduce((s,r)=>s+(+r.durationSec||0),0),up:R.reduce((s,r)=>s+runClimb(r),0)}}
+function periodHTML(){
+  const k=S.perK||'m', off=Math.min(0,S.perOff||0), [a,b]=perRange(k,off), t=today(), end=b<t?b:t;
+  const all=runReviews(); if(!all.length)return '';
+  const first=all.reduce((m,r)=>r.date<m?r.date:m,all[0].date), canBack=first<a;
+  const P=perStats(a,end), days=diffDays(a,end);
+  const [pa]=perRange(k,off-1), pe=addDays(pa,days), Q=perStats(pa,pe);
+  const label=k==='y'?String(a).slice(0,4):fmtDate(a,{month:'long',year:'numeric'}), prevL=k==='y'?String(pa).slice(0,4):fmtDate(pa,{month:'long'});
+  const ch=(x,y)=>!y?'':(()=>{const p=Math.round((x/y-1)*100);return p===0?`<small class="mut">${tr('same as')} ${esc(prevL)}</small>`:`<small class="${p>0?'up':'mut'}">${p>0?'+':''}${p}% ${tr('on')} ${esc(prevL)}${end<b?' '+tr('so far'):''}</small>`})();
+  const hm=s=>{const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h>=100?`${Math.round(s/3600).toLocaleString(LOCALE())} h`:h?`${h} h ${m} min`:`${m} min`};
+  const cell=(l,v,u,c)=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div>${c||''}</div>`;
+  /* bars: each week of the month, or each month of the year */
+  let B=[];
+  if(k==='y'){for(let m=0;m<12;m++){const [x,y]=[`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,isoD(new Date(+a.slice(0,4),m+1,0,12))];B.push({l:fmtDate(x,{month:'narrow'}),tip:fmtDate(x,{month:'long'}),a:x,b:y,km:perStats(x,y).km,now:t>=x&&t<=y,fut:x>t})}}
+  else{let w=mondayOf(a);while(w<=b){const y=addDays(w,6);B.push({l:fmtDate(w<a?a:w,{day:'numeric'}),tip:`${fmtDate(w,{day:'numeric',month:'short'})} – ${fmtDate(y,{day:'numeric',month:'short'})}`,a:w,b:y,km:perStats(w<a?a:w,y>b?b:y).km,now:t>=w&&t<=y,fut:w>t});w=addDays(w,7)}}
+  /* a line through each week (or month); the current one in red; the rest of the period left blank */
+  const W=330,H=120,pl=8,pr=8,pt=12,pb=20,mx=Math.max(1,...B.map(x=>x.km)), X=i=>pl+(B.length>1?i/(B.length-1):0.5)*(W-pl-pr), Y=v=>pt+(1-v/mx)*(H-pt-pb), D=B.map((x,i)=>({x,i})).filter(o=>!o.x.fut);
+  const bars=`<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Distance for each part of the period'))}"${scrubA(W,H,D.map(({x,i})=>[X(i),`${x.tip}\n${fmtKm(Math.round(x.km*10)/10)} km${x.now?' '+tr('so far'):''}`,Y(x.km)]))}>
+    <line x1="${pl}" x2="${W-pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)"/>
+    ${D.length>1?`<path d="M${D.map(({x,i})=>X(i).toFixed(1)+','+Y(x.km).toFixed(1)).join(' L')} L${X(D[D.length-1].i).toFixed(1)},${Y(0).toFixed(1)} L${X(D[0].i).toFixed(1)},${Y(0).toFixed(1)} Z" fill="var(--fg)" opacity=".07"/>${(()=>{const done=D.filter(o=>!o.x.now),cur=D.find(o=>o.x.now),pt=o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1);return `${done.length>1?`<polyline points="${done.map(pt).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>`:''}${cur&&done.length?`<line x1="${X(done[done.length-1].i).toFixed(1)}" y1="${Y(done[done.length-1].x.km).toFixed(1)}" x2="${X(cur.i).toFixed(1)}" y2="${Y(cur.x.km).toFixed(1)}" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 4"/>`:''}`})()}`:''}
+    ${D.map(({x,i})=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.km).toFixed(1)}" r="${x.now?4.5:3.2}" fill="${x.now?'var(--brand)':'var(--fg)'}"/>`).join('')}
+    ${B.map((x,i)=>`<text x="${X(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10" fill="${x.now?'var(--brand)':'var(--mut)'}">${esc(x.l)}</text>`).join('')}</svg>`;
+  /* highlights */
+  const H2=[];
+  const L=P.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);
+  if(L)H2.push([tr('Longest run'),`${fmtKm2(+L.distanceKm)} km · ${fmtDate(L.date,{day:'numeric',month:'short'})}`,L.id]);
+  const E=pbEfforts(), best={};E.forEach(e=>{if(!best[e.d]||e.sec<best[e.d].sec)best[e.d]=e});
+  const inP=PB_DIST.map(([D,l])=>{const x=E.filter(e=>e.d===D&&e.date>=a&&e.date<=end).sort((p,q)=>p.sec-q.sec)[0];return x?{l,x,pb:best[D]&&best[D].rid===x.rid&&best[D].sec===x.sec}:null}).filter(Boolean);
+  const pbs=inP.filter(z=>z.pb);
+  if(pbs.length)H2.push([tr(pbs.length===1?'Personal best':'Personal bests'),pbs.slice(0,3).map(z=>`${tr(z.l)} ${fmtClock(z.x.sec)}`).join(' · ')+(pbs.length>3?` · +${pbs.length-3}`:''),pbs[0].x.rid]);
+  else if(inP.length){const z=inP.find(q=>q.l==='5K')||inP.find(q=>q.l==='10K')||inP[0];H2.push([tr('Quickest')+' '+tr(z.l),`${fmtClock(z.x.sec)} · ${fmtDate(z.x.date,{day:'numeric',month:'short'})}`,z.x.rid])}
+  if(hasPlan()){const S2=allSessions().filter(s=>s.date>=a&&s.date<=end&&s.date<t&&s.type!=='rest'&&!s.event);if(S2.length){const done=S2.filter(s=>{const r=reviewFor(s.id);return r&&doneish(r.completion)}).length;H2.push([tr('Plan sessions'),`${done} ${tr('of')} ${S2.length} ${tr('done')} (${Math.round(done/S2.length*100)}%)`,null])}}
+  {const nW=Math.floor(diffDays(mondayOf(a),mondayOf(end))/7)+1, act=new Set(P.R.map(r=>mondayOf(r.date))).size;if(nW>1)H2.push([tr('Weeks with a run'),`${act} ${tr('of')} ${nW}`,null])}
+  const F=pmcSeries(), f0=F.find(x=>x.d>=a), f1=[...F].reverse().find(x=>x.d<=end);
+  if(f0&&f1&&f1.d>f0.d){const u=Math.round(f0.ctl),v=Math.round(f1.ctl),d=v-u;H2.push([tr('Fitness'),`${u} → ${v} (${d>0?'+':''}${d})`,null])}
+  return `<div class="section"><div class="hd"><h3>${tr(k==='y'?'Your year':'Your month')}</h3><div class="perk" role="tablist">${[['m','Month'],['y','Year']].map(([v,l])=>`<button type="button" role="tab" class="chipc${k===v?' on':''}" aria-selected="${k===v}" data-act="perK" data-v="${v}">${tr(l)}</button>`).join('')}</div></div>
+   <div class="panel stack small">
+    <div class="pernav"><button type="button" class="btn sm ghost" data-act="perGo" data-v="-1" ${canBack?'':'disabled'} aria-label="${tr('Earlier')}">‹</button><strong>${esc(label)}</strong><button type="button" class="btn sm ghost" data-act="perGo" data-v="1" ${off<0?'':'disabled'} aria-label="${tr('Later')}">›</button></div>
+    ${P.n?`<div class="keynums k6">${cell('Distance',P.km>=1000?Math.round(P.km).toLocaleString(LOCALE()):fmtKm(Math.round(P.km*10)/10),'km',ch(P.km,Q.km))}${cell('Time',hm(P.sec),'',ch(P.sec,Q.sec))}${cell('Runs',P.n,'',ch(P.n,Q.n))}${cell('Climb',Math.round(P.up).toLocaleString(LOCALE()),'m',ch(P.up,Q.up))}</div>
+    <div class="chartx" data-title="${esc(label)}">${bars}</div>
+    ${H2.length?`<div class="povrows perhl">${H2.map(([l,v,id])=>id?`<button type="button" data-act="hist" data-id="${esc(id)}"><span>${esc(l)}</span><span>${esc(v)} ›</span></button>`:`<div><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join('')}</div>`:''}`
+    :`<p class="small mut">${tr('No runs logged in')} ${esc(label)}.</p>`}
+   </div></div>`;
+}
 const EASYK=['easy','long','recovery','progression'];
 function efSeries(){
   const from=addDays(today(),-112);
@@ -4819,7 +4874,7 @@ function runAnalysisHTML(r){
   const bests=r.best?PB_DIST.filter(([D,l])=>r.best[D]&&pbShown(l)).map(([D,l])=>`<span class="chip${pbs.some(x=>x.D===D)?' pbchip':''}">${esc(tr(l))} ${fmtClock(r.best[D])}${pbs.some(x=>x.D===D)?' · PB':''}</span>`).join(''):'';
   const laps=(r.laps&&r.laps.length?r.laps:r.file?.laps||[]).filter(l=>l.sec>0);
   const RP=an?runReport(r):null;
-  const key4=`<div class="keynums"><div class="kr k2">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Pace',pace?fmtClock(Math.round(pace)):'','/km'],['Heart rate',an?.hr||r.avgHr,'bpm'],['Climb',climb!=null&&+climb>0?Math.round(+climb):null,'m']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div></div>`;
+  const key4=`<div class="keynums k6">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Avg pace',pace?fmtClock(Math.round(pace)):'','/km'],['Moving time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Climb',climb!=null&&+climb>0?Math.round(+climb):null,'m'],['Avg heart rate',an?.hr||r.avgHr,'bpm'],['Avg power',+r.runW>0?Math.round(+r.runW):null,'W']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div>`;
   const REPS=`${RP&&RP.R&&RP.R.list.length>=2?repsHTML(r,RP):RP?'':complianceHTML(r,s)}${laps.length>1?`<div class="panel stack small"><p class="lbl">Laps and reps</p><div class="scroll"><table class="t"><thead><tr><th>#</th><th>Distance</th><th>Time</th><th>Pace</th><th>HR</th></tr></thead><tbody>${laps.map((l,i)=>`<tr class="${l.intensity===1?'reclap':''}"><td class="n">${i+1}</td><td class="n">${l.km?(l.km<1?Math.round(l.km*1000)+' m':fmtKm(Math.round(l.km*100)/100)+' km'):'–'}</td><td class="n">${fmtClock(Math.round(l.sec))}</td><td class="n">${l.km?fmtClock(Math.round(l.sec/l.km)):'–'}</td><td class="n">${l.hr||''}</td></tr>`).join('')}</tbody></table></div>${laps.some(l=>l.intensity===1)?'<p class="small mut">Recovery laps are dimmed.</p>':''}</div>`:''}`, rid=r.id;
   let RT=S.rTabId===r.id&&S.rTab?S.rTab:'sum';
   const TB=[['sum','Summary'],REPS.trim()?['reps','Reps']:null,an?['charts','Charts']:null,r.route?['map','Map']:null].filter(Boolean);
@@ -8121,7 +8176,7 @@ async function submitReview(form){
     tags:fd.getAll('tag').map(String),painLvl:fstr(fd,'painLvl')||'none',painAt:fd.getAll('painAt').map(String),painSide:fstr(fd,'painSide')||'',painNote:fstr(fd,'painNote'),fuel:fstr(fd,'fuel'),fuelLog:fuelRead(fd),reflection:fstr(fd,'reflection'),notes:fstr(fd,'notes'),source:prev?.source||'manual'};
   if(r.painLvl==='none'){r.painAt=[];r.painSide=''} r.pain=composePain(r.painLvl,r.painAt,r.painNote,r.painSide);
   if(isRun(type))r.shoeId=fstr(fd,'shoeId')||null; else if(prev?.shoeId)r.shoeId=prev.shoeId;
-  ['extId','route','routeTried','streamed','best','an','laps','reaction','reTriedV','repApplied','avgHr','maxHr','cadence','elevation','devElev','elevAn','icuDec','icuSum','anTried','reTried'].forEach(k=>{if(prev&&prev[k]!=null)r[k]=prev[k]});
+  ['extId','route','routeTried','streamed','best','an','laps','reaction','reTriedV','repApplied','avgHr','maxHr','cadence','elevation','devElev','elevAn','icuDec','icuSum','anTried','reTried','runW','icuPw','pwTried'].forEach(k=>{if(prev&&prev[k]!=null)r[k]=prev[k]});
   const errs=[];
   if(!r.completion)errs.push('Choose how well you completed the session.');
   if(!isDate(r.date))errs.push('Choose a valid date.');
@@ -8355,15 +8410,15 @@ function vHistory(){
 function runClimbDev(r){if(r.devElev!=null)return r.devElev;if(r.elevation&&!r.elevAn&&r.source!=='manual')return r.elevation;return null}
 const sumBusy=new Set();
 async function ensureIcuSummary(r){
-  const c=S.sync; if(!c?.apiKey||!S.refs.sync||!/^icu-/.test(r.extId||'')||r.icuSum||sumBusy.has(r.id))return false; sumBusy.add(r.id);
+  const c=S.sync; if(!c?.apiKey||!S.refs.sync||!/^icu-/.test(r.extId||'')||(r.icuSum&&r.icuPw)||sumBusy.has(r.id))return false; sumBusy.add(r.id);
   try{const a=await icuGet(c,`/activity/${encodeURIComponent(r.extId.slice(4))}`);const o=icuItem(a||{});const n=clone(r);n.icuSum=true;
-    if(o.dec!=null)n.icuDec=o.dec;if(o.elev)n.devElev=o.elev;await save(S.refs.reviews.doc(r.id),n);Object.assign(r,n);return o.dec!=null||!!o.elev}
+    n.icuPw=true;if(o.runW)n.runW=o.runW;if(o.dec!=null)n.icuDec=o.dec;if(o.elev)n.devElev=o.elev;await save(S.refs.reviews.doc(r.id),n);Object.assign(r,n);return o.dec!=null||!!o.elev||!!o.runW}
   catch(e){return false}finally{sumBusy.delete(r.id)}
 }
 function openHist_P(id){
   try{const r0=S.reviews.find(x=>x.id===id);if(r0&&cnFor(r0).length)setTimeout(()=>cnRead(cnFor(r0)),800)}catch(e){}
   const r=S.reviews.find(x=>x.id===id); if(!r)return; if(!S.readonly&&needsStreams(r))ensureRoute(r,true).then(()=>{if(S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)});
-  else if(!S.readonly&&!r.icuSum&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch&&S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)}); const ci=r.sessionId?checkinFor(r.sessionId):null; const s=r.sessionId?sessionById(r.sessionId):null;
+  else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch&&S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)}); const ci=r.sessionId?checkinFor(r.sessionId):null; const s=r.sessionId?sessionById(r.sessionId):null;
   S.sheetKind='hist';S.sheetCtx=id; const tgt=s?splitTarget(s):null;
   showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><button class="btn sm ghost" data-act="close">Close</button></div>
    <div class="stack"><div><span class="tag ${r.type}" style="--sc:${sessionColour(r)}">${kindLabel(r)}</span><h2 style="margin-top:8px">${esc(r.title)}</h2><p style="margin-top:8px"><span class="pill ${r.completion}">${esc(STATUS_LABEL[r.completion])}</span></p></div>
@@ -8736,7 +8791,7 @@ function vAnalytics_P(){
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
    effort:()=>`${effortMixHTML()}${EFF}`,
    rec:()=>`<div class="section"><div class="hd"><h3>${tr('Recovery')}</h3></div><div class="stack">${recoveryHTML()}</div></div>${niggleHTML()}${WELL}`,
-   log:()=>`<div class="row" style="gap:8px"><button class="btn sm" data-act="shareYear">${tr('Share your year')}</button>${hasPlan()&&currentWeek()>=2?`<button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button>`:''}</div>${weeklyReviewHTML(A.week)}`};
+   log:()=>`${periodHTML()}<div class="row" style="gap:8px"><button class="btn sm" data-act="shareYear">${tr('Share your year')}</button>${hasPlan()&&currentWeek()>=2?`<button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button>`:''}</div>${weeklyReviewHTML(A.week)}`};
   const EFF=`   <div class="section"><div class="hd"><h3>Filters</h3></div><div class="fg2">${sel('period',[['12w','Last 12 weeks'],['4w','Last 4 weeks'],['2w','Last 2 weeks'],['block','Current plan'],['all','All time']])}${sel('type',[['all','All workouts'],['run','Running'],['quality','Quality'],['long','Long run'],['easy','Easy run'],['strength','Strength'],['plyo','Plyometrics']])}</div></div>
    <div class="grid g4">
      <div class="panel stat"><p class="lbl">Quality completed</p><div class="num">${qSess.length?Math.round(qDone/qSess.length*100):'–'}<small>${qSess.length?'%':''}</small></div><p class="sub">${qDone} of ${qSess.length} to date</p></div>
@@ -10006,6 +10061,7 @@ const ACT={
   shareFlag:async el=>{const k=el.dataset.k,on=el.checked;if(on&&!(await confirmBox(`${tr('Allow this coach to')} ${tr((SHARE_PERMS.find(x=>x[0]===k)||[,''])[1]).toLowerCase()}? ${tr((SHARE_PERMS.find(x=>x[0]===k)||[,,''])[2])}`,tr('Allow')))){el.checked=false;return}
     try{const {error}=await SB.from('shares').update({[k]:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x[k]=on;toast(on?tr('Allowed'):tr('Turned off'))}catch(e){el.checked=!on;toast(tr('Couldn’t change that. If this is new, run coach-access.sql in Supabase first.'),true)}},
   shareNotes:async el=>{try{const on=el.checked;const {error}=await SB.from('shares').update({allow_notes:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x.allow_notes=on;toast(el.checked?tr('Notes allowed on this link'):tr('Notes turned off for this link'))}catch(e){el.checked=!el.checked;toast(tr('Couldn’t change that. If notes are new, run coach-notes.sql in Supabase first.'),true)}},
+  perK:el=>{S.perK=el.dataset.v;S.perOff=0;render()},perGo:el=>{S.perOff=Math.min(0,(S.perOff||0)+(+el.dataset.v));render()},
   patTog:()=>{let o=false;try{o=localStorage.getItem('tarmo-patterns')==='open';localStorage.setItem('tarmo-patterns',o?'closed':'open')}catch(e){}render()},
   coEdit:el=>openCoachEdit(el.dataset.id||null,el.dataset.w?+el.dataset.w:null),coWB:()=>coachWB(),
   coWBBack:()=>{const E=S.coEdit;if(E)openCoachEdit(E.id,E.week)},
