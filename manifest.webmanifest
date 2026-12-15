@@ -1,7 +1,7 @@
 {
-  "name": "Passo",
-  "short_name": "Passo",
-  "description": "Running training app",
+  "name": "Tarmo",
+  "short_name": "Tarmo",
+  "description": "Cycling training app",
   "start_url": "/#dashboard",
   "scope": "/",
   "display": "standalone",
