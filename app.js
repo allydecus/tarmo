@@ -2907,7 +2907,7 @@ function periodHTML(){
   const ps=hasPlan()?allSessions().filter(s=>s.date>=a&&s.date<=b&&s.type!=='rest'):[], prun=ps.filter(s=>s.type==='ride'&&s.kind!=='event'&&!s.event), plMin=prun.reduce((x,s)=>x+(+s.durationMin||0),0), plKm=plMin;
   const side=k==='w'&&plMin?`${hm(P.sec)} ${tr('of')} ${hm(plMin*60)} ${tr('planned')}`:chg(P.km,Q.km);
   /* dots */
-  const dot=(d,big)=>{const on=act.has(d),fut=d>t;return `<i class="${on?'on '+(dayDot(d)||'dg'):''}${fut?' fut':''}${d===t?' now':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}"></i>`};
+  const dot=(d,big)=>{const on=act.has(d),fut=d>t;return `<i class="${on?'on':''}${fut?' fut':''}${d===t?' now':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}"></i>`};
   let dots='';
   if(k==='w')dots=`<div class="rcdw">${Array.from({length:7},(_,i)=>{const d=addDays(a,i);return `<div>${dot(d)}<span>${esc(fmtDate(d,{weekday:'narrow'}))}</span></div>`}).join('')}</div>`
     +(plMin?`<div class="wkprog rcprog"><i style="width:${Math.min(100,P.sec/60/plMin*100).toFixed(1)}%"></i></div>`:'');
@@ -4356,12 +4356,13 @@ function vProfile(){
   const I={plan:SET_ICO.plan,pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
   const link=(act,k,label,sub,extra)=>`<button class="smi" data-act="${act}" ${extra||''}><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg></span><span class="stx"><b>${esc(tr(label))}</b>${sub?`<span>${esc(tr(sub))}</span>`:''}</span><span class="mut">›</span></button>`;
   return `<div class="stack" style="max-width:720px">
-   <div class="phero2"><button class="pavatar" data-act="personal" aria-label="${esc(tr('Edit personal information'))}">${avatarHTML(64)}</button>
-     <div style="min-width:0"><h1 class="pname">${esc(p.name||tr('Your name'))}</h1><button class="linkbtn small mut" data-act="personal">${facts?esc(facts)+' · ':''}${tr('Personal information')} ›</button></div></div>
+   <div class="youhd"><div class="phero2"><button class="pavatar" data-act="personal" aria-label="${esc(tr('Edit personal information'))}">${avatarHTML(64)}</button>
+     <div class="youid"><h1 class="pname" style="font-size:${(p.name||'').length>12?24:(p.name||'').length>8?30:36}px!important">${esc(p.name||tr('Your name'))}</h1>${facts?`<p class="youfx">${esc(facts)}</p>`:''}</div>
+     <button class="btn sm" data-act="personal">${tr('Edit')}</button></div>
    <div class="keynums"><div class="kr k3">
      <div><p class="lbl">${tr('Runs')}</p><div class="num">${runs.length}</div></div>
      <div><p class="lbl">${esc(y)}</p><div class="num">${fmtKm(Math.round(kmYr))}<small>km</small></div></div>
-     <div><p class="lbl">${tr('Streak')}</p><div class="num">${streak}<small>${streak===1?tr('week'):tr('weeks')}</small></div></div></div></div>
+     <div><p class="lbl">${tr('Streak')}</p><div class="num">${streak}<small>${streak===1?tr('week'):tr('weeks')}</small></div></div></div></div></div>
    ${youWeekCardHTML()}
    <div class="setmenu">
      ${link('profGo','plan','Training plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
