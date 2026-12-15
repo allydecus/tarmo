@@ -2907,7 +2907,7 @@ function periodHTML(){
   const ps=hasPlan()?allSessions().filter(s=>s.date>=a&&s.date<=b&&s.type!=='rest'):[], prun=ps.filter(s=>s.type==='ride'&&s.kind!=='event'&&!s.event), plMin=prun.reduce((x,s)=>x+(+s.durationMin||0),0), plKm=plMin;
   const side=k==='w'&&plMin?`${hm(P.sec)} ${tr('of')} ${hm(plMin*60)} ${tr('planned')}`:chg(P.km,Q.km);
   /* dots */
-  const dot=(d,big)=>{const on=act.has(d),fut=d>t;return `<i class="${on?'on':''}${fut?' fut':''}${d===t?' now':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}"></i>`};
+  const dot=(d,big)=>{const on=act.has(d),fut=d>t;return `<i class="${on?'on '+(dayDot(d)||'dg'):''}${fut?' fut':''}${d===t?' now':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}"></i>`};
   let dots='';
   if(k==='w')dots=`<div class="rcdw">${Array.from({length:7},(_,i)=>{const d=addDays(a,i);return `<div>${dot(d)}<span>${esc(fmtDate(d,{weekday:'narrow'}))}</span></div>`}).join('')}</div>`
     +(plMin?`<div class="wkprog rcprog"><i style="width:${Math.min(100,P.sec/60/plMin*100).toFixed(1)}%"></i></div>`:'');
@@ -2944,9 +2944,11 @@ function periodHTML(){
     else{let w=mondayOf(a);while(w<=b){const y=addDays(w,6);B.push({l:fmtDate(w<a?a:w,{day:'numeric'}),tip:`${sd(w)} – ${sd(y)}`,a:w,b:y,km:perStats(w<a?a:w,y>b?b:y).km,now:t>=w&&t<=y,fut:w>t});w=addDays(w,7)}}
     const W=330,H=110,pl=8,pr=8,pt=12,pb=20,mx=Math.max(1,...B.map(x=>x.km)), X=i=>pl+(B.length>1?i/(B.length-1):0.5)*(W-pl-pr), Y=v=>pt+(1-v/mx)*(H-pt-pb), D=B.map((x,i)=>({x,i})).filter(o=>!o.x.fut);
     chart=`<div class="chartx rcchart" data-title="${esc(label)}"><svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr('Distance for each part of the period'))}"${scrubA(W,H,D.map(({x,i})=>[X(i),`${x.tip}\n${fmtKm(Math.round(x.km*10)/10)} km${x.now?' '+tr('so far'):''}`,Y(x.km)]),{a:[Y(0),Y(mx)],v:[0,mx],f:'km',x0:pl})}>
+    <defs><linearGradient id="rcg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--fit)" stop-opacity=".45"/><stop offset="1" style="stop-color:var(--fit)" stop-opacity="0"/></linearGradient></defs>
     <line x1="${pl}" x2="${W-pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--line)"/>
-    ${D.length>1?(()=>{const done=D.filter(o=>!o.x.now),cur=D.find(o=>o.x.now),q=o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1);return `${done.length>1?`<polyline points="${done.map(q).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>`:''}${cur&&done.length?`<line x1="${X(done[done.length-1].i).toFixed(1)}" y1="${Y(done[done.length-1].x.km).toFixed(1)}" x2="${X(cur.i).toFixed(1)}" y2="${Y(cur.x.km).toFixed(1)}" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 4"/>`:''}`})():''}
-    ${D.map(({x,i})=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.km).toFixed(1)}" r="${x.now?4.5:3.2}" fill="${x.now?'var(--brand)':'var(--fg)'}"/>`).join('')}
+    ${D.length>1?`<polygon points="${X(D[0].i).toFixed(1)},${Y(0).toFixed(1)} ${D.map(o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1)).join(' ')} ${X(D[D.length-1].i).toFixed(1)},${Y(0).toFixed(1)}" fill="url(#rcg)"/>`:''}
+    ${D.length>1?(()=>{const done=D.filter(o=>!o.x.now),cur=D.find(o=>o.x.now),q=o=>X(o.i).toFixed(1)+','+Y(o.x.km).toFixed(1);return `${done.length>1?`<polyline points="${done.map(q).join(' ')}" fill="none" style="stroke:var(--fit)" stroke-width="2.6" stroke-linejoin="round"/>`:''}${cur&&done.length?`<line x1="${X(done[done.length-1].i).toFixed(1)}" y1="${Y(done[done.length-1].x.km).toFixed(1)}" x2="${X(cur.i).toFixed(1)}" y2="${Y(cur.x.km).toFixed(1)}" style="stroke:var(--fit)" stroke-width="2.6" stroke-dasharray="4 4"/>`:''}`})():''}
+    ${D.map(({x,i})=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.km).toFixed(1)}" r="${x.now?5:3.5}" style="fill:${x.now?'var(--fit)':'var(--card)'};stroke:var(--fit)" stroke-width="2"/>`).join('')}
     ${B.map((x,i)=>`<text x="${X(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10" fill="${x.now?'var(--brand)':'var(--mut)'}">${esc(x.l)}</text>`).join('')}</svg></div>`;
   }
   /* highlights that the tiles don't already show */
@@ -3912,7 +3914,7 @@ const AI_ICON='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true
 function aiFab(){
   let b=document.getElementById('aiFab');
   if(!aiOn()||!S.profileLoaded){if(b)b.hidden=true;return}
-  if(!b){b=document.createElement('button');b.id='aiFab';b.className='aifab';b.setAttribute('data-act','aiOpen');b.setAttribute('aria-label','Ask Tarmo');b.innerHTML=AI_ICON+'<span>Ask</span>';document.body.appendChild(b)}
+  if(!b){b=document.createElement('button');b.id='aiFab';b.className='aifab';b.setAttribute('data-act','aiOpen');b.setAttribute('aria-label','Ask Tarmo');b.innerHTML=AI_ICON;b.title='Ask Tarmo';document.body.appendChild(b)}
   b.hidden=!!($('#sheet')&&!$('#sheet').hidden)||!!$('#setupForm')||!!$('.obwrap');
 }
 const AI_DESC={
@@ -4325,6 +4327,7 @@ function youWeekCardHTML(){
     <a class="btn sm ghost block" href="#analytics">${tr('See more of your progress')}</a></div>`;
 }
 const GUIDE_PLAN=[
+ ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is an easy or recovery run, blue a long run, red a hard session (intervals, threshold, hills, tests and races) and grey gym, jumps, drills and mobility. The key session is always a red one. Today is the white date; a red date means a session was missed.'],
  ['g_key','Key session','The session that matters most for your goal that week, usually the hardest. You choose its day when you build a plan. Any second hard session goes two to four days away from it, and not next to the long run.'],
  ['g_double','Two sessions on one day','Gym and jump sessions get their own days unless you choose to pair them. If you do, lift after your key run, ideally three or more hours later: strength and running done close together blunt each other’s gains, and a gap of hours reduces that.'],
  ['g_tests','Fitness tests','A 3-minute and a 12-minute effort on separate days, each as far as you can on a flat route. Together they give your critical speed: the quickest pace you can hold before fatigue builds fast. After both, tap Update my paces from the tests on the session page. Tests come at the start, middle and end of a plan so you can see your progress.'],
@@ -4359,7 +4362,6 @@ function vProfile(){
      <div><p class="lbl">${tr('Runs')}</p><div class="num">${runs.length}</div></div>
      <div><p class="lbl">${esc(y)}</p><div class="num">${fmtKm(Math.round(kmYr))}<small>km</small></div></div>
      <div><p class="lbl">${tr('Streak')}</p><div class="num">${streak}<small>${streak===1?tr('week'):tr('weeks')}</small></div></div></div></div>
-   ${streak?`<p class="streak"><i></i><strong style="color:var(--fg)">${streak}</strong>&nbsp;${streak===1?tr('week streak'):tr('week streak')}</p>`:''}
    ${youWeekCardHTML()}
    <div class="setmenu">
      ${link('profGo','plan','Training plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
@@ -7567,7 +7569,13 @@ function det(k,summary,body,def,id){
 let rq=false;
 function render(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;doRender()})}
 function route(){if(location.hash==='#week'){history.replaceState(null,'','#today');setTimeout(()=>{try{openWeekOverview()}catch(e){}},400);return 'today'}const h=(location.hash||'#today').slice(1);return ['plan','today','fuel','history','analytics','settings','builder','profile','coach','guide'].includes(h)?h:'today'}
-function doRender(){MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);
+/* the app is a fixed page like a native app: no pinch or double-tap zoom (maps still zoom) */
+(()=>{const inMap=e=>e.target&&e.target.closest&&e.target.closest('.leaflet-container');
+  ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>{if(!inMap(e))e.preventDefault()},{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!inMap(e))e.preventDefault()},{passive:false});
+  document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inMap(e))e.preventDefault()},{passive:false});
+  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()})})();
+function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -7575,6 +7583,7 @@ function doRender(){MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason
     return;
   }
   const cw=currentWeek();
+  $('#topchip').hidden=planMeta().source==='free';
   $('#topchip').textContent=!S.profile?tr('Set up'):S.profile.noPlan&&!Object.keys(S.weeks).length?tr('No plan'):cw===0?tr('Starts '+fmtDate(S.profile.startDate,{day:'numeric',month:'short'})):cw===planLen()+1?tr('Plan complete'):tr(`Week ${cw} of ${planLen()}`);
   let html='';
   if(S.error)html+=`<div class="banner">${esc(S.error)}</div>`;
@@ -7772,6 +7781,24 @@ function planWeeksData_P(){
     return {w,km:st.plannedKm,z,past:st.rg[1]<t,cur:w===cw,nxt:cw<1&&w===1,race:st.ses.some(s=>sessionKind(s)==='race'),done:st.done,planned:st.planned,doneKm:st.doneKm,phase:ph,load:wkLoad(w)}});
 }
 /* a hard session gets a small "Key session" label on the Plan page */
+/* a small line icon for each kind of session; key sessions get the only red tile */
+const PIC={easy:'<path d="M3 14c3-4 6-4 9 0s6 4 9 0"/>',long:'<path d="M3 12h16M15 7l5 5-5 5"/>',key:'<circle cx="8" cy="8" r="4.6"/><path d="M11.3 11.3 20.5 20.5M17.2 17.2l2.6-2.6M14.6 14.6l2-2"/>',
+  strength:'<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',plyo:'<path d="M5 14l7-6 7 6M5 20l7-6 7 6"/>',mobility:'<path d="M12 4a8 8 0 1 1-7.4 5"/><path d="M4 4v5h5"/>',
+  drills:'<path d="M4 6h16M4 12h16M4 18h16M8 3v18M16 3v18"/>',race:'<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>',cross:'<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-8h5l3 8M10 8l2 8"/>',
+  test:'<circle cx="12" cy="13" r="7.5"/><path d="M12 13V9M10 2.5h4"/>'};
+/* one colour for each kind of session, used everywhere: green easy, blue long, red hard, grey gym and mobility */
+function dotCls(s){if(!s||s.type==='rest')return '';const k=sessionKind(s);
+  if(s.event||k==='race'||s.fitTest||isKeySess(s)||['intervals','hills','fartlek','threshold'].includes(k))return 'dh';
+  if(k==='long')return 'dl';if(isRun(s.type)||s.type==='ride')return 'de';return 'dg'}
+const revSess=r=>r&&(r.sessionId&&sessionById(r.sessionId)||{type:r.type||'easy',title:r.title||'',distanceKm:r.distanceKm});
+const DOT_RANK={dh:4,dl:3,de:2,dg:1,'':0};
+/* a day's dot takes the colour of the hardest thing done that day */
+function dayDot(d){let best='';S.reviews.forEach(r=>{if(r.date!==d||!doneish(r.completion))return;const c=dotCls(revSess(r));if(DOT_RANK[c]>DOT_RANK[best])best=c});return best}
+function weekDotsHTML(days,t){return `<div class="kbstrip" aria-hidden="true">${days.map(d=>{const ss=sessionsOn(d).filter(x=>x.type!=='rest');
+  return `<div><b>${esc(DOWS[dowIdx(d)].slice(0,1))}</b><span class="${d===t?'now':''}">${pd(d).getDate()}</span><p>${ss.slice(0,3).map(x=>`<i class="${dotCls(x)}"></i>`).join('')}</p></div>`}).join('')}</div>`}
+function pIcon(s){const k=sessionKind(s),key=isKeySess(s)&&!s.fitTest&&!/\b(fitness|power|ftp) test\b/i.test(s.title||'');
+  const i=s.fitTest||/\b(fitness|power|ftp) test\b/i.test(s.title||'')?'test':key?'key':k==='race'?'race':k==='long'?'long':s.type==='ride'?'cross':isRun(s.type)?'easy':s.drillSet||k==='drills'?'drills':PIC[k]?k:'cross';
+  return `<span class="pic${key?' k':''}" aria-hidden="true"><svg viewBox="0 0 24 24">${PIC[i]}</svg></span>`}
 function isKeySess_P(s){return isRun(s.type)&&!s.event&&['intervals','hills','fartlek','threshold'].includes(sessionKind(s))}
 function planBarsHTML(D,sel,big){
   const mx=Math.max(1,...D.map(x=>x.km));
@@ -7880,6 +7907,7 @@ function wkBannerHTML(w,W,st,t,cw,N){
   return `<div class="wkban"><div class="kbt"><p class="kbn">${tr('Week').toUpperCase()} ${w}</p><span class="kbp">${esc([phL,ld].filter(Boolean).join(' · '))}</span></div>
    <p class="kbd">${esc(fmtDate(st.rg[0],{day:'numeric',month:'short'}))} – ${esc(fmtDate(st.rg[1],{day:'numeric',month:'short'}))} · ${gym?`${st.done} ${tr('of')} ${st.planned} ${tr('sessions')}`:`${st.plannedMin!=null?volTxt(st.doneKm,st.plannedKm):`${fmtKm(Math.round(st.doneKm))} ${tr('of')} ${fmtKm(Math.round(st.plannedKm))} km`}`}</p>
    <div class="kbbar"><i style="width:${Math.round(Math.min(1,pct)*100)}%"></i></div>
+   ${weekDotsHTML(Array.from({length:7},(_,i)=>addDays(st.rg[0],i)),t)}
    ${S.readonly?'':`<div class="kbic"><button data-act="wkMenu" data-w="${w}">${WB_IC.amend}${tr(past?'Events':'Amend week')}</button><button data-act="planOv">${WB_IC.ov}${tr('Plan overview')}</button><button data-act="${shareAct}" data-a="${st.rg[0]}">${WB_IC.share}${tr(shareAct==='sharePlan'?'Share plan':'Share week')}</button></div>`}</div>`;
 }
 function vPlan(){
@@ -7897,14 +7925,13 @@ function vPlan(){
      if(!ss.length)return `<div class="pdrow"><div class="${dcl}">${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards">${FREE?(addBox?addBox.replace('class="padd"','class="padd pfree"').replace('>+ '+tr('Add')+'<','>+ '+tr('Add a session')+'<'):`<div class="prest mut">${tr('Nothing logged')}</div>`):`<div class="prest">${tr('Rest')}</div>${addBox}`}</div></div>`;
      const shown=ss.filter(x=>x.type!=='rest'), rs=ss.find(x=>x.type==='rest');
      const card=s=>{const parts=String(s.title||'').split(' · '), nm=parts[0], extra=parts.slice(1).filter(x=>!/^\d+(\.\d+)? ?km$/.test(x)).join(' · ');
-       const det=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?(isKeySess(s)?`<span class="kpace">${esc(s.paceMin)}–${esc(s.paceMax)}</span>`:`${esc(s.paceMin)}–${esc(s.paceMax)}`):'',!isRun(s.type)&&extra?esc(extra):''].filter(Boolean).join(' · ');
+       const det=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${esc(s.paceMin)}–${esc(s.paceMax)}`:'',!isRun(s.type)&&extra?esc(extra):''].filter(Boolean).join(' · ');
        const e=effStatus(s), st=['done','modified','partial','replaced','stopped'].includes(e)?`<span class="ptick done" title="${esc(STATUS_LABEL[e])}" aria-label="${esc(tr('Complete'))}"></span>`:'';
-       const btn=`<button class="item pday pcard ${typeCls(s.type)}${isKeySess(s)?' keyc':''}" style="--sc:${sessionColour(s)}" data-act="detail" data-id="${esc(s.id)}"${reviewFor(s.id)||S.readonly?'':` data-mv="${esc(s.id)}"`} title="${esc(s.title)}"><div class="pdt">${isKeySess(s)?`<span class="pkey2">${tr('Key session')}</span>`:''}<div class="t">${esc(nm)}${s.adjustedBy?' <span class="mut" style="font-weight:400">*</span>':''}</div><div class="m">${det}</div></div><span class="rcol">${st}</span></button>`;
+       const btn=`<button class="item pday pcard ${typeCls(s.type)}${isKeySess(s)?' keyc':''}" style="--sc:${sessionColour(s)}" data-act="detail" data-id="${esc(s.id)}"${reviewFor(s.id)||S.readonly?'':` data-mv="${esc(s.id)}"`} title="${esc(s.title)}${isKeySess(s)?' · '+esc(tr('Key session')):''}"><div class="pdt"><div class="t"><i class="pdot ${dotCls(s)}" aria-hidden="true"></i>${esc(nm)}${s.adjustedBy?' <span class="mut" style="font-weight:400">*</span>':''}</div><div class="m">${det}</div></div><span class="rcol">${st}</span></button>`;
        const rq=reviewFor(s.id), tk=isSupport(s)&&!S.readonly&&s.date<=today()&&(!rq||rq.quick), bn=s.added&&!rq&&!S.readonly;
        return tk||bn?`<div class="pcw${tk?' tk':''}${tk&&bn?' two':''}">${btn}${bn?`<button class="pbin" data-act="sessDel" data-id="${esc(s.id)}" aria-label="${esc(tr('Delete')+' '+nm)}">${WB_IC.bin}</button>`:''}${tk?`<button class="pqtick${rq?' on':''}" data-act="quickDone" data-id="${esc(s.id)}" aria-pressed="${!!rq}" aria-label="${esc(tr(rq?'Done. Tap to undo':'Mark as done')+': '+nm)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></button>`:''}</div>`:btn};
-     return `<div class="pdrow"><div class="${dcl}"${miss?` aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric'})+': '+tr('incomplete'))}"`:''}>${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards${shown.length===1&&addBox?' one':''}">${shown.length?shown.map(card).join(''):FREE&&!(rs&&rs.breakBy)?(addBox?addBox.replace('class="padd"','class="padd pfree"').replace('>+ '+tr('Add')+'<','>+ '+tr('Add a session')+'<'):`<div class="prest mut">${tr('Nothing logged')}</div>`):`<div class="prest">${rs&&rs.breakBy?esc(rs.title):tr('Rest')}</div>`}${shown.length===1&&addBox?addBox.replace('>+ '+tr('Add')+'<','>+<'):shown.length||FREE?'':addBox}</div></div>`;
+     return `<div class="pdrow"><div class="${dcl}"${miss?` aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric'})+': '+tr('incomplete'))}"`:''}>${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards${shown.length===1&&addBox?' one':shown.length===1?' solo':''}">${shown.length?shown.map(card).join(''):FREE&&!(rs&&rs.breakBy)?(addBox?addBox.replace('class="padd"','class="padd pfree"').replace('>+ '+tr('Add')+'<','>+ '+tr('Add a session')+'<'):`<div class="prest mut">${tr('Nothing logged')}</div>`):`<div class="prest">${rs&&rs.breakBy?esc(rs.title):tr('Rest')}</div>`}${shown.length===1&&addBox?addBox.replace('>+ '+tr('Add')+'<','>+<'):shown.length||FREE?'':addBox}</div></div>`;
 })()}</div>`}).join('')}</div>
-   <p class="pkey" aria-label="${tr('Key')}"><span><i class="ptick done"></i>${tr('Complete')}</span><span><b class="pkmiss">${(()=>{const m=days.find(d=>sessionsOn(d).some(x=>effStatus(x)==='missed'))||days[2];return esc(DOWS[dowIdx(m)]+' '+pd(m).getDate())})()}</b> ${tr('Incomplete')}</span></p>
    ${S.readonly?'':`<div class="pbtns"><button class="btn pbr" data-act="buildNew">${tr('Build a new plan')}</button><button class="btn pbg" data-act="queueNew">${tr(planQueue().length?'Add another plan':'Add a plan after this')}</button></div>`}
   </div>`;
 }
@@ -9070,8 +9097,8 @@ function feedHTML(rows){
     const run=isRun(r.type||'run'), c=sessionColour(r), np=(pbs[r.id]||[]).length;
     const st=r.type==='ride'?[[r.durationSec?fmtClock(r.durationSec):'',''],[r.wAvgW||r.avgW||'',(r.wAvgW||r.avgW)?'W':''],[r.rpe?r.rpe:'','/10']]:run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[r.paceSec?fmtClock(r.paceSec):'','/km']]
       :[[r.durationSec?fmtClock(r.durationSec):'',''],[r.rpe?r.rpe:'','/10']];
-    return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="athumb">${r.route?mapSVG(r.route,{w:160,h:160}):`<i class="tsq" style="background:${c};width:14px;height:14px"></i>`}</span>
-      <span class="atx"><b><i class="tsq" style="background:${c}"></i>${esc(r.title||TYPE_LABEL[r.type]||'Session')}${np?`<span class="pbn">${np} PB${np>1?'s':''}</span>`:''}</b><small>${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${r.completion&&r.completion!=='done'?` · ${esc(STATUS_LABEL[r.completion]||'')}`:''}</small>
+    return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="athumb">${r.route?mapSVG(r.route,{w:160,h:160}):`<i class="pdot ${dotCls(revSess(r))||'dg'}" style="width:14px;height:14px;margin:0"></i>`}</span>
+      <span class="atx"><b><i class="pdot ${dotCls(revSess(r))||'dg'}" aria-hidden="true"></i>${esc(r.title||TYPE_LABEL[r.type]||'Session')}${np?`<span class="pbn">${np} PB${np>1?'s':''}</span>`:''}</b><small>${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${r.completion&&r.completion!=='done'?` · ${esc(STATUS_LABEL[r.completion]||'')}`:''}</small>
       <span class="anums">${st.filter(x=>x[0]!=='').map(([v,u])=>`<span>${esc(String(v))}${u?`<small>${u}</small>`:''}</span>`).join('')}</span></span></button>`}).join('');
   return `<div class="afeed">${out}</div>${rows.length>lim?`<button class="btn block" data-act="histMore">Show more (${rows.length-lim} older)</button>`:''}`;
 }
