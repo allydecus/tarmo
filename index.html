@@ -1169,6 +1169,13 @@ svg.scrub{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-sele
 .exlv{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:10px}
 .exlv button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:8px 6px;font:600 13px/1.25 var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;text-align:center}
 .exlv button small{font-weight:400;font-size:11.5px;color:var(--mut)}.exlv button[aria-pressed="true"]{border:2px solid var(--fg);padding:7px 5px}
+#cxfull svg[data-ax] .ytk{display:none}
+.arow{padding:15px 0!important;gap:14px!important}.atx b{font-size:17px!important}.atx small{font-size:14px!important;margin-top:1px}.anums{font-size:17px!important;margin-top:6px!important}.anums small{font-size:13.5px!important}
+main .panel{padding:18px!important}main .panel .lbl{font-size:13.5px}
+.ginfo{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mut);display:inline-grid;place-items:center;cursor:pointer;font:700 14px/1 Georgia,serif;font-style:italic;padding:0;flex:none}
+.ginfo:hover{color:var(--fg);border-color:var(--fg)}.chartx>.ginfo,.mchart>.ginfo,.panel>.ginfo{position:absolute;top:9px;right:46px;z-index:3}.panel:not(.chartx):not(.mchart)>.ginfo{position:static;align-self:flex-end;margin-top:-4px}.panel:has(>.ginfo){position:relative}
+.ginl{width:20px;height:20px;font-size:12px;vertical-align:-4px}.glist{display:grid;gap:0}.gitem{border-top:1px solid var(--line);padding:4px 0}.gitem>summary{padding:12px 0;font-weight:600;font-size:16px;cursor:pointer}.gitem>div{padding:0 0 14px;line-height:1.55}
+#cxfull .ginfo{display:none}
 
 /* ===== Tarmo ===== */
 :root{--acc:#F2A007;--acc-ink:#1A1200;--brand:#F2A007;--brand-hi:#FFB733;--brand-ink:#1A1200;--t-race:#F2A007;--c-race:#F2A007}
@@ -1288,6 +1295,7 @@ svg.scrub{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-sele
 <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <script src="/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>try{var _l=localStorage.getItem('tarmo-lang');if(_l==='it')document.write('<script src="/it.js"><\/script>')}catch(e){}</script>
 <script src="/app.js"></script>
 </body>
 </html>
