@@ -5183,14 +5183,44 @@ function realFoundReps(list,runPace){
   L=L.filter(x=>pc(x)<=med*1.12);
   return L.length>=3?L:[];
 }
+/* keep only the laps that are the planned reps: drop warm-up, cool-down and strides the watch tagged as work */
+function fitRepsToSession(list,s){if(!list||list.length<3)return list;
+  const pc=x=>x.km>0.05?x.sec/x.km:null;
+  /* anything much slower than the typical rep is not a rep */
+  const ps=list.map(pc).filter(Boolean).sort((a,b)=>a-b),med=ps[Math.floor(ps.length/2)];
+  let L=list.filter(x=>!pc(x)||pc(x)<=med*1.15);
+  const N=s&&+s.reps||0;if(!N||L.length<=N)return L.length>=3?L:list;
+  const tg=repTarget(s),tmid=tg?(tg[0]+tg[1])/2:null,wantS=+s.intervalSec||(s.intervalKm&&tmid?s.intervalKm*tmid:0),wantK=+s.intervalKm||0;
+  const err=x=>{const len=wantS?Math.abs(x.sec-wantS)/wantS:wantK&&x.km?Math.abs(x.km-wantK)/wantK:0,pe=tmid&&pc(x)?Math.abs(pc(x)-tmid)/tmid:0;return len+pe*2};
+  if(wantS||wantK){const f=L.filter(x=>err(x)<=0.45);if(f.length>=Math.min(N,3))L=f}
+  if(L.length>N)L=[...L].sort((a,b)=>err(a)-err(b)).slice(0,N).sort((a,b)=>(a.t||0)-(b.t||0));
+  return L.map((x,i)=>Object.assign({},x,{i}))}
+/* the planned reps of a session, in order: length (km or seconds) and target pace */
+function plannedRunReps(s){if(!s)return [];const out=[];const pc=x=>{const a=paceSec(x.paceMin),b=paceSec(x.paceMax)||a;return a?(a+b)/2:null},rg=x=>{const a=paceSec(x.paceMin),b=paceSec(x.paceMax)||a;return a&&!s.hills&&!/hill/i.test(s.title||'')?[Math.min(a,b),Math.max(a,b)]:null};
+  for(const x of buildSteps(s)){if(x.kind==='repeat'){for(let i=0;i<x.count;i++)x.steps.forEach(y=>{if(y.kind==='work')out.push({km:y.distKm||null,sec:y.durSec||null,pace:pc(y),tg:rg(y)})})}
+    else if(x.kind==='run'&&!x.rec&&(x.distKm||x.durSec)&&buildSteps(s).filter(z=>z.kind==='run'&&!z.rec).length>=2)out.push({km:x.distKm||null,sec:x.durSec||null,pace:pc(x),tg:rg(x)})}
+  return out}
+/* line the watch laps up with the planned reps in order, so warm-up, recoveries, cool-down and strides are left out */
+function alignLaps(L,W){const M=L.length,N=W.length;if(N<2||M<N)return null;
+  const cost=(w,l)=>{let c=0;if(w.km&&l.km)c+=Math.abs(l.km-w.km)/w.km;else if(w.sec)c+=Math.abs(l.sec-w.sec)/w.sec;else if(w.km&&!l.km)c+=1;
+    if(w.pace&&l.km>0.05)c+=2*Math.abs(l.sec/l.km-w.pace)/w.pace;return c};
+  const INF=1e9,D=Array.from({length:N+1},()=>new Float64Array(M+1).fill(INF)),B=Array.from({length:N+1},()=>new Int16Array(M+1));
+  for(let j=0;j<=M;j++)D[0][j]=0;
+  for(let i=1;i<=N;i++)for(let j=i;j<=M;j++){const skip=D[i][j-1],take=D[i-1][j-1]+cost(W[i-1],L[j-1]);if(take<=skip){D[i][j]=take;B[i][j]=1}else{D[i][j]=skip;B[i][j]=0}}
+  const pick=[];for(let i=N,j=M;i>0;){if(B[i][j]){pick.unshift([i-1,j-1]);i--;j--}else j--}
+  const good=pick.filter(([i,j])=>cost(W[i],L[j])<=0.5);
+  return good.length>=Math.max(2,Math.ceil(N*0.6))?good:null}
 function repsOf(r){
   const an=r.an;if(r.planned){const M=matchPlanned(r);if(M)return {src:'plan',list:M}}
+  const ss=r.sessionId?sessionById(r.sessionId):null;
+  if(ss&&!['easy','long','tempo','progression','race'].includes(sessionKind(ss))){const W=plannedRunReps(ss),L=lapsOf(r);if(W.length>=2&&L.length>W.length){const idx=alignLaps(L,W);if(idx){let t=0;const at=L.map(l=>{const a=t;t+=l.sec;return a});
+    return {src:'laps',list:idx.map(([w,j],i)=>{const l=L[j];return {i,t:at[j],t1:at[j]+l.sec,km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null,tg:W[w].tg||undefined}})}}}}
   const w=workLaps(r);
   if(w.length>=2){const L=lapsOf(r);let t=0;const at=new Map();L.forEach(l=>{at.set(l,t);t+=l.sec});
-    return {src:'laps',list:w.map((l,i)=>({i,t:at.get(l),t1:at.get(l)+l.sec,km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null}))}}
+    return {src:'laps',list:fitRepsToSession(w.map((l,i)=>({i,t:at.get(l),t1:at.get(l)+l.sec,km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null})),ss)}}
   const steady=r.sessionId&&['easy','long','tempo','progression','race'].includes(sessionKind(sessionById(r.sessionId)));
   const runPace=an&&an.dist>0?an.mov/(an.dist/1000):null, fr=an?.reps?.length&&!steady?realFoundReps(an.reps,runPace):[];
-  if(fr.length)return {src:'found',list:fr.map((x,i)=>({i,t:x.t,t1:x.t1,km:x.km,sec:x.sec,pace:x.km>0.05?Math.round(x.sec/x.km):null,hr:x.hr}))};
+  if(fr.length)return {src:'found',list:fitRepsToSession(fr.map((x,i)=>({i,t:x.t,t1:x.t1,km:x.km,sec:x.sec,pace:x.km>0.05?Math.round(x.sec/x.km):null,hr:x.hr})),ss)};
   return null;
 }
 /* ---------- a run that isn't from the Tarmo plan: the runner pastes the workout (or picks a plan session) so each rep is judged against its own target ---------- */
@@ -5357,7 +5387,7 @@ function coachNotesRaw(r){
   const an=r.an; if(!an||!isRun(r.type||'run'))return null;
   const s=r.sessionId?sessionById(r.sessionId):null, R=repsOf(r), kind=s?sessionKind(s):(R&&R.list.length>=3?'intervals':'run'), P=libPaces(), m=planMeta(), C={};
   const fd=d=>fmtDate(d,{day:'numeric',month:'short'}), score=[], tips=[], negs=[];
-  const isReps=R&&R.list.filter(x=>x.pace).length>=3, L=isReps?R.list.filter(x=>x.pace):[];
+  const isReps=R&&R.list.filter(x=>x.pace).length>=3, L=isReps?R.list.filter(x=>x.pace).map(x=>x.tg||R.src==='plan'||!repTarget(s)?x:Object.assign({},x,{tg:repTarget(s)})):[];
   const pcAll=r.paceSec||(an.dist>0?Math.round(an.mov/(an.dist/1000)):null);
   const G0=(()=>{try{return Object.assign({},goalOf({goal:m.goal,raceKm:m.raceKm}),m.raceKm?{km:+m.raceKm}:{})}catch(e){return null}})();
   /* conditions and equipment change splits without any change in fitness: say so wherever pace is compared */
@@ -5381,10 +5411,10 @@ function coachNotesRaw(r){
       const f0=L[0]&&L[0].tg&&L[0].pace<L[0].tg[0]-3;if(f0&&!tips.length)tips.push(`start the first rep at ${fmtClock(L[0].tg[0])}/km, not quicker, so you have something left for the later reps`);
       const worst=L.map((x,i)=>({x,q:sc[i]})).filter(o=>o.q&&o.q.off>3).sort((a,b)=>b.q.off-a.q.off)[0];
       if(worst){const ki=Math.floor(anKmAtT(an,worst.x.t||0)),sp=an.splits[ki];C.worst=`The ${repLen(worst.x.plan)} rep came out at ${fmtClock(worst.x.pace)}/km against ${fmtClock(worst.x.tg[1])}.`+(sp&&sp.el>=15?` It was on the ${nth(ki+1)} kilometre, which had +${sp.el} m of climbing, so that’s the hill rather than you.`:'')}}
-    else if(tg){const on=L.filter(x=>x.pace>=tg[0]-3&&x.pace<=tg[1]+3), mins=Math.round(on.reduce((a,x)=>a+x.sec,0)/60), plan=s?.reps?Math.round((s.intervalSec||((s.intervalKm||0)*(tg[0]+tg[1])/2))*s.reps/60):null;
+    else if(tg){const on=L.filter(x=>x.pace>=(x.tg||tg)[0]-3&&x.pace<=(x.tg||tg)[1]+3), mins=Math.round(on.reduce((a,x)=>a+x.sec,0)/60), plan=s?.reps?Math.round((s.intervalSec||((s.intervalKm||0)*(tg[0]+tg[1])/2))*s.reps/60):null;
       job=`${on.length} of ${L.length} reps were in the target range${plan?`, giving you ${mins} of the planned ${plan} minutes at the right pace`:''}.`;
-      if(on.length>=L.length-1)score.push(1);else if(on.length<L.length/2){score.push(-1);negs.push(L.filter(x=>x.pace<tg[0]-3).length>L.filter(x=>x.pace>tg[1]+3).length?'most reps were quicker than planned':'most reps were slower than planned')}
-      const fast=L.filter(x=>x.pace<tg[0]-3).length,slow=L.filter(x=>x.pace>tg[1]+3).length;
+      if(on.length>=L.length-1)score.push(1);else if(on.length<L.length/2){score.push(-1);negs.push(L.filter(x=>x.pace<(x.tg||tg)[0]-3).length>L.filter(x=>x.pace>(x.tg||tg)[1]+3).length?'most reps were quicker than planned':'most reps were slower than planned')}
+      const fast=L.filter(x=>x.pace<(x.tg||tg)[0]-3).length,slow=L.filter(x=>x.pace>(x.tg||tg)[1]+3).length;
       if(fast>slow&&fast>=2){job+=` ${fast} ${fast===1?'was':'were'} quicker than ${fast===1?'it':'they'} needed to be. Going faster doesn’t add much here; it just makes the later reps harder.`;tips.push(`settle into ${fmtClock(tg[1])}/km from the first rep and hold it there, because that’s where this session does its work`)}
       else if(slow>=2){job+=` ${slow} ${slow===1?'was':'were'} a little slower than the range.`}}
     else{const km0=avg(L.map(x=>x.km||0)),sec0=avg(L.map(x=>x.sec)),sameLen=km0>0.15&&L.every(x=>x.km&&Math.abs(x.km/km0-1)<0.12);
@@ -5541,8 +5571,8 @@ function repCoach(r,L,an,s,nm,ctx){
   const pyr=r.planned&&r.planned.pyr?true:cycPyr(R.map(x=>({km:x.km||x.sec/300})));
   /* names for a rep and for a group of reps of the same length */
   const kmr=x=>x.km?Math.round(x.km*20)/20:0;
-  const len=x=>sh.byTime?(x.sec<120?Math.round(x.sec)+' s':fmtClock(x.sec)):kmr(x)<1?Math.round(kmr(x)*1000)+'':fmtKm2(kmr(x))+' km';
-  const lenLab=x=>sh.byTime?len(x):kmr(x)<1?len(x):fmtKm2(kmr(x))+' km';
+  const len=x=>sh.byTime?(x.sec<120?Math.round(x.sec)+' s':fmtClock(x.sec)):kmr(x)<1?Math.round(x.km*1000/10)*10+'':fmtKm2(kmr(x))+' km';
+  const lenLab=x=>sh.byTime?len(x):kmr(x)<1?len(x)+' m':fmtKm2(kmr(x))+' km';
   const one=x=>sh.byTime||kmr(x)>=1?`${len(x)} rep`:`${len(x)} m`;
   const grp=(x,c)=>c===1?(pyr&&x.i===Math.floor(n/2)?`the ${one(x)} at the top`:sh.sameLen||sh.byTime?`the ${nth(x.i+1)} rep`:`the ${one(x)}`):sh.byTime||kmr(x)>=1?`the ${len(x)} reps`:`the ${len(x)}s`;
   const which=x=>pyr&&x.i===Math.floor(n/2)?`${one(x)} at the top`:sh.sameLen||sh.byTime?`${nth(x.i+1)} rep`:pyr?`${one(x)} on the way ${x.i<n/2?'up':'down'}`:one(x);
