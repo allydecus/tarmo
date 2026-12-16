@@ -888,7 +888,7 @@ h3.sect{font-size:17px}
 .anhead{font:700 17px/1.35 var(--body);margin:2px 0 0;max-width:60ch}
 .antabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 4px;padding:2px}
 .antabs::-webkit-scrollbar{display:none}
-.antabs button{flex:none;font:400 13px var(--body);padding:8px 13px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer}
+.antabs button{flex:1 0 auto;font:400 13px var(--body);padding:8px 10px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer}
 .antabs button[aria-selected=true]{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
 
 .fstrip button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border:1px solid var(--line);border-radius:var(--rs);font:600 11px var(--body);color:var(--mut);background:transparent;cursor:pointer}
@@ -1236,6 +1236,16 @@ input,select,textarea{font-size:16px!important}
 .youhd .phero2{display:flex;align-items:center;gap:14px}.youid{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .youhd .pname{margin:0!important;padding:0!important;line-height:1!important;font-size:36px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .youfx{margin:5px 0 0;font-size:13.5px;color:var(--mut)}.youhd .keynums{margin-top:16px}
+.wbbig{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--fg);cursor:pointer;margin:4px 0 6px}
+.wbbig b{display:block;font-size:15.5px}.wbbig small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}.wbbig .chev{margin-left:auto;color:var(--mut);font-size:20px}
+.wbic{width:40px;height:40px;border-radius:12px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font:800 22px/1 var(--body);flex:none}
+.minelist{margin-top:10px;display:grid;gap:8px}.minerow{display:flex;align-items:center;gap:8px}.minego{flex:1;min-width:0;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--fg)}
+.minego b{display:block;font-size:14.5px}.minego small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbmine{margin-bottom:14px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.hrow h1{margin:0}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg3 button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:12px 6px;font:600 14px var(--body)}
+.seg3 button[aria-checked="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#themesw[hidden]{display:none!important}
 
 /* ===== Tarmo ===== */
 :root{--acc:#F2A007;--acc-ink:#1A1200;--brand:#F2A007;--brand-hi:#FFB733;--brand-ink:#1A1200;--t-race:#F2A007;--c-race:#F2A007}
@@ -1336,7 +1346,7 @@ input,select,textarea{font-size:16px!important}
     <div class="brand" role="img" aria-label="Tarmo"><span class="tword"><svg class="tring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#F2A007" stroke-width="3.4" stroke-dasharray="46 10.5" transform="rotate(-60 12 12)"/></svg><span>Tarmo</span></span></div>
     <div class="topr"><span class="chip" id="topchip">&nbsp;</span>
     <div class="gearwrap" hidden><button class="gear" id="gearBtn" data-act="gear" aria-label="Settings" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button><div class="gearmenu" id="gearMenu" role="menu" hidden></div></div>
-    <button class="themesw" id="themesw" role="switch" aria-checked="false" aria-label="Light mode" data-act="theme"><span class="k" aria-hidden="true"></span></button></div>
+    <button class="themesw" id="themesw" hidden role="switch" aria-checked="false" aria-label="Light mode" data-act="theme"><span class="k" aria-hidden="true"></span></button></div>
   </header>
   <nav class="nav" aria-label="Main">
     <div class="navbrand brand" role="img" aria-label="Tarmo"><span class="tword"><svg class="tring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#F2A007" stroke-width="3.4" stroke-dasharray="46 10.5" transform="rotate(-60 12 12)"/></svg><span>Tarmo</span></span></div>

@@ -4327,6 +4327,7 @@ function youWeekCardHTML(){
     <a class="btn sm ghost block" href="#analytics">${tr('See more of your progress')}</a></div>`;
 }
 const GUIDE_PLAN=[
+ ['g_build','Build your own session','Tap + on any day and choose Build your own, at the top. Add a warm-up, reps or hills with their recoveries, and a cool-down, then save it to that day. Saved sessions appear under the button, and on the You page under My sessions, where you can reuse or remove them.'],
  ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is an easy or recovery run, blue a long run, red a hard session (intervals, threshold, hills, tests and races) and grey gym, jumps, drills and mobility. The key session is always a red one. Today is the white date; a red date means a session was missed.'],
  ['g_key','Key session','The session that matters most for your goal that week, usually the hardest. You choose its day when you build a plan. Any second hard session goes two to four days away from it, and not next to the long run.'],
  ['g_double','Two sessions on one day','Gym and jump sessions get their own days unless you choose to pair them. If you do, lift after your key run, ideally three or more hours later: strength and running done close together blunt each other’s gains, and a gap of hours reduces that.'],
@@ -4347,13 +4348,14 @@ function vGuide(){
   if(open)setTimeout(()=>{const e=document.getElementById('g-'+open);if(e){e.scrollIntoView({block:'start'});S.guideOpen=''}},60);
   return `<div class="stack" style="max-width:720px"><button type="button" class="linkbtn small mut" data-act="profGo" data-r="profile" data-h="" style="align-self:flex-start">‹ ${tr('You')}</button>
    <h1 class="h1">${tr('Guide')}</h1><p class="small mut">${tr('What each chart, number and setting means. Charts link here with')} <span class="ginfo ginl" aria-hidden="true"><span>i</span></span></p>
-   ${GUIDE_SECS.map(sec).join('')}</div>`}
+   ${GUIDE_SECS.map(sec).join('')}
+   <div class="section"><div class="hd"><h3>${tr('How Tarmo works')}</h3></div><div class="panel stack small"><p>${tr('How plans, paces, check-ins and load are worked out, with the research behind them.')}</p><button class="btn" data-act="methods" style="align-self:flex-start">${tr('Read how Tarmo works')}</button></div></div></div>`}
 function vProfile(){
   const p=pInfo(), P=S.profile||{}, runs=runReviews(), y=today().slice(0,4);
   const kmYr=runs.filter(r=>r.date.startsWith(y)).reduce((a,r)=>a+(+r.distanceKm||0),0);
   const pbs=pbTable(pbEfforts(),'all').length, streak=weekStreak(), age=ageOf(p.birthday);
   const facts=[age!=null?`${age}`:'',p.location||''].filter(Boolean).join(' · ');
-  const I={plan:SET_ICO.plan,pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+  const I={plan:SET_ICO.plan,shoe:'<path d="M3 15c0-3 1-7 3-8l3 3c2 1 4 1 6 2l4 1c1 0 2 1 2 2v2H3z"/><path d="M3 18h18"/>',coach:'<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><path d="M16 6l2 2 4-4"/>',wb:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
   const link=(act,k,label,sub,extra)=>`<button class="smi" data-act="${act}" ${extra||''}><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg></span><span class="stx"><b>${esc(tr(label))}</b>${sub?`<span>${esc(tr(sub))}</span>`:''}</span><span class="mut">›</span></button>`;
   return `<div class="stack" style="max-width:720px">
    <div class="youhd"><div class="phero2"><button class="pavatar" data-act="personal" aria-label="${esc(tr('Edit personal information'))}">${avatarHTML(64)}</button>
@@ -4366,13 +4368,14 @@ function vProfile(){
    ${youWeekCardHTML()}
    <div class="setmenu">
      ${link('profGo','plan','Training plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
+     ${link('mySess','wb','My sessions',(S.profile?.mySessions||[]).length?`${(S.profile.mySessions||[]).length} saved · build a new one`:'Build your own sessions from blocks')}
+     ${link('goSet','coach','Coach and sharing','Share with a coach, or coach others','data-v="coach" data-from="you"')}
      ${link('profGo','pb','Personal records',pbs?`${pbs} distances`:'','data-r="analytics" data-h="Personal bests"')}
      ${link('profGo','pred','Race predictor','','data-r="analytics" data-h="Race predictor"')}
      ${link('profGo','fuel','Fuel and hydration','Daily targets and race fuelling','data-r="fuel" data-h=""')}
      ${p.gender!=='male'?link('cycleOpen','cyc','Menstrual cycle',cyc().on?'Tracking':'Optional: how your cycle affects training'):''}
      ${aiOn()?link('aiOpen','ask','Ask Tarmo','Help, changes and new sessions'):''}
-     ${link('guideGo','how','Guide','What each chart and setting means')}
-     ${link('methods','how','How Tarmo works','The research behind your plan')}
+     ${link('guideGo','how','Guide','What each chart means, and how Tarmo works')}
      ${link('profGo','set','Settings','Watch, shoes, nutrition and more','data-r="settings" data-h=""')}
    </div>
    ${S.email?`<p class="small mut">Signed in as ${esc(S.email)}</p>`:''}
@@ -4601,7 +4604,7 @@ async function submitPersonal(form){
   try{await save(S.refs.profile,Object.assign(clone(S.profile),{person,weightKg:wn,updatedAt:new Date().toISOString()}));closeSheet();toast('Profile saved')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='Save'}
 }
-function profGo(r,h){S.gearTarget=h||null;if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
+function profGo(r,h){S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
 
 
 /* ================= heart rate for a session ================= */
@@ -6684,8 +6687,8 @@ function openAddRun_P(date){
   const d=S.lib.date, line=libSuggest(d);
   showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}</span><button class="btn sm ghost" data-act="close">Close</button></div>
    <h2 class="libh">${tr('Add a session')}</h2>${line?`<p class="small mut libsub">${esc(line)}</p>`:''}
-   ${addRunTilesHTML(d)}
    ${mySessionsHTML(d)}
+   ${addRunTilesHTML(d)}
    <details class="libdesc"><summary><span>${tr('Describe your own')}</span><span class="small mut">${esc(tr('e.g. 6 × 800 m, 90 s jog'))}</span></summary>
    <form id="briefForm" class="stack" novalidate style="margin-top:10px"><div class="fld"><label for="br_q">${tr('Describe a workout')}</label><textarea id="br_q" name="q" rows="2" placeholder="${esc(tr('e.g. 6 × 800 m at 5K pace with 90 s jog'))}" autocomplete="off"></textarea></div>
     <div class="chips">${BRIEF_EX.filter(e=>e.length<34).slice(0,4).map(e=>`<button type="button" class="chipc" data-act="briefEx" data-q="${esc(e)}">${esc(e)}</button>`).join('')}</div>
@@ -6935,7 +6938,7 @@ const fmtDurMin=s=>{const m=Math.round(s/60);return m>=60?`${Math.floor(m/60)} h
 function openWB_P(date,saved,o){
   o=o||{};S.wb={date:date||S.lib?.date||today(),name:saved?.name||'',id:saved?.id||null,coach:!!o.coach,blocks:saved?clone(saved.blocks):[wbNew('wu'),wbNew('reps'),wbNew('cd')]};
   S.sheetKind='wb';
-  showSheet(`<div class="bar"><button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr('Back')}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+  showSheet(`<div class="bar"><button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':o.from==='mine'?'data-act="mySess"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr('Back')}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <h2 class="libh">${tr('Build a session')}</h2><div id="wbBody">${wbBodyHTML()}</div>
    <div class="fld" style="margin-top:12px"><label for="wb_name">${tr('Name')}</label><input id="wb_name" maxlength="40" value="${esc(S.wb.name)}" placeholder="${esc(tr('e.g. Tuesday 3 × 5 min'))}"></div>
    <p class="err" id="wbErr" hidden></p>
@@ -6967,8 +6970,15 @@ function wbSession_P(){
   x.title=(S.wb.name||'').trim()||desc||tr('Easy run'); x.mainSet=desc; x.objective=tr('Your own session, built from blocks.'); x.coachNotes=tr('Built in the session builder.');
   x.rpe=hard?'7–8':'3–4'; x.built=clone(B); derive(x); return {x};
 }
+function openMySessions(){const L=S.profile?.mySessions||[],d=S.mineDate||today();S.sheetKind='mine';
+  showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+   <h2 class="libh">${tr('My sessions')}</h2><p class="small mut libsub">${tr('Sessions you have built. Pick a day, then use one or build a new one.')}</p>
+   <div class="fld"><label for="mine_d">${tr('Day')}</label><input id="mine_d" type="date" value="${esc(d)}" min="${esc(today())}"></div>
+   <button class="wbbig" type="button" data-act="mineNew" style="margin-top:12px"><span class="wbic" aria-hidden="true">+</span><span><b>${tr('Build a new session')}</b><small>${tr('Warm-up, reps, recoveries and cool-down')}</small></span><span class="chev" aria-hidden="true">›</span></button>
+   ${L.length?`<div class="minelist">${L.map(m=>`<div class="minerow"><button type="button" class="minego" data-act="mineUse" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(wbBlocksTxt(m.blocks))}</small></button><button type="button" class="wbdel" data-act="wbForget" data-id="${esc(m.id)}" aria-label="${tr('Remove')} ${esc(m.name)}">×</button></div>`).join('')}</div>`:`<p class="small mut" style="margin-top:12px">${tr('Nothing saved yet. Sessions you build and save appear here.')}</p>`}`)}
+const wbBlocksTxt=B=>{try{const W=S.wb;S.wb={date:today(),name:'',id:null,blocks:clone(B||[])};const t=wbSumTxt();S.wb=W;return t}catch(e){return ''}};
 function mySessionsHTML_P(d){const L=S.profile?.mySessions||[];
-  return `<div class="wbmine"><button class="btn block" type="button" data-act="wbOpen" data-d="${esc(d)}">${tr('Build your own from blocks')}</button>
+  return `<div class="wbmine"><button class="wbbig" type="button" data-act="wbOpen" data-d="${esc(d)}"><span class="wbic" aria-hidden="true">+</span><span><b>${tr('Build your own')}</b><small>${tr('Warm-up, reps, recoveries and cool-down')}</small></span><span class="chev" aria-hidden="true">›</span></button>
    ${L.length?`<p class="lbl" style="margin-top:12px">${tr('My sessions')}</p><div class="chips">${L.map(m=>`<span class="wbmrow"><button type="button" class="chipc" data-act="wbMine" data-id="${esc(m.id)}">${esc(m.name)}</button><button type="button" class="wbdel" data-act="wbForget" data-id="${esc(m.id)}" aria-label="${tr('Remove')} ${esc(m.name)}">×</button></span>`).join('')}</div>`:''}</div>`}
 /* typing in a block */
 document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.wb;if(!k||!S.wb)return;const [i,f]=k.split(':'),b=S.wb.blocks[+i];if(!b)return;
@@ -7609,7 +7619,7 @@ function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new 
   navAvatar();
   schedulePush();
   if(!upgraded&&S.profile&&Object.keys(S.weeks).length)setTimeout(()=>upgradeOldSessions().catch(()=>{}),800);
-  document.body.classList.toggle('r-settings',r==='settings');if(r!=='settings'&&!S.gearTarget)S.setPage=null;
+  document.body.classList.toggle('r-settings',r==='settings');if(r!=='settings'&&!S.gearTarget){S.setPage=null;S.setFrom=''}
   if(S.gearTarget&&(r==='settings'||r==='analytics')){const h=S.gearTarget;S.gearTarget=null;setTimeout(()=>{const el=h==='Athlete'?null:[...document.querySelectorAll('#view h3')].find(x=>{const t=x.textContent.trim();return t===h||t===tr(h)});if(el){const top=(el.closest('.section')||el).getBoundingClientRect().top+window.scrollY-70;window.scrollTo({top})}},30)}
 }
 addEventListener('hashchange',()=>{if(S.keepBrief)S.keepBrief=false;else S.briefId=null;window.scrollTo(0,0);render();$('#view').focus({preventScroll:true})});
@@ -9110,7 +9120,7 @@ function vHistory(){
   const rows=S.reviews.filter(r=>(tab==='all'||(tab==='run'?r.type==='ride':tab==='gym'?GYM.includes(r.type)||GYM.includes(sessionKind(r)):tab==='pb'?(pbs[r.id]||[]).length:true))
     &&(!q||[r.title,r.reflection,r.notes,r.pain,r.date].join(' ').toLowerCase().includes(q)));
   const T=[['all','All'],['run','Rides'],['gym','Gym'],['search','⌕ '+tr('Search')]];
-  return `<div class="stack"><h1>Activities</h1>
+  return `<div class="stack"><div class="hrow"><h1>Activities</h1><button class="btn sm" data-act="goSet" data-v="imp" data-from="hist">${tr('Import')}</button></div>
    <div class="antabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-act="histTab" data-v="${k}" aria-selected="${k===tab}">${k==='search'?l:tr(l)}</button>`).join('')}</div>
    ${tab==='search'?`<div class="fld"><label class="sr" for="h_q">Search</label><input id="h_q" data-hist="q" value="${esc(H.q||'')}" placeholder="${esc(tr('Search titles, notes and dates'))}"></div>`:''}
    ${!S.reviews.length?`<div class="empty"><p>Nothing logged yet. After your first session, log it and it will appear here.</p><a class="btn sm" href="#today">Go to today</a></div>`
@@ -9497,7 +9507,7 @@ function vAnalytics_P(){
   const hrC=hrR.length>=3?C('ahr',{type:'line',xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Avg HR, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}]}):'';
   const rhrC=ci.filter(c=>c.rhr).length>=3?C('arhr',{type:'line',xLabels:ci.filter(c=>c.rhr).map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name:'Resting HR',values:ci.filter(c=>c.rhr).map(c=>c.rhr),cls:'fg'}]}):'';
   const sel=(k,opts)=>`<select data-an="${k}" aria-label="${k==='period'?'Time period':'Workout type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
-  const TABS=[['fit','Fitness'],['best','Bests'],['effort','Effort'],['rec','Recovery'],['log','Log']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'fit';
+  const TABS=[['log','Summary'],['fit','Fitness'],['best','Bests'],['effort','Effort'],['rec','Recovery']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'log';
   const tabBar=`<div class="antabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="anTab" data-v="${k}" aria-selected="${k===tab}">${tr(l)}</button>`).join('')}</div>`;
   const P={fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div>${rampHTML()}</div>${moreChartsHTML()}${predictorHTML()}`,
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
@@ -9600,18 +9610,21 @@ async function applySugg(k,id){
 }
 
 /* ---------- settings ---------- */
-const SET_ICO={watch:'<rect x="7" y="6" width="10" height="12" rx="2"/><path d="M9 6V3h6v3M9 18v3h6v-3"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',prefs:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',nutrition:'<path d="M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 6 0 8v10"/>',shoes:'<path d="M3 16h18v3H3zM3 16l1-7 5 2 3 3 7 1 2 1"/>',rem:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',coach:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c1-3 3.5-5 6-5s5 2 6 5M15 15c2.5 0 4.5 1.5 5.5 4"/>',data:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'};
-const SET_OF={'Automatic sync':'watch','Import workouts':'watch','Training plan':'plan','Your plans':'plan','Your training preferences':'prefs','Reminders':'rem','Share with a coach':'coach','Coach dashboard':'coach','Athlete profile':'profile','Export':'data','Your data':'data','Nutrition preferences':'nutrition','Shoes':'shoes','About Tarmo':'about'};
+const SET_ICO={look:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',imp:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',watch:'<rect x="7" y="6" width="10" height="12" rx="2"/><path d="M9 6V3h6v3M9 18v3h6v-3"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',prefs:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',nutrition:'<path d="M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 6 0 8v10"/>',shoes:'<path d="M3 16h18v3H3zM3 16l1-7 5 2 3 3 7 1 2 1"/>',rem:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',coach:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c1-3 3.5-5 6-5s5 2 6 5M15 15c2.5 0 4.5 1.5 5.5 4"/>',data:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'};
+const SET_OF={'Automatic sync':'watch','Import workouts':'imp','Training plan':'plan','Your plans':'plan','Your training preferences':'prefs','Reminders':'rem','Share with a coach':'coach','Coach dashboard':'coach','Athlete profile':'profile','Export':'data','Your data':'data','Nutrition preferences':'nutrition','Shoes':'shoes','About Tarmo':'about'};
 function vSettings(){
   const P=S.profile;
   const PG={
    watch:['GPS device and sync',()=>S.sync?tr('Connected')+' · intervals.icu':tr('Not connected'),()=>`${syncSettingsHTML()}
-   <div class="section"><div class="hd"><h3>Import workouts</h3></div>
+`],
+   imp:['Import workouts',()=>tr('Files from your watch or Strava'),()=>`   <div class="section">
     <div class="panel stack small">
      <p>Upload files from your watch or Strava. Each run links to that day’s session; duplicates are skipped.</p>
      ${det('impHow','How to get your runs in: COROS, Garmin, Strava and more',impHowHTML(),false)}
      <label class="btn" for="csvIn" style="align-self:flex-start">Choose files</label><input type="file" id="csvIn" multiple class="sr">
      <div id="impBox"></div></div></div>`],
+   look:['Appearance',()=>({auto:tr('Match my phone'),light:tr('Light'),dark:tr('Dark')})[themeMode()],()=>`<div class="section"><div class="panel stack"><p class="small mut">${tr('Tarmo can follow your phone, or stay light or dark.')}</p>
+     <div class="seg3" role="radiogroup" aria-label="${tr('Appearance')}">${[['auto','Match my phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${themeMode()===k}" data-act="themeSet" data-v="${k}">${tr(l)}</button>`).join('')}</div></div></div>`],
    plan:['Your plan',()=>hasPlan()?`${planMeta().label} · ${tr('week')} ${Math.max(1,Math.min(planLen(),currentWeek()))} ${tr('of')} ${planLen()}`:tr('No plan yet'),()=>`   ${hasPlan()?`   <div class="section"><div class="hd"><h3>Training plan</h3></div>
     <div class="panel stack small"><p><strong>${esc(planMeta().label)}</strong> · ${planLen()} weeks from ${esc(fmtDate(P.startDate,{day:'numeric',month:'short',year:'numeric'}))}</p>
      <p class="mut">Approach: ${esc(APPROACH[planMeta().approach||'balanced']?.label||'Balanced')}${planMeta().current?` · paces from ${esc(planMeta().current.time)} for ${esc(fmtKm(planMeta().current.km))} km`:''}</p>
@@ -9643,9 +9656,9 @@ function vSettings(){
      ${diagHTML()}</div></div>
    <button class="btn block" data-act="feedback">${tr('Send feedback')}</button>
    <p class="small mut appver">Tarmo ${esc(APP_VERSION.replace('tarmo-',''))}</p>`]};
-  const pg=PG[S.setPage];
-  if(pg)return `<div class="stack" style="max-width:720px"><button class="btn sm ghost" style="align-self:flex-start" data-act="setPg" data-v="">← ${tr('Settings')}</button><h1>${tr(pg[0])}</h1>${pg[2]()}</div>`;
-  return `<div class="stack" style="max-width:720px"><h1>Settings</h1><div class="setmenu">${Object.entries(PG).map(([k,[t,d]])=>`<button class="smi" data-act="setPg" data-v="${k}"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ICO[k]}</svg></span><span class="stx"><b>${tr(t)}</b><span>${d()}</span></span><span class="mut">›</span></button>`).join('')}</div></div>`;
+  const pg=PG[S.setPage], BACK={you:['profGo','profile','You'],fuel:['profGo','fuel','Fuel'],hist:['profGo','history','Activities']}[S.setFrom||''];
+  if(pg)return `<div class="stack" style="max-width:720px">${BACK?`<button class="btn sm ghost" style="align-self:flex-start" data-act="${BACK[0]}" data-r="${BACK[1]}" data-h="">← ${tr(BACK[2])}</button>`:`<button class="btn sm ghost" style="align-self:flex-start" data-act="setPg" data-v="">← ${tr('Settings')}</button>`}<h1>${tr(pg[0])}</h1>${pg[2]()}</div>`;
+  return `<div class="stack" style="max-width:720px"><h1>Settings</h1><div class="setmenu">${Object.entries(PG).filter(([k])=>!['shoes','coach','nutrition','imp'].includes(k)).map(([k,[t,d]])=>`<button class="smi" data-act="setPg" data-v="${k}"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ICO[k]}</svg></span><span class="stx"><b>${tr(t)}</b><span>${d()}</span></span><span class="mut">›</span></button>`).join('')}</div></div>`;
 }
 async function submitProfile(form){
   const {p,errs}=readProfile(form), fd=new FormData(form), er=$('#pfErr'), btn=$('#pfBtn');
@@ -10040,6 +10053,7 @@ function vFuel(){
     ${pats.length?`<div class="panel prose" style="max-width:none"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${pats.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><p class="small mut">Possible patterns from limited data, not a diagnosis. Make small changes and see how training responds.</p></div>`
       :`<div class="empty small"><p>No patterns to report. They appear once there are enough check-ins, reviews or nutrition logs to compare.</p></div>`}</div>`,false)}
    ${fuelHistHTML()}</div>`,false)}
+   <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true">›</span></button>
   </div>`;
 }
 function fuelPatterns(){
@@ -10802,7 +10816,7 @@ const ACT={
   shareRun:el=>shareRun(el.dataset.id),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
   shoeDef:el=>saveShoes(shoes(),{defaultShoe:el.dataset.id}),shoeRetire:el=>saveShoes(shoes().map(x=>x.id===el.dataset.id?Object.assign({},x,{retired:true}):x),S.profile?.defaultShoe===el.dataset.id?{defaultShoe:''}:{}),
   coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{gymEnd();closeSheet()},
-  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),anTab:el=>{S.anTab=el.dataset.v;render();scrollTo(0,0)},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
+  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),anTab:el=>{S.anTab=el.dataset.v;render();scrollTo(0,0)},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
   aiForget:el=>{S.aiMem.notes.splice(+el.dataset.i,1);aiSave();openChat()},
@@ -10839,6 +10853,11 @@ const ACT={
 };
 Object.assign(ACT,{
   wbOpen:el=>openWB(el.dataset.d),
+  mySess:()=>openMySessions(),
+  goSet:el=>{S.setPage=el.dataset.v;S.setFrom=el.dataset.from||'';if(location.hash==='#settings')render();else location.hash='#settings'},
+  themeSet:el=>{setThemeMode(el.dataset.v);render()},
+  mineNew:()=>{S.mineDate=$('#mine_d')?.value||today();openWB(S.mineDate,null,{from:'mine'})},
+  mineUse:el=>{S.mineDate=$('#mine_d')?.value||today();const m=(S.profile.mySessions||[]).find(z=>z.id===el.dataset.id);if(m)openWB(S.mineDate,m,{from:'mine'})},
   wbMine:el=>{const m=(S.profile.mySessions||[]).find(z=>z.id===el.dataset.id);if(m)openWB(S.lib?.date,m)},
   wbDel:el=>{S.wb.blocks.splice(+el.dataset.i,1);wbRefresh()},
   wbUse:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}
@@ -10850,7 +10869,7 @@ Object.assign(ACT,{
     if(k>=0)L[k]=item;else{if(L.length>=30){if(e){e.textContent=tr('You have 30 saved sessions. Remove one to save another.');e.hidden=false}return}L.push(item)}
     try{await save(S.refs.profile,Object.assign(clone(S.profile),{mySessions:L,updatedAt:new Date().toISOString()}));S.wb.id=item.id;toast(tr('Saved to my sessions'))}catch(x){toast(errMsg(x),true)}},
   wbForget:async el=>{if(!(await confirmBox(tr('Remove this saved session?'),tr('Remove'),'danger')))return;const L=(S.profile.mySessions||[]).filter(z=>z.id!==el.dataset.id);
-    try{await save(S.refs.profile,Object.assign(clone(S.profile),{mySessions:L,updatedAt:new Date().toISOString()}));toast(tr('Removed'));openAddRun(S.lib?.date)}catch(x){toast(errMsg(x),true)}}
+    try{await save(S.refs.profile,Object.assign(clone(S.profile),{mySessions:L,updatedAt:new Date().toISOString()}));toast(tr('Removed'));S.sheetKind==='mine'?openMySessions():openAddRun(S.lib?.date)}catch(x){toast(errMsg(x),true)}}
 });
 function fillExtra(r){const f=$('#rvForm');if(!f)return;f.date.value=r.date;f.type.value=r.type;f.title.value=r.title||'';typeSwitch(r.type);
   const set=(n,v)=>{if(f[n]&&v!=null)f[n].value=v};set('distanceKm',r.distanceKm);set('duration',r.durationSec?fmtClock(r.durationSec):'');set('pace',r.paceSec?fmtClock(r.paceSec):'');set('avgHr',r.avgHr);set('painNote',r.painNote||r.pain);set('reflection',r.reflection);set('notes',r.notes);set('fuel',r.fuel);
@@ -11933,7 +11952,7 @@ function tLogTab(){
   return `${periodHTML()}<div class="section"><div class="hd"><h3>${tr('How hard rides felt')}</h3></div>${items.length>=3?`<div class="pghero" style="padding-top:6px">${lineA(items.map(x=>x.v),{label:tr('Effort for recent rides')})}<div class="pbl"><span>${esc(items[0].l)}</span><span>${esc(items[items.length-1].l)}</span></div></div>`:`<p class="small mut">${tr('Appears after three logged rides.')}</p>`}</div>${niggleHTML()}`;
 }
 function vAnalytics(){
-  const T=[['fit','Fitness'],['pow','Power'],['zones','Zones'],['log','Log']], tab=T.some(x=>x[0]===S.anTab)?S.anTab:'fit';
+  const T=[['log','Summary'],['fit','Fitness'],['pow','Power'],['zones','Zones']], tab=T.some(x=>x[0]===S.anTab)?S.anTab:'log';
   const body={fit:tFitTab,pow:tPowerTab,zones:tZonesTab,log:tLogTab}[tab]();
   return `<div class="stack"><h1>${tr('Progress')}</h1><div class="antabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-act="anTab" data-v="${k}" aria-selected="${k===tab}">${tr(l)}</button>`).join('')}</div>${body}</div>`;
 }
