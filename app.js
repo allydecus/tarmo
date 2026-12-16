@@ -1699,7 +1699,7 @@ function capRiskHTML(){return `<p><strong>Why Tarmo limits this.</strong> In a 2
   <p><strong>It’s not a good idea if</strong> you’re new to running, coming back from injury or illness, already feeling niggles, or the jump is large.</p>
   <p class="mut">The study shows an association, not a guarantee either way. Your body and history matter more than any rule.</p>`}
 function capRiskText(){return 'Runs more than 10% longer than your longest in the last 30 days were linked to about 50–60% higher overuse-injury risk in a 2025 study of 5,205 runners (more than double for runs over twice as long). Reasonable if you’ve regularly run this far recently, you’re injury-free and it’s easy pace. Not advised if you’re new to running, returning from injury or illness, or have niggles.'}
-function loggedRuns(before){return S.reviews.filter(r=>r.distanceKm>0&&isRun(r.type||'run')&&r.completion!=='skipped'&&(!before||r.date<before)).map(r=>({date:r.date,km:+r.distanceKm}))}
+function loggedRuns(before){return S.reviews.filter(r=>r.distanceKm>0&&isRun(r.type||'run')&&(r.completion?doneish(r.completion):true)&&(!before||r.date<before)).map(r=>({date:r.date,km:+r.distanceKm}))}
 function recentLongest(date){const from=addDays(date,-30);return loggedRuns(date).filter(r=>r.date>=from).reduce((a,r)=>Math.max(a,r.km),0)}
 function capKm(km){return km>=5?Math.floor(km*2)/2:Math.floor(km*10)/10}
 function capNote(x,from,cap){x.capped={from,to:x.distanceKm};x.coachNotes=((x.coachNotes||'')+` Shortened from ${fmtKm(from)} km: no single run more than 10% longer than your longest in the last 30 days.`).trim()}
@@ -2435,16 +2435,17 @@ async function syncIntervals(manual){
     const items=(Array.isArray(list)?list:[]).map(icuItem).filter(o=>o.date).sort((a,b)=>a.date.localeCompare(b.date));
     let runs=0,gym=0; const stubs=items.filter(o=>o.stub).length;
     let linked=0;
+    const PAIR=pairRuns(items.filter(o=>!o.stub&&o.sport==='run'&&o.km&&!findLogged(o)));
     for(const o of items){
       if(o.stub)continue;
       const ex=findLogged(o);
       if(ex){if(o.sport==='run'&&!ex.extId&&!ex.an){const u=Object.assign(clone(ex),{extId:o.extId});if(!u.elevation&&o.elev)u.elevation=o.elev;if(!u.maxHr&&o.maxHr)u.maxHr=o.maxHr;if(o.dec!=null)u.icuDec=o.dec;if(o.elev)u.devElev=o.elev;u.icuSum=true;await save(S.refs.reviews.doc(u.id),u);Object.assign(ex,u);linked++}continue}
       if(o.sport==='run'&&o.km){
-        const s=sessionsOn(o.date).find(x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&!reviewFor(x.id));
+        const s=PAIR.get(o)||null;
         let laps=null;
         laps=await icuLaps(c,o.icuId);
         const sp=s&&laps?lapSplits(s,laps):null;
-        const r={id:s?s.id:'icu-'+o.icuId,sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'ride',title:s?s.title:(o.title||'Ride'),avgW:o.avgW,wAvgW:o.wAvgW,zt:o.zt||undefined,rideReps:await tIcuReps(c,o.icuId)||undefined,bestW:await tIcuBest(c,o.icuId)||undefined,wbal:reserveOf(S._lastW)||undefined,durationMin:o.dur?Math.round(o.dur/60):undefined,completion:'done',
+        const r={id:s?s.id:'icu-'+o.icuId,sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'ride',title:s?s.title:(o.title||'Ride'),avgW:o.avgW,wAvgW:o.wAvgW,zt:o.zt||undefined,rideReps:await tIcuReps(c,o.icuId)||undefined,bestW:await tIcuBest(c,o.icuId)||undefined,wbal:reserveOf(S._lastW)||undefined,durationMin:o.dur?Math.round(o.dur/60):undefined,srcTitle:o.title||undefined,completion:'done',
           distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr,maxHr:o.maxHr,cadence:o.cad,elevation:o.elev,devElev:o.elev,icuDec:o.dec,icuSum:true,icuPw:true,runW:o.runW,
           splits:sp||undefined,file:laps&&laps.length?{name:o.title||'intervals.icu',source:'intervals.icu',laps}:undefined,source:'intervals',extId:o.extId,needsReview:true,startTime:o.start,device:o.dev,createdAt:now,updatedAt:now};
         applyStreams(r,await icuStreams(c,o.icuId)); if(S.profile?.defaultShoe)r.shoeId=S.profile.defaultShoe;
@@ -2698,7 +2699,7 @@ async function ensureRunMeta(r){
   catch(e){metaTried.add(r.id);return false}finally{metaBusy.delete(r.id)}
 }
 function todayRunsHTML(date,skipSessionId){
-  const runs=S.reviews.filter(r=>r.date===date&&isRun(r.type||'run')&&r.completion!=='rest'&&r.completion!=='skipped'&&(r.distanceKm||r.durationSec)&&(!skipSessionId||r.sessionId!==skipSessionId))
+  const runs=S.reviews.filter(r=>r.date===date&&isRun(r.type||'run')&&(r.completion?doneish(r.completion):true)&&(r.distanceKm||r.durationSec)&&(!skipSessionId||r.sessionId!==skipSessionId))
     .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   if(!runs.length)return '';
   runs.forEach(r=>{if(needsStreams(r))ensureRoute(r);else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch)render()})});
@@ -2732,7 +2733,7 @@ function pbEfforts(){return memo('pbe',pbEffortsRaw).slice()}
 function pbEffortsRaw(){
   const all=[];
   for(const r of S.reviews){
-    if(!isRun(r.type||'run')||r.completion==='rest'||r.completion==='skipped'||!isDate(r.date))continue;
+    if(!isRun(r.type||'run')||r.completion&&!doneish(r.completion)||!isDate(r.date))continue;
     const got=new Set(), runM=(+r.distanceKm||0)*1000, climb=+r.elevation||0;
     /* flat-equivalent time for the race predictor: each metre climbed counts as ~3 m of extra flat running
        (net cost of climbing and descending on a loop), spread evenly across the run */
@@ -2886,7 +2887,7 @@ function perStats(a,b){const R=rideDone().filter(r=>r.date>=a&&r.date<=b);
 /* ISO week number, as on a UK calendar */
 function isoWeek(s){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7)+3);const j=new Date(d.getFullYear(),0,4,12);j.setDate(j.getDate()-((j.getDay()+6)%7)+3);return 1+Math.round((d-j)/(7*864e5))}
 /* a day counts as active when anything was done that day: a run, gym, plyometrics or cross-training */
-function activeDays(a,b){return new Set(S.reviews.filter(r=>isDate(r.date)&&r.date>=a&&r.date<=b&&r.completion!=='rest'&&r.completion!=='skipped'&&(+r.distanceKm||+r.durationSec||doneish(r.completion))).map(r=>r.date))}
+function activeDays(a,b){return new Set(S.reviews.filter(r=>isDate(r.date)&&r.date>=a&&r.date<=b&&(r.completion?doneish(r.completion):(+r.distanceKm||+r.durationSec))).map(r=>r.date))}
 /* ================= Tarmo: your week, month and year =================
    A recap card in the style of a monthly sports summary: the period in red capitals, the distance as one big number,
    a dot for every day (red when you trained), then four tiles. The month and year keep their line chart and highlights. */
@@ -3505,7 +3506,7 @@ function yearCardTodayHTML(){const t=today(),md=t.slice(5);if(!(md>='12-15'||md<
 
 /* ================= shoes ================= */
 const shoes=()=>(S.profile?.shoes||[]);
-function shoeKm(sh){return Math.round(((+sh.startKm||0)+S.reviews.filter(r=>r.shoeId===sh.id&&isRun(r.type||'run')).reduce((a,r)=>a+(+r.distanceKm||0),0))*10)/10}
+function shoeKm(sh){return Math.round(((+sh.startKm||0)+S.reviews.filter(r=>r.shoeId===sh.id&&isRun(r.type||'run')&&(r.completion?doneish(r.completion):true)).reduce((a,r)=>a+(+r.distanceKm||0),0))*10)/10}
 function shoeSelectHTML(cur){
   const list=shoes().filter(s=>!s.retired||s.id===cur); if(!list.length)return '';
   const def=cur===undefined?S.profile?.defaultShoe||'':cur||'';
@@ -4610,9 +4611,10 @@ function profGo(r,h){S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r===
 /* ================= heart rate for a session ================= */
 function hrRangeFor(s){
   const ref=hrMaxRef(); if(!ref||!isRun(s.type))return null; const k=sessionKind(s), r=f=>Math.round(ref.v*f);
-  if(k==='easy')return {lo:r(0.65),hi:r(0.79),note:'Easy: if it climbs above this on hills or in heat, slow down or walk the climbs.'};
+  /* the same edges as the heart-rate zones (HRZ) and the coach notes' easy limit, so a number means the same thing everywhere */
+  if(k==='easy')return {lo:r(0.65),hi:r(0.8),note:'Easy: if it climbs above this on hills or in heat, slow down or walk the climbs.'};
   if(k==='long')return {lo:r(0.65),hi:r(0.8),note:''};
-  if(k==='threshold')return {lo:r(0.85),hi:r(0.91),note:'Heart rate takes a few minutes to settle, so use pace or effort for the first block.'};
+  if(k==='threshold')return {lo:r(0.87),hi:r(0.93),note:'Heart rate takes a few minutes to settle, so use pace or effort for the first block.'};
   if(k==='intervals'||k==='fartlek'||k==='hills')return {lo:null,hi:null,note:'Reps are too short for heart rate to catch up. Go by pace or effort; it should fall below '+r(0.7)+' bpm in the recoveries.'};
   return null;
 }
@@ -5051,7 +5053,7 @@ function mapSVG(route,opt){
     <polyline points="${P}" fill="none" stroke="#F2A007" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
     <g stroke="#111" stroke-width="2"><rect x="${(s[0]-11).toFixed(1)}" y="${(s[1]-1).toFixed(1)}" width="11" height="11" fill="#F2A007"/><rect x="${(s[0]-1).toFixed(1)}" y="${(s[1]-11).toFixed(1)}" width="11" height="11" fill="#C9CDD3"/></g>
     <circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="7" fill="#111" stroke="#fff" stroke-width="2.5"/>
-    ${opt.scrub?`<g class="mapcur" transform="translate(${s[0].toFixed(1)} ${s[1].toFixed(1)})"><circle r="22" fill="#fff" opacity=".35"/><path d="M0,-18 L14,14 L0,7 L-14,14 Z" fill="#17181A" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`:''}
+    ${opt.scrub?`<g class="mapcur" transform="translate(${s[0].toFixed(1)} ${s[1].toFixed(1)})"><g class="mapface">${MAP_MARK}</g></g>`:''}
     <text x="${W-6}" y="${H-6}" text-anchor="end" font-size="11" fill="${dark?'#ddd':'#333'}" style="paint-order:stroke;stroke:${dark?'#000':'#fff'};stroke-width:3px">${esc(mapAttrib())}</text></svg>`;
 }
 /* canvas version for share images; tiles need CORS, so any failure falls back to the plain route */
@@ -5376,7 +5378,7 @@ function predAt(date){return memo('pred|'+date,()=>predAtRaw(date))}
 function predAtRaw(date){
   const from=addDays(date,-90), eff=pbEfforts().filter(e=>!e.profile&&e.date>=from&&e.date<=date&&e.d>=3000&&e.d<=21098);
   const m=planMeta(), ct=m.current&&parseClock(m.current.time), ck=+(m.current&&m.current.km)||0, cd=String((m.current&&m.current.at)||m.createdAt||S.profile?.startDate||'').slice(0,10);
-  if(Number.isFinite(ct)&&ct>0&&ck*1000>=3000&&isDate(cd)&&cd>=from&&cd<=date)eff.push({d:Math.round(ck*1000),sec:ct});
+  if(Number.isFinite(ct)&&ct>0&&ck*1000>=3000&&isDate(cd)&&cd>=from&&cd<=date)eff.push({d:Math.round(ck*1000),sec:ct,entered:true});
   let best=null;for(const e of eff){const p=riegel(e.flat||e.sec,e.d,10000);if(!best||p<best.p)best={e,p}} return best?{base:best.e.flat||best.e.sec,d:best.e.d,e:best.e}:null;
 }
 const PURPOSE={easy:'Easy runs are there to build your aerobic base and keep you fresh for the harder days.',long:'The long run is about building endurance and getting your legs used to running when they’re tired.',threshold:'Threshold work lifts the pace you can hold for a long time.',intervals:'Intervals are about sharpening your speed for 5K and 10K racing.',fartlek:'Fartlek gets you used to changing pace and running on feel.',hills:'Hill reps build strength and power into your stride.',race:''};
@@ -5410,7 +5412,7 @@ function coachNotesRaw(r){
       const PP=pyrPairs(R,r.planned);if(PP){const ok=PP.pairs.filter(q=>q.u&&q.d&&q.u.pace&&q.d.pace),dn=ok.filter(q=>q.d.pace<=q.u.pace);if(ok.length){pyrTxt=dn.length===ok.length?'the way down was quicker than the way up on every matching rep':`the way down was quicker than the way up on ${dn.length} of ${ok.length} matching reps`;if(dn.length===ok.length)score.push(1);else if(dn.length<ok.length/2)tips.push('aim to match each rep on the way up when you come back down, because that’s where this session does its work')}}
       const f0=L[0]&&L[0].tg&&L[0].pace<L[0].tg[0]-3;if(f0&&!tips.length)tips.push(`start the first rep at ${fmtClock(L[0].tg[0])}/km, not quicker, so you have something left for the later reps`);
       const worst=L.map((x,i)=>({x,q:sc[i]})).filter(o=>o.q&&o.q.off>3).sort((a,b)=>b.q.off-a.q.off)[0];
-      if(worst){const ki=Math.floor(anKmAtT(an,worst.x.t||0)),sp=an.splits[ki];C.worst=`The ${repLen(worst.x.plan)} rep came out at ${fmtClock(worst.x.pace)}/km against ${fmtClock(worst.x.tg[1])}.`+(sp&&sp.el>=15?` It was on the ${nth(ki+1)} kilometre, which had +${sp.el} m of climbing, so that’s the hill rather than you.`:'')}}
+      if(worst){const hc=repHill(an,worst.x);C.worst=`The ${repLen(worst.x.plan)} rep came out at ${fmtClock(worst.x.pace)}/km against ${fmtClock(worst.x.tg[1])}.`+(hc?` It climbed ${hc} m, so that’s the hill rather than you.`:'')}}
     else if(tg){const on=L.filter(x=>x.pace>=(x.tg||tg)[0]-3&&x.pace<=(x.tg||tg)[1]+3), mins=Math.round(on.reduce((a,x)=>a+x.sec,0)/60), plan=s?.reps?Math.round((s.intervalSec||((s.intervalKm||0)*(tg[0]+tg[1])/2))*s.reps/60):null;
       job=`${on.length} of ${L.length} reps were in the target range${plan?`, giving you ${mins} of the planned ${plan} minutes at the right pace`:''}.`;
       if(on.length>=L.length-1)score.push(1);else if(on.length<L.length/2){score.push(-1);negs.push(L.filter(x=>x.pace<(x.tg||tg)[0]-3).length>L.filter(x=>x.pace>(x.tg||tg)[1]+3).length?'most reps were quicker than planned':'most reps were slower than planned')}
@@ -5422,7 +5424,7 @@ function coachNotesRaw(r){
       const sh=repShape(L);job=sh&&(sh.trend==='mixed'&&!sh.sameLen)?`You ran ${L.length} reps of different lengths.`:`You ran ${L.length} reps of about ${len} at an average of ${fmtClock(Math.round(avg(L.map(x=>x.pace))))}/km.`}
   }else if(['easy','long'].includes(kind)&&an.h){const ref=hrMaxRef(),cap=ref?Math.round(ref.v*0.8):null,z=an.hist&&cap?an.hist.c.reduce((a,sec,i)=>a+(an.hist.s+i*5+2.5>cap?sec:0),0)/(an.hist.c.reduce((a,b)=>a+b,0)||1):0;
     if(cap){if(z<0.15){job=`You kept it properly easy, with your heart rate under ${cap} bpm for ${Math.round((1-z)*100)}% of the run. That’s exactly what this run is for.`;score.push(1)}
-      else{job=`About ${Math.round(z*100)}% of the run was above easy (${cap} bpm), so it ended up harder than it needed to be.`;score.push(-1);negs.push(`it was run harder than a${kind==='long'?' long':'n easy'} run should be`);tips.push(`keep your heart rate under ${cap} bpm, even if that means easing off on the hills`)}}
+      else{job=`${z>=0.98?'All':`About ${Math.round(z*100)}%`} of the run was above easy (${cap} bpm), so it ended up harder than it needed to be.`;score.push(-1);negs.push(`it was run harder than a${kind==='long'?' long':'n easy'} run should be`);tips.push(`keep your heart rate under ${cap} bpm, even if that means easing off on the hills`)}}
   }else if(s&&s.paceMin){const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a,sp=an.splits.filter(x=>x.km>=0.95&&!x.stop),k=sp.filter(x=>x.sec>=a-5&&x.sec<=b+5).length;
     if(sp.length){job=`${k} of ${sp.length} kilometres were in your target range of ${s.paceMin}–${s.paceMax}/km.`;score.push(k>=sp.length*0.7?1:k<sp.length*0.4?-1:0)}}
   /* what the session trained, from the length of the reps (short reps: speed and form; 2–6 minutes: VO2 max; longer: threshold) */
@@ -5434,7 +5436,7 @@ function coachNotesRaw(r){
   let spl='';
   if(isReps&&R.src==='plan'&&new Set(L.map(x=>(x.tg||[0]).join())).size>1){/* different targets per rep: judged rep by rep above */}
   else if(isReps){const sh=repShape(L),p1=L[0].pace,pn=L[L.length-1].pace,mid=avg(L.slice(1,-1).map(x=>x.pace))||p1;
-    if(sh.trend==='faststart'){negs.push('the first rep went off too quickly');const tg0=repTarget(s);spl=`The first rep was ${Math.round(avg(L.slice(1).map(x=>x.pace))-p1)} s/km quicker than the rest, which were steady at ${fmtClock(sh.restLo)}–${fmtClock(sh.restHi)}/km.`;tips.push(`start the first rep at ${fmtClock(tg0?tg0[1]:sh.restLo)}/km, the pace you settled into, and hold it`)}
+    if(sh.trend==='faststart'){negs.push('the first rep went off too quickly');const tg0=repTarget(s);spl=`The first rep was ${Math.round(avg(L.slice(1).map(x=>x.pace))-p1)} s/km quicker than the rest, which were steady at ${fmtClock(sh.restLo)}–${fmtClock(sh.restHi)}/km.`;tips.push(tg0?`start the first rep at the target, ${fmtClock(tg0[0])}–${fmtClock(tg0[1])}/km, not quicker`:`start the first rep at ${fmtClock(sh.restLo)}/km, the pace you settled into, and hold it`)}
     else if(sh.trend==='fade'){negs.push('the last reps slowed');const tg0=repTarget(s);if(p1<mid*0.98){spl=`The first rep was ${Math.round(mid-p1)} s/km quicker than the ones in the middle, and that’s why the set faded to ${fmtClock(pn)}/km at the end.`;tips.push(`start the first rep at ${fmtClock(tg0?tg0[1]:Math.round(mid))}/km, even if it feels too comfortable, and hold it`)}else spl=`Your reps slowed from ${fmtClock(p1)} to ${fmtClock(pn)}/km towards the end, with the ${nth(sh.slowI+1)} the slowest.`}
     else if(sh.trend==='quicker'){spl=`You got quicker through the set, from ${fmtClock(p1)} to ${fmtClock(pn)}/km. That’s well-judged pacing.`;score.push(1)}
     else if(sh.trend==='even'){spl=`Your reps were nicely even, ${sh.sd<=1?'every one at the same pace':`all within ${sh.sd} s/km of each other`}. That’s good pace judgement.`;score.push(1)}
@@ -5442,10 +5444,10 @@ function coachNotesRaw(r){
   else{const sp=an.splits.filter(x=>x.km>=0.95&&!x.stop);
     if(sp.length>=4){const body=sp.slice(1),h=Math.floor(body.length/2),a=avg(body.slice(0,h).map(x=>x.sec)),b=avg(body.slice(h).map(x=>x.sec)),d=Math.round(b-a);
       if(d<=-Math.max(3,a*0.015))score.push(1);
-      spl=d<=-Math.max(3,a*0.015)?`You ran the second half ${-d} s/km quicker than the first. That’s a negative split, and it’s how most good races are run.`:d>=Math.max(4,a*0.02)?`You slowed by ${d} s/km in the second half.`:`Your pace was nice and even throughout, within ${Math.abs(d)} s/km between the two halves.`;
+      spl=d<=-Math.max(3,a*0.015)?`You ran the second half ${-d} s/km quicker than the first. That’s a negative split, and it’s how most good races are run.`:d>=Math.max(4,a*0.02)?`You slowed by ${d} s/km in the second half.`:(Math.abs(d)<=1?`Your pace was nice and even throughout, with both halves at the same pace.`:`Your pace was nice and even throughout, within ${Math.abs(d)} s/km between the two halves.`);
       if(d>=Math.max(4,a*0.02)){score.push(-1);negs.push('you slowed in the second half');if(!tips.length)tips.push(`start 5–10 s/km slower than feels natural and build into it`)}
       const sl0=sp.reduce((x,y,i)=>y.sec>sp[x].sec?i:x,0),fa0=sp.reduce((x,y,i)=>y.sec<sp[x].sec?i:x,0),sl=an.splits.indexOf(sp[sl0]),fa=an.splits.indexOf(sp[fa0]);
-      if(an.splits[sl].el!=null&&an.splits[sl].el>=20)spl+=` Your slowest kilometre was the ${nth(sl+1)} (${fmtClock(an.splits[sl].sec)}), which had the biggest climb (+${an.splits[sl].el} m), so that’s down to the hill rather than you.`;
+      if(an.splits[sl].el!=null&&an.splits[sl].el>=20&&an.splits[sl].el>=Math.max(...an.splits.map(x=>x.el||0)))spl+=` Your slowest kilometre was the ${nth(sl+1)} (${fmtClock(an.splits[sl].sec)}), which had the biggest climb (+${an.splits[sl].el} m), so that’s down to the hill rather than you.`;
       else if(an.splits[sl].sec>avg(sp.map(x=>x.sec))*1.06&&sl>0)spl+=` The ${nth(sl+1)} kilometre (${fmtClock(an.splits[sl].sec)}) stands out as slow. Have a look at the map; a hill or a busy stretch usually explains it.`;
       if(kind!=='easy'&&kind!=='long'&&fa>0)spl+=` Your quickest was the ${nth(fa+1)}, in ${fmtClock(an.splits[fa].sec)}.`}}
   C.splits=spl;
@@ -5458,7 +5460,7 @@ function coachNotesRaw(r){
         score.push(h<=exp-3?1:h>=exp+4&&!cond.length?-1:0)}}
     else if(an.h)hrT=`Once you’ve logged a few more steady runs with heart rate, I’ll be able to tell you what to expect at each pace and whether you’re getting fitter.`;
     if(an.dec!=null&&an.mov>=2400){if(an.dec<3)score.push(1);else if(an.dec>=8)score.push(-1)}
-    if(an.dec!=null&&an.mov>=2400)hrT+=(hrT?' ':'')+(an.dec<=0?`Your heart rate settled against your pace in the second half (drift ${an.dec}%), which shows good endurance.`:an.dec<5?`Heart rate and pace stayed together all the way (drift ${an.dec}%), so your endurance is in good shape for this distance.`:`${hrT?'That said, your':'Your'} heart rate crept up ${an.dec}% against your pace in the second half. On steady runs, under 5% is ${byC('what we’re aiming for','the aim')}.`)}
+    if(an.dec!=null&&an.mov>=2400)hrT+=(hrT?' ':'')+(an.dec<-0.5?`Your heart rate settled against your pace in the second half (drift ${an.dec}%), which shows good endurance.`:an.dec<5?`Heart rate and pace stayed together all the way (drift ${an.dec}%), so your endurance is in good shape for this distance.`:`${hrT?'That said, your':'Your'} heart rate crept up ${an.dec}% against your pace in the second half. On steady runs, under 5% is ${byC('what we’re aiming for','the aim')}.`)}
   else{const hrs=L.map(x=>x.hr).filter(Boolean),len=avg(L.map(x=>x.km||0)),dur=avg(L.map(x=>x.sec)),pc=Math.round(avg(L.map(x=>x.pace))),h=hrs.length?Math.round(avg(hrs)):null;
     const same=runReviews().filter(x=>x.id!==r.id&&x.date<r.date&&x.date>=addDays(r.date,-120)&&x.an).map(x=>({x,R:repsOf(x)})).filter(o=>o.R&&o.R.list.length>=3&&(len>0.05?Math.abs(avg(o.R.list.map(y=>y.km||0))/len-1)<0.15:Math.abs(avg(o.R.list.map(y=>y.sec))/dur-1)<0.15)).sort((a,b)=>b.x.date.localeCompare(a.x.date))[0];
     if(same){const L2=same.R.list.filter(x=>x.pace),p2=Math.round(avg(L2.map(x=>x.pace))),h2s=L2.map(x=>x.hr).filter(Boolean),h2=h2s.length?Math.round(avg(h2s)):null,dp=pc-p2,dh=h&&h2?h-h2:null;
@@ -5506,8 +5508,9 @@ function coachNotesRaw(r){
   const now=predAt(r.date), then=predAt(addDays(r.date,-28));
   if(showGoal&&now&&G&&G.km){const pn=Math.round(riegel(now.base,now.d,G.km*1000)),pt=then?Math.round(riegel(then.base,then.d,G.km*1000)):null,wk=(m.raceDate||S.profile?.raceDate)?Math.max(0,Math.round(diffDays(r.date,m.raceDate||S.profile.raceDate)/7)):null;
     const big=pt&&Math.abs(pt-pn)>pn*0.05;
-    let g=`Looking at your ${distName(G.km)}, your recent running points to about ${fmtClock(pn)}`+(big?'':pt&&pt-pn>=5?`, ${fmtClock(pt-pn)} quicker than four weeks ago`:pt&&pn-pt>=5?`, ${fmtClock(pn-pt)} slower than four weeks ago`:'')+'.';
-    if(Number.isFinite(tgt)&&tgt>0){const gap=pn-tgt;g+=gap<=0?` That’s already inside your ${fmtClock(tgt)} target.`:` That’s ${fmtClock(gap)} off your ${fmtClock(tgt)} target${wk!=null?` with ${wk} week${wk===1?'':'s'} to go`:''}${gap<=Math.max(20,tgt*0.02)?', and that’s a gap training normally closes':wk!=null&&wk>6?', and the plan is built to close it':''}.`}
+    const ent=now.e&&now.e.entered, same=ent&&Math.abs(now.d/1000-G.km)<0.2;
+    let g=(same?`Looking at your ${distName(G.km)}, none of your recent runs has beaten the ${fmtClock(pn)} you entered when you built your plan, so that’s still the mark`:`Looking at your ${distName(G.km)}, ${ent?`the ${distName(now.d/1000)} time you entered when you built your plan (${fmtClock(Math.round(now.base))}) points to`:'your recent running points to'} about ${fmtClock(pn)}`)+(big||ent?'':pt&&pt-pn>=5?`, ${fmtClock(pt-pn)} quicker than four weeks ago`:pt&&pn-pt>=5?`, ${fmtClock(pn-pt)} slower than four weeks ago`:'')+'.';
+    if(Number.isFinite(tgt)&&tgt>0){const gap=pn-tgt;g+=gap<=0?` That’s already inside your ${fmtClock(tgt)} target.`:` That’s ${fmtClock(gap)} off your ${fmtClock(tgt)} target${wk!=null?` with ${wk} week${wk===1?'':'s'} to go`:''}${gap<=Math.max(20,tgt*0.02)?', and that’s a gap training normally closes':wk!=null&&wk>6&&gap<=tgt*0.01*wk?', and the plan is built to close it':wk!=null&&gap>tgt*0.01*wk?', which is more than training usually closes in that time, so the target may be worth a second look':''}.`}
     stand+=(stand?' ':'')+g}
   if(r.rpe&&s?.rpe){const mm=String(s.rpe).match(/(\d+)(?:\D+(\d+))?/);if(mm){const lo=+mm[1],hi=+(mm[2]||mm[1]);
     if(r.rpe>hi+1){score.push(-1);negs.push('it felt harder than planned');stand+=(stand?' ':'')+`You rated it ${r.rpe} out of 10 against a planned ${s.rpe}, so it felt harder than it should have. If that keeps happening, tell ${byC('me','Ask Tarmo')} and ${byC('we’ll','it can')} ease the week.`}else if(r.rpe<lo-1&&s.type==='quality')stand+=(stand?' ':'')+`You rated it ${r.rpe} out of 10, easier than the planned ${s.rpe}. If that happens a couple more times, ${byC('we can move your paces on','it’s worth moving your paces on')}.`}}
@@ -5520,7 +5523,7 @@ function coachNotesRaw(r){
   C.verdict=sum>=1?'Going well':sum<=-1?'Tough day':'On track';
   const but=negs.length?`, but ${negs[0]}`:'';
   C.lead=sum<=-1?(eff!=null&&eff>=103?'A tough one, but there’s good news underneath it: your aerobic fitness is still moving the right way.':isReps?'A tough session, but there’s still plenty to take from it.':'This one was harder work than it should have been, but there’s still plenty to take from it.'):eff!=null&&eff>=103&&!raceShoe?`A really encouraging run. Your heart rate was about ${eff-100}% lower than usual for this pace, which tells me your aerobic fitness is moving forward.`:eff!=null&&eff<=96&&!cond.length?`A slightly tougher day. This pace cost you a bit more heart rate than usual, which happens from time to time.`:
-    isReps&&sum>=1?(repTarget(s)?'Good session. The reps were right where they needed to be.':'Good session, and well paced from start to finish.'):isReps?'A solid session, and close to what was planned.':
+    isReps&&sum>=1?(repTarget(s)?'Good session. The reps were right where they needed to be.':'Good session, and well paced from start to finish.'):isReps?(planOn&&planOn[0]<planOn[1]/2||C.jobOnly&&/^(\d+) of (\d+) reps/.test(C.jobOnly)&&(m=>+m[1]<+m[2]/2)(C.jobOnly.match(/^(\d+) of (\d+)/))?'The reps came in off the planned pace today, but the work got done.':'A solid session, and close to what was planned.'):
     sum>=1?'Good run. It did exactly what it was meant to do.':`A steady run that did its job.`;
   if(negs.length&&sum>=0)C.tipLead=`One thing to work on: ${negs[0]}.`;
   const wkStart=mondayOf(r.date), wkRuns=runReviews().filter(x=>x.date>=wkStart&&x.date<=r.date), wkKm=wkRuns.reduce((a,x)=>a+(+x.distanceKm||0),0);
@@ -5548,13 +5551,18 @@ function coachNotesRaw(r){
     const two=t=>{const q=String(t||'').split(/(?<=\.)\s+/).filter(x=>!/^Once you’ve logged/.test(x));return q.slice(0,2).join(' ').replace(/^That said, your/,'Your')};
     C.more=[hrRise,isReps&&!planOn&&!hrRise?C.hr:'',!isReps&&C.detail!==C.hr?C.hr:'',C.cond,C.why,C.stand].map(two).filter(x=>x&&!used.has(x)).slice(0,2);
     if(!C.point&&!C.detail&&C.more.length)C.detail=C.more.shift();
-    if(isReps&&L.length>=3&&!(r.planned&&!planOn)){const X=repCoach(r,L,an,s,nm,{prog:/coming along nicely|getting easier/.test(C.hr||''),volUp:k21>5&&k7>k21*1.15,hard:!!hard});if(X){C.prose=X.prose;C.cr=X;C.next=X.next;C.gist=X.p1;if(X.tone===1)C.verdict='Going well';else if(X.tone===-1||X.fade)C.verdict='Tough day';else if(C.verdict==='Tough day')C.verdict='On track'}}
+    if(isReps&&L.length>=3&&!(r.planned&&!planOn)){const X=repCoach(r,L,an,s,nm,{planN:(r.planned&&r.planned.reps&&r.planned.reps.length)||(s&&!(checkinFor(s.id)&&checkinFor(s.id).decision==='modify')?plannedRunReps(s).length:0)||null,prog:/coming along nicely|getting easier/.test(C.hr||''),volUp:k21>5&&k7>k21*1.15,hard:!!hard});if(X){C.prose=X.prose;C.cr=X;C.next=X.next;C.gist=X.p1;if(X.tone===1)C.verdict='Going well';else if(X.tone===-1||X.fade&&!(planOn?planOn[0]>=planOn[1]/2:X.onHalf))C.verdict='Tough day';else C.verdict='On track';if(X.tone===-1)C.point=''}}
   }
   return C;
 }
 /* Coach's notes for a set of reps, in the coach's own voice: a pat on the back, the reps drawn out, one thing to keep,
    one thing to build on, and a cue for next time. Works without targets by judging each rep against the pace a rep
    of that length is usually run at for this runner. Every line is built from the numbers, so it must stay true. */
+/* metres climbed during one rep (from the altitude trace, ignoring wobble under 1 m), so a hill is only blamed if the rep was on it */
+function repClimb(an,x){const T=an&&an.tm,A=an&&an.a;if(!T||!A||x.t==null||!x.sec)return 0;let up=0,ref=null;
+  for(let i=0;i<T.length;i++){if(T[i]<x.t-0.5)continue;if(T[i]>x.t+x.sec+0.5)break;const v=A[i];if(v==null)continue;if(ref==null){ref=v;continue}if(v>ref+1){up+=v-ref;ref=v}else if(v<ref-1)ref=v}
+  return Math.round(up)}
+const repHill=(an,x)=>{const c=repClimb(an,x),m=(x.km||(x.sec&&x.pace?x.sec/x.pace:0))*1000;return c>=5&&m>0&&c/m>=0.02?c:0};
 function repCoach(r,L,an,s,nm,ctx){
   ctx=ctx||{};
   if(!L||L.length<3)return null;
@@ -5566,8 +5574,8 @@ function repCoach(r,L,an,s,nm,ctx){
   const sh=repShape(L), hasT=L.some(x=>x.tg&&x.tg[0]);
   const R=L.map((x,i)=>{const t=x.tg&&x.tg[0]?x.tg:null,b=t?{p:t}:band(x);const ki=Math.floor(anKmAtT(an,x.t||0)),sp=an.splits&&an.splits[ki];
     const d=b&&x.pace?(x.pace>b.p[1]+3?Math.round(x.pace-b.p[1]):x.pace<b.p[0]-3?Math.round(x.pace-b.p[0]):0):null;
-    return Object.assign({},x,{i,tgt:t,b,d,climb:sp&&sp.el>=12?Math.round(sp.el):0,tgMid:t?Math.round((t[0]+t[1])/2):null})});
-  const n=R.length, first=R[0], last=R[n-1];
+    return Object.assign({},x,{i,tgt:t,b,d,climb:repHill(an,x),tgMid:t?Math.round((t[0]+t[1])/2):null})});
+  const n=R.length, first=R[0], last=R[n-1], allN=ctx.planN===n?`all ${n}`:`${n}`;
   const pyr=r.planned&&r.planned.pyr?true:cycPyr(R.map(x=>({km:x.km||x.sec/300})));
   /* names for a rep and for a group of reps of the same length */
   const kmr=x=>x.km?Math.round(x.km*20)/20:0;
@@ -5602,10 +5610,10 @@ function repCoach(r,L,an,s,nm,ctx){
   const hillSlow=!hillRep&&R.filter(x=>x.climb&&x.d!=null&&x.d>4&&x.d<=15).sort((a,b)=>b.climb-a.climb)[0];
   if(hillSlow)W.push({id:'hill',seen:`I could see you working hard through the ${which(hillSlow)} on the ${hillSlow.climb} m climb`,keep:'Keeping your rhythm on the climb.',
     para:`The ${which(hillSlow)} came out a touch slower at ${fmtClock(hillSlow.pace)}/km, but it fell on the ${hillSlow.climb} m climb, so that’s completely normal. You still get the same training effect from the effort, so keep a smooth rhythm rather than forcing the pace when the road tilts up.`});
-  if(fqBy>=6&&n>=4){const o=R.slice(1).map(x=>x.pace).filter(Boolean),sp2=Math.round(Math.max(...o)-Math.min(...o));if(sp2<=5)W.push({id:'evenrest',line:`You kept the other ${n-1} reps nice and controlled, within ${dd(Math.max(1,sp2))} ${sW} of each other`,keep:'Nice and controlled once you settled.',para:'Once you settled, the rest of the set was very even. That’s the pacing I want to see from the first rep.'})}
-  if(hasT&&judged.length&&onT>=judged.length*0.6)W.push({id:'ont',line:onT===judged.length?`You stuck to the target pace and completed all ${n} reps`:`You stuck to the target pace on ${onT} of ${judged.length} reps`,keep:'Sticking to the target pace.',
+  if(fqBy>=6&&n>=4){const o=R.slice(1).map(x=>x.pace).filter(Boolean),sp2=Math.round(Math.max(...o)-Math.min(...o));if(sp2<=5)W.push({id:'evenrest',line:`You kept the other ${n-1} reps nice and controlled, within ${dd(Math.max(1,sp2))} ${dd(Math.max(1,sp2))===1?sW.replace('seconds','second'):sW} of each other`,keep:'Nice and controlled once you settled.',para:'Once you settled, the rest of the set was very even. That’s the pacing I want to see from the first rep.'})}
+  if(hasT&&judged.length&&onT>=judged.length*0.6)W.push({id:'ont',line:ctx.planN>n?`I found ${n} of the ${ctx.planN} planned reps in your laps${onT===judged.length?', all on target':`, ${onT} on target`}`:onT===judged.length?`You stuck to the target pace and completed ${allN} reps`:`You stuck to the target pace on ${onT} of ${judged.length} reps`,keep:'Sticking to the target pace.',
     para:'Hitting the targets is what makes the session do its job. Too quick and you’re training something else; too slow and you miss the stimulus.'});
-  if(!fade&&!fqBy&&(sh.sameLen||sh.byTime)&&sh.sd<=4)W.push({id:'even',line:`You kept it nice and controlled, with every rep within ${dd(Math.max(1,Math.round(sh.hi-sh.lo)))} ${sW} of each other`,keep:'Nice and controlled pacing.',
+  if(!fade&&!fqBy&&(sh.sameLen||sh.byTime)&&sh.sd<=4)W.push({id:'even',line:`You kept it nice and controlled, with every rep within ${dd(Math.max(1,Math.round(sh.hi-sh.lo)))} ${dd(Math.max(1,Math.round(sh.hi-sh.lo)))===1?sW.replace('seconds','second'):sW} of each other`,keep:'Nice and controlled pacing.',
     para:'Even pacing across a set is a skill. It means you started at the right effort, and it’s what lets you get the most from the session.'});
   if(back&&back.diff!=null&&back.diff<=-2&&!fqBy)W.push({id:'neg',seen:`I could see you picking up the pace through the set, finishing about ${dd(-back.diff)} ${sW} quicker than you started`,keep:'Picking up the pace through the set.',
     para:'Getting quicker through a set is the sign of a well-judged start. It’s exactly how I’d want you to race, too.'});
@@ -5613,7 +5621,7 @@ function repCoach(r,L,an,s,nm,ctx){
     if(a&&b&&c/Math.sqrt(a*b)>0.6&&!R.some(x=>!x.climb&&x.d!=null&&x.d>=slowT))W.push({id:'track',line:'You let the pace build and ease with the rep length',keep:'Matching your pace to the rep length.'})}}
   if(fade&&R.slice(0,2).every(x=>x.d!=null&&x.d<=0))W.push({id:'start',line:'You had the first reps exactly where they should be',keep:'A controlled start.'});
   if(!fade&&n>=4&&last.pace&&last.pace<Math.min(...R.slice(0,-1).filter(x=>kmr(x)===kmr(last)&&Math.round(x.sec)===Math.round(last.sec)||!sh.byTime&&kmr(x)===kmr(last)).map(x=>x.pace).concat([1e9]))&&!W.some(w=>w.id==='neg'))W.push({id:'last',seen:'I could see you finishing strong, with your quickest rep of its length at the end',keep:'A strong final rep.'});
-  if(!W.some(w=>w.line))W.push({id:'done',line:`You completed all ${n} reps`,keep:'Completing every rep.'});
+  if(!W.some(w=>w.line))W.push({id:'done',line:ctx.planN>n?`I found ${n} of the ${ctx.planN} planned reps in your laps`:`You completed ${allN} reps`,keep:'Completing every rep.'});
   /* ── one thing to build on ── */
   const cue=g=>{const x=g[0],short=sh.byTime?x.sec<=90:kmr(x)<=0.4,mid=sh.byTime?x.sec<=240:kmr(x)<=1,nmG=grp(x,g.length);
     return short?{why:'Short reps are where you practise changing gear, so they should feel sharp, not just quick.',cue:`attack ${nmG}: quick arms, stay tall and run through the line`}
@@ -5623,13 +5631,18 @@ function repCoach(r,L,an,s,nm,ctx){
   let B;
   if(slowMost)B={build:'Recovery. One slower day doesn’t change your fitness.',para:`Days like this happen. Sleep, stress, heat and wind all show up in rep times, and one slower session doesn’t change your fitness. ${ctx.hard?`It’s worth looking at your recovery, and at how ${byC('we schedule sessions','your sessions are scheduled')} back to back, so you get the most out of each one.`:'What matters is that the work got done.'}`,next:`Keep it steady in your next session and see how the legs feel. If it’s a pattern over a week, ${byC('let me know and we’ll ease the plan','tell Ask Tarmo and it can ease the plan')}.`};
   else if(fqBy>=6)B={build:`The first rep, ${dd(fqBy)} ${sU} quicker than the rest.`,para:`If I’m picking one thing, it’s the first rep. It went out ${dd(fqBy)} ${sW} quicker than the rest of the set. That’s easy to do when you’re fresh, but it borrows from the reps that matter later.`,next:`Start the first rep at about ${fmtClock(rest)}/km, the pace you settled into, and let the set come to you.`};
-  else if(fade)B={build:`The last reps, which slipped to ${fmtClock(last.pace)}/km.`,para:`The pace slipped from ${fmtClock(first.pace)} to ${fmtClock(last.pace)}/km over the last reps. ${ctx.hard?`It’s worth looking at your recovery, and at how ${byC('we schedule sessions','your sessions are scheduled')} back to back, so you get the most out of each one.`:'That usually comes from the first reps going out a little quick, rather than a lack of fitness.'}`,next:`Keep it steady on the first reps, a few ${isMi()?'seconds per mile':'seconds per kilometre'} slower, so you stay strong to the end.`};
+  else if(fade){const qs=hasT?R.slice(0,2).some(x=>x.d!=null&&x.d<0):first.pace<med(R.slice(1,-1).map(x=>x.pace))-3, onStart=hasT&&R.slice(0,2).every(x=>x.d===0);
+    B={build:`The last reps, which slipped to ${fmtClock(last.pace)}/km.`,para:`The pace slipped from ${fmtClock(first.pace)} to ${fmtClock(last.pace)}/km over the last reps. ${ctx.hard?`It’s worth looking at your recovery, and at how ${byC('we schedule sessions','your sessions are scheduled')} back to back, so you get the most out of each one.`:qs?'That usually comes from the first reps going out a little quick, rather than a lack of fitness.':onStart?'Your first reps were on target, so this is about staying strong late in the session rather than how you started.':'That’s where the session got hard.'}`,
+      next:qs?`Keep it steady on the first reps, a few ${isMi()?'seconds per mile':'seconds per kilometre'} slower, so you stay strong to the end.`:`Start the same way, then focus on your form over the last reps: quick arms, stay tall.`}}
   else if(off.length&&off[0].dir===1){const o=off[0],c=cue(o.g),nmG=grp(o.g[0],o.g.length),tgt=o.g[0].tgt;const cap=nmG.replace(/^the /,'The ');
     B={build:`${cap}, ${dd(o.d)} ${sU} ${tgt?'off target':'slower than usual'}.`,para:`If I’m picking one thing, it’s ${nmG}. ${o.g.length>1?'They':'It'} came in ${dd(o.d)} ${sW} ${tgt?`slower than the ${fmtClock(o.g[0].tgMid)}/km target`:'slower than you usually run reps that length'}. ${c.why}`,
       next:pyr?`${capF(c.cue)}.`:`Same session next time, but ${c.cue}.`}}
   else if(off.length){const o=off[0],nmG=grp(o.g[0],o.g.length),cap=nmG.replace(/^the /,'The ');
-    B={build:`${cap}, ${dd(o.d)} ${sU} quicker than ${o.g[0].tgt?'target':'needed'}.`,para:`If I’m picking one thing, it’s ${nmG}. ${o.g.length>1?'They were':'It was'} ${dd(o.d)} ${sW} quicker than ${o.g[0].tgt?'target':'reps that length need to be'}. Quick feels good, but it makes the rest of the session harder than planned. The target is the training.`,
-      next:`Run ${nmG} at ${o.g[0].tgt?fmtClock(o.g[0].tgMid)+'/km':'the same effort as the rest'} and save anything extra for the last rep.`}}
+    const tg1=o.g[0].tgt,bm=o.g[0].b&&o.g[0].b.p?Math.round((o.g[0].b.p[0]+o.g[0].b.p[1])/2):null,whole=o.g.length===n;
+    B=tg1?{build:`${cap}, ${dd(o.d)} ${sU} quicker than target.`,para:`If I’m picking one thing, it’s ${nmG}. ${o.g.length>1?'They were':'It was'} ${dd(o.d)} ${sW} quicker than target. Quick feels good, but it makes the rest of the session harder than planned. The target is the training.`,
+      next:`Run ${nmG} at ${fmtClock(o.g[0].tgMid)}/km and save anything extra for the last rep.`}
+     :{build:`${cap}, ${dd(o.d)} ${sU} quicker than your current paces.`,para:`${o.g.length>1?capF(nmG)+' were':capF(nmG)+' was'} ${dd(o.d)} ${sW} quicker than your current paces for reps that length. If ${o.g.length>1?'they':'it'} felt controlled, your paces may be due an update; if ${o.g.length>1?'they':'it'} felt hard, ease back next time.`,
+      next:whole?`If the set felt hard, run it nearer ${bm?fmtClock(bm)+'/km':'your current rep pace'} next time. If it felt easy, it’s time to update your paces.`:`Run ${nmG} at the same effort as the other reps and save anything extra for the last rep.`}}
   else{const tL=R.filter(x=>!x.climb).sort((a,b)=>(b.d||0)-(a.d||0))[0];
     if(tL&&tL.d>=slowT&&!tL.climb){const c=cue([tL]);B={build:`The ${which(tL)}, ${dd(tL.d)} ${sU} ${tL.tgt?'off target':'slower than usual'}.`,para:`If I’m picking one thing, it’s the ${which(tL)}, which came in ${dd(tL.d)} ${sW} ${tL.tgt?'slower than target':'slower than you usually run that length'}. One rep like that is nothing to worry about, but it’s worth knowing where the session gets hard.`,next:`When you reach the ${which(tL)}, ${(sh.byTime?tL.sec<=90:kmr(tL)<=0.4)?'attack it: quick arms, stay tall and run through the line':(sh.byTime?tL.sec<=240:kmr(tL)<=1)?'keep it steady and hold your rhythm':'keep good form through the second half'}.`}}
     else if(back&&back.diff!=null&&back.diff<=-6)B={build:'Starting closer to the pace you finished at.',para:`To move on from here, start a little closer to the pace you finished at. You had ${dd(-back.diff)} ${sW} in hand at the end, so the first reps can afford to be quicker.`,next:`Start the first rep a few ${isMi()?'seconds per mile':'seconds per kilometre'} quicker and keep the same finish.`};
@@ -5640,10 +5653,10 @@ function repCoach(r,L,an,s,nm,ctx){
   /* how many reps at the end slipped, for "you started to tire in the last three reps" */
   let tail=0;{const ref=med(R.slice(0,Math.ceil(n/2)).map(x=>x.pace));for(let i=n-1;i>0&&R[i].pace>=ref+4;i--)tail++}
   const nums=['','','two','three','four','five','six'], tailTxt=tail>=2&&tail<=6?`the last ${nums[tail]} reps`:'the last reps';
-  const fact=W.find(w=>w.line)||{line:`You completed all ${n} reps`,keep:'Completing every rep.'}, seen=W.find(w=>w.seen);
+  const fact=W.find(w=>w.line)||{line:ctx.planN>n?`I found ${n} of the ${ctx.planN} planned reps in your laps`:`You completed ${allN} reps`,keep:'Completing every rep.'}, seen=W.find(w=>w.seen);
   const stay=`Don’t dwell on it. Keep up the training and ${byC('we’ll','you’ll')} see the improvements.`;
   const close=strong?(ctx.prog?`You’re progressing well${hasPlan()?' through this block':''} and ${byC('we’re starting to see your fitness improve','your fitness is starting to improve')}. Keep it up.`:'Keep it up.'):'Keep on pushing.';
-  const p1=slowMost?`Well done for completing the session${name}. It wasn’t your quickest day, but you completed all ${n} reps. ${stay}`
+  const p1=slowMost?`Well done for completing the session${name}. It wasn’t your quickest day, but you completed ${allN} reps. ${stay}`
     :fade?`Well done for completing the session${name}. You started to tire in ${tailTxt}${ctx.volUp?`, which ${byC('we expected','is to be expected')} with the extra volume this week`:''}. ${stay}`
     :`${strong?'Nice work':'Good work'}${name}. ${fact.line}.${seen?` ${seen.seen}.`:''} ${close}`;
   const kp=[seen,fact.id==='done'&&seen?null:fact].filter(Boolean);
@@ -5652,7 +5665,7 @@ function repCoach(r,L,an,s,nm,ctx){
   const prose=[p1,...(slowMost||fade?[]:W.filter(w=>w.para).slice(0,2).map(w=>w.para)),B.para].filter(Boolean);
   const chart=R.map(x=>({lab:lenLab(x),pace:x.pace,tg:x.tgMid,up:!!x.climb,t:x.t,c:x.d==null?'n':x.d>=slowT?'s':x.i===0&&fqBy>=6||hasT&&x.d<0?'q':'g'}));
   const hasTg=hasT;
-  return {p1,prose,keep,build:B.build,next:B.next,chart,hasT,fade,tone:slowMost?-1:fade?0:strong?1:0};
+  return {p1,prose,keep,build:B.build,next:B.next,chart,hasT,fade,onHalf:hasT&&judged.length?onT>=judged.length/2:true,tone:slowMost?-1:fade?0:strong?1:0};
 }
 /* the reps drawn out: taller bar = quicker, red line = target, shaded = uphill */
 function cnRepsHTML(ch,hasT){
@@ -5749,11 +5762,16 @@ function stkAt(svg,t,fromMap){
   if(!fromMap)mapAt(svg.dataset.rid,D.x[i]/(D.x[D.x.length-1]||1),'stk');
 }
 
+/* the marker that runs along the route: a racing shoe, facing the way you were running */
+const MAP_MARK=`<g transform="translate(-30 -34)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <g stroke="#0b0b0c" stroke-width="5.4"><circle cx="13" cy="24" r="9"/><circle cx="47" cy="24" r="9"/><path d="M13 24l8.5-13h18L47 24M21.5 11l8.5 13H13M30 24l9.5-13M19 7.6h6M39.5 11l-1.6-4.3h5"/></g>
+ <g stroke="#f2f2f4" stroke-width="2.8"><circle cx="13" cy="24" r="9"/><circle cx="47" cy="24" r="9"/><path d="M13 24l8.5-13h18L47 24M21.5 11l8.5 13H13M30 24l9.5-13M19 7.6h6M39.5 11l-1.6-4.3h5"/></g>
+ <circle cx="30" cy="24" r="2.4" fill="#F2A007" stroke="#0b0b0c" stroke-width="1"/></g>`;
 /* ---------- the arrow on the map: drag it along the route (or use the slider) to read pace, heart rate and more at that point ---------- */
 function mapAt(rid,f,from){
   const M=(S.mapScrub||{})[rid], svg=document.querySelector(`svg.runmap[data-rid="${rid}"]`); if(!M||!svg)return; f=Math.max(0,Math.min(1,f));
   let i=1;while(i<M.cum.length-1&&M.cum[i]<f)i++; const a=M.xy[i-1],b=M.xy[i],seg=(M.cum[i]-M.cum[i-1])||1,t=(f-M.cum[i-1])/seg, x=a[0]+(b[0]-a[0])*t, y=a[1]+(b[1]-a[1])*t, ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI+90;
-  const g=svg.querySelector('.mapcur'); if(g)g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(0)})`);
+  const g=svg.querySelector('.mapcur'); if(g){g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);const fc=g.querySelector('.mapface');if(fc&&Math.abs(b[0]-a[0])>0.01)fc.setAttribute('transform',b[0]<a[0]?'scale(-1 1)':'')}
   const sl=document.querySelector(`.mapslide[data-rid="${rid}"]`); if(sl&&from!=='slide')sl.value=Math.round(f*1000);
   const r=S.reviews.find(z=>z.id===String(rid).replace(/^today-/,'')), an=r&&r.an; if(!an?.tm)return;
   const km=f*an.x[an.x.length-1]; let k=0;for(let j=1;j<an.x.length;j++)if(Math.abs(an.x[j]-km)<Math.abs(an.x[k]-km))k=j;
@@ -6348,7 +6366,7 @@ function paceCheckHTML_P(w,compact){
   const c=paceCheck(), m=planMeta(), done=(S.profile?.paceChecks||{})[w];
   if(compact){if(!c.n)return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${tr('Not enough runs yet')}</span></summary><div class="wmin"><p class="small mut">${tr('Log a few runs with heart rate and some hard sessions, and Tarmo will suggest whether to speed up or ease off your paces.')}</p></div></details>`;
     const r=c.rec>0?`${tr('Speed up')} ${c.rec}%`:c.rec<0?`${tr('Ease off')} ${-c.rec}%`:tr('Keep as they are');
-    return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${r}</span></summary><div class="wmin"><ul class="small" style="margin:0 0 10px;padding-left:18px">${c.signals.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="chips">${[[-2,'Faster 2%'],[-1,'Faster 1%'],[0,'Keep'],[1,'Slower 1%']].map(([f,l])=>`<button class="chipc" data-act="paceShift" data-f="${f}" data-w="${w}">${tr(l)}</button>`).join('')}</div>${done?`<p class="small mut" style="margin-top:8px">${tr('Reviewed')}: ${esc(done)}</p>`:''}</div></details>`}
+    return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${r}</span></summary><div class="wmin"><ul class="small" style="margin:0 0 10px;padding-left:18px">${c.signals.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="chips">${[[-2,'Faster 2%'],[-1,'Faster 1%'],[0,'Keep'],[1,'Slower 1%'],[3,'Slower 3%']].map(([f,l])=>`<button class="chipc" data-act="paceShift" data-f="${f}" data-w="${w}">${tr(l)}</button>`).join('')}</div>${done?`<p class="small mut" style="margin-top:8px">${tr('Reviewed')}: ${esc(done)}</p>`:''}</div></details>`}
   if(!c.n)return `<div class="panel stack small"><p class="lbl">Weekly pace check</p><p class="mut">Log a few runs with heart rate and some hard sessions, and Tarmo will suggest whether to speed up or ease off your paces.</p></div>`;
   const recTxt=c.rec>0?`Speed up by about ${c.rec}%`:c.rec<0?`Ease off by about ${-c.rec}%`:'Keep your paces as they are';
   return `<div class="panel stack small"><div class="row" style="justify-content:space-between"><p class="lbl">Weekly pace check</p>${done?`<span class="small mut">Reviewed: ${esc(done)}</span>`:''}</div>
@@ -6724,7 +6742,14 @@ function openAddRun_P(date){
     <div class="chips">${BRIEF_EX.filter(e=>e.length<34).slice(0,4).map(e=>`<button type="button" class="chipc" data-act="briefEx" data-q="${esc(e)}">${esc(e)}</button>`).join('')}</div>
     <div id="briefPrev"></div><button class="btn primary" type="submit" style="align-self:flex-start">${tr('Use this workout')}</button></form></details>`);
 }
-function libMake(it,lv,limit){const P=libPaces();const x=it.mk(P,lv);if(it.bf)x.bf=it.bf;if(it.ev)x.ev=it.ev;derive(x);if(limit)fitTime(x,limit,P);return x}
+/* every session needs an easier option, because the check-in offers one */
+function altFor(x){const k=sessionKind(x),km=+x.distanceKm||0,ez=Math.max(3,Math.round(km*0.8));
+  if(/run\/walk/i.test(x.title||''))return 'Amber: walk a little more between runs, or cut it by 10 minutes. Red: a 20-minute walk, or rest.';
+  if(x.type==='long')return `Amber: ${ez} km all easy, no faster sections. Red: rest, or 30–40 minutes very easy if you feel well.`;
+  if(k==='progression'||x.type==='quality')return `Amber: ${ez} km easy, no faster finish. Red: rest.`;
+  if(isRun(x.type))return `Amber: ${ez} km very easy. Red: rest.`;
+  return 'Amber: a shorter, lighter version. Red: rest.'}
+function libMake(it,lv,limit){const P=libPaces();const x=it.mk(P,lv);if(it.bf)x.bf=it.bf;if(it.ev)x.ev=it.ev;if(!x.alternative||!String(x.alternative).trim())x.alternative=altFor(x);derive(x);if(limit)fitTime(x,limit,P);return x}
 function fitTime(x,limit,P){
   /* squeeze a workout into the time available: shorter warm-up and cool-down, then fewer reps or a shorter main block */
   if((x.durationMin||0)<=limit+3||!isRun(x.type))return x;
@@ -7333,8 +7358,8 @@ function assess(c){
   if(c.flag){status='red';why.unshift('You flagged a niggle, injury or illness concern');
     summary='You’ve flagged a possible injury or illness, so rest up today or keep it to something easy. You don’t want to make it worse. If pain changes how you run, carries on, or you have symptoms such as a fever or chest pain, see a physio or GP before any hard training.'}
   else if(poor>=3){status='red';summary='Rest up today or keep it to an easy run. You don’t want to overdo it and end up injured or ill. Think about the long-term plan and your goals, not just today.'}
-  else if(poor===2||severe){status='amber';summary='A few things are lower than usual today, so I’d run the shorter version of today’s session. You don’t want to overdo it. Think about the long-term plan, not just today.'}
-  else{status='green';summary=poor===1?'Your check-in looks good. One thing is lower than usual, but that alone isn’t a reason to change the plan. Keep it steady.':'Your check-in looks good. Stick to the plan.'}
+  else if(poor===2||severe){status='amber';summary=`${poor>=2?'A couple of things are low today':'One thing is very low today'}, so I’d take the easier option for today’s session. You don’t want to overdo it. Think about the long-term plan, not just today.`}
+  else{status='green';summary=poor===1?'Your check-in looks good. One thing is low today, but that alone isn’t a reason to change the plan. Keep it steady.':'Your check-in looks good. Stick to the plan.'}
   if(!why.length)why.push('No indicators outside your normal range');
   return {status,reasons:why,summary};
 }
@@ -7370,6 +7395,15 @@ const order=s=>s.drillSet?-1:({long:0,easy:1,quality:1,test:1,run:1,strength:2,p
 const sessionById=id=>{const m=memo('byId',()=>new Map(memo('all',allSessionsRaw).map(s=>[s.id,s]))).get(id);return m?Object.assign({},m):undefined};
 const sessionsOn=d=>allSessions().filter(s=>s.date===d);
 const reviewFor=id=>S.reviews.find(r=>r.sessionId===id);
+/* which planned run each imported activity belongs to. Pairs by best fit on distance (or time if no distance is planned),
+   so a shakeout isn't scored as the main session and two-run days pair up the right way round.
+   An activity far off every planned run (under 35% or over 2.5×) stays a run of its own. */
+const linkable=x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&!reviewFor(x.id);
+function fitCost(s,km,dur){const pk=+s.distanceKm||0,pm=+s.durationMin||0;let r=null;if(pk&&km)r=km/pk;else if(pm&&dur)r=dur/60/pm;if(r==null)return 1;if(!(r>=0.35&&r<=2.5))return Infinity;return Math.abs(Math.log(r))}
+function pairRuns(acts){const out=new Map(),byDay={};acts.forEach(a=>{if(a&&a.date)(byDay[a.date]=byDay[a.date]||[]).push(a)});
+  for(const d in byDay){const ss=sessionsOn(d).filter(linkable),pairs=[];byDay[d].forEach(a=>ss.forEach(x=>{const c=fitCost(x,a.km,a.dur);if(c<Infinity)pairs.push([c,a,x])}));
+    pairs.sort((p,q)=>p[0]-q[0]);const ua=new Set(),us=new Set();for(const [,a,x] of pairs){if(ua.has(a)||us.has(x))continue;out.set(a,x);ua.add(a);us.add(x)}}
+  return out}
 const checkinFor=id=>S.checkins.find(c=>c.sessionId===id);
 function effStatus(s){
   const r=reviewFor(s.id); if(r)return r.completion;
@@ -7389,7 +7423,7 @@ function weekStats_P(w){
   const train=ses.filter(s=>s.type!=='rest');
   const plannedKm=ses.filter(s=>isRun(s.type)&&!['rest'].includes(s.status)).reduce((a,s)=>a+(+s.distanceKm||0),0);
   const rv=S.reviews.filter(r=>inRange(r.date,rg));
-  const doneKm=rv.filter(r=>isRun(r.type)&&r.completion!=='rest').reduce((a,r)=>a+(+r.distanceKm||0),0);
+  const doneKm=rv.filter(r=>isRun(r.type||'run')&&doneish(r.completion)).reduce((a,r)=>a+(+r.distanceKm||0),0);
   const done=train.filter(s=>doneish(effStatus(s))).length;
   const load=rv.reduce((a,r)=>a+((r.rpe||0)*((r.durationSec||0)/60||0)),0);
   return {rg,ses,train,plannedKm,doneKm,done,planned:train.length,rv,ci:S.checkins.filter(c=>inRange(c.date,rg)),load};
@@ -8656,7 +8690,7 @@ function vToday(){
     action=`<div class="status ${ci.status}"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">Check-in</p><span class="st" style="font-size:26px">${ci.status}</span></div>
       <p>${esc(ci.summary)}</p>
       ${det('ciWhy','Why this rating',`<ul class="small" style="margin:0;padding-left:18px">${ci.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`,false)}
-      ${ci.decision?`<p class="small">Your choice: <strong>${{proceed:'Proceed as planned',modify:'Easier option',rest:'Rest day'}[ci.decision]}</strong></p>`:`<div class="row"><button class="btn" data-act="decide" data-v="proceed" data-id="${esc(s.id)}">Keep as planned</button><button class="btn" data-act="decide" data-v="modify" data-id="${esc(s.id)}">Use the easier option</button><button class="btn ghost" data-act="decide" data-v="rest" data-id="${esc(s.id)}">Record a rest day</button></div>`}
+      ${ci.decision?`<p class="small">Your choice: <strong>${{proceed:'Proceed as planned',modify:'Easier option',rest:'Rest day'}[ci.decision]}</strong></p>`:`<div class="row"><button class="btn" data-act="decide" data-v="proceed" data-id="${esc(s.id)}">Keep as planned</button>${s.alternative?`<button class="btn" data-act="decide" data-v="modify" data-id="${esc(s.id)}">Use the easier option</button>`:''}<button class="btn ghost" data-act="decide" data-v="rest" data-id="${esc(s.id)}">Record a rest day</button></div>`}
       ${ci.decision==='modify'?`<p><strong>Easier option:</strong> ${esc(s.alternative)}</p>`:''}
       <button class="btn sm ghost" style="align-self:flex-start" data-act="checkin" data-id="${esc(s.id)}">Edit check-in</button></div>
       ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isSupport(s)?`<button class="btn block" data-act="quickDone" data-id="${esc(s.id)}">✓ ${tr('Mark as done, no details')}</button>`:''}${(s.exercises||[]).length?`<div class="row"><button class="btn" data-act="gymCoach" data-id="${esc(s.id)}">${COACH_ICON} ${tr('Gym coach')}</button></div>`:''}${isRun(s.type)?`<div class="row"><button class="btn" data-act="coach" data-id="${esc(s.id)}">${COACH_ICON} Voice coach</button></div>`:''}</div>`:''}`;
@@ -9174,6 +9208,7 @@ function openHist_P(id){
   S.sheetKind='hist';S.sheetCtx=id; const tgt=s?splitTarget(s):null;
   showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><button class="btn sm ghost" data-act="close">Close</button></div>
    <div class="stack"><div><span class="tag ${r.type}" style="--sc:${sessionColour(r)}">${kindLabel(r)}</span><h2 style="margin-top:8px">${esc(r.title)}</h2><p style="margin-top:8px"><span class="pill ${r.completion}">${esc(STATUS_LABEL[r.completion])}</span></p></div>
+   ${pairRowHTML(r,s)}
    ${runAnalysisHTML(r)}
    <dl class="kv">${[['Rating',r.rating?r.rating+'/5':null],['RPE',r.rpe?r.rpe+'/10':null],['Energy after',r.energyAfter?r.energyAfter+'/5':null],['Recovery impact',r.recoveryImpact?r.recoveryImpact+'/5':null],...(!(r.an||r.route)?[['Distance',r.distanceKm?fmtKm2(r.distanceKm)+' km':null],['Duration',r.durationSec?fmtClock(r.durationSec):null],['Avg pace',r.paceSec?fmtClock(r.paceSec)+' /km':null],['Avg HR',r.avgHr],['Max HR',r.maxHr],['Cadence',r.cadence],['Elevation',r.elevation!=null?r.elevation+' m':null]]:[])].filter(x=>x[1]!=null&&x[1]!=='').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    ${r.splits?.some(x=>x!=null)?`<div><p class="lbl" style="margin-bottom:8px">Splits${tgt?` · target ${fmtClock(tgt.lo)}–${fmtClock(tgt.hi)}`:''}</p><div class="row mono">${r.splits.map((x,i)=>`<span class="chip" style="color:${x!=null&&tgt&&x>=tgt.lo-3&&x<=tgt.hi+3?'var(--acc)':'var(--fg)'}">${i+1}: ${fmtClock(x)}</span>`).join('')}</div></div>`:''}
@@ -9188,6 +9223,51 @@ function openHist_P(id){
    ${ci?`<div class="status ${ci.status}"><p class="lbl">Check-in</p><div class="st" style="font-size:26px">${ci.status}</div><p class="small mono">Sleep ${ci.sleepQ}/5${ci.sleepHrs!=null?` (${ci.sleepHrs} h)`:''} · Energy ${ci.energy} · Soreness ${ci.soreness} · Motivation ${ci.motivation} · Stress ${ci.stress}${ci.rhr?` · RHR ${ci.rhr}`:''}${ci.hrv?` · HRV ${ci.hrv}`:''}</p>${ci.notes?`<p class="small">${esc(ci.notes)}</p>`:''}</div>`:''}
    <div class="row"><button class="btn" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">Edit</button>${isRun(r.type||'run')&&(r.distanceKm||r.route)?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button>`:''}${aiOn()&&isRun(r.type||'run')?`<button class="btn" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${AI_ICON} Ask Tarmo</button>`:''}</div><button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">Delete this log</button></div>`,true);
 }
+/* ---------- which plan session a run counts as: shown on the run, changed by hand ---------- */
+function pairRowHTML(r,s){
+  if(S.readonly||r.type!=='ride'&&!isRun(r.type||'run')||r.completion==='rest'||!doneish(r.completion))return '';
+  return `<div class="pairrow"><div><p class="lbl">${tr('Plan session')}</p><p class="pv"><span class="pdot ${s?dotCls(s)||'dg':'dg'}"></span>${s?esc(s.title):tr('Extra ride, not paired')}</p></div><button class="btn sm" data-act="pairOpen" data-id="${esc(r.id)}">${tr(s?'Change':'Pair')}</button></div>`}
+function pairChoices(r){
+  const near=allSessions().filter(x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&x.date<=today()&&Math.abs(diffDays(x.date,r.date))<=3);
+  const same=near.filter(x=>x.date===r.date), other=near.filter(x=>x.date!==r.date&&(!reviewFor(x.id)||x.id===r.sessionId)).sort((a,b)=>Math.abs(diffDays(a.date,r.date))-Math.abs(diffDays(b.date,r.date))||a.date.localeCompare(b.date));
+  return {same,other}}
+function openPair(id){
+  const r=S.reviews.find(x=>x.id===id); if(!r)return; if(S.pairFor!==id){S.pairFor=id;S.pairSel=r.sessionId||''}
+  const {same,other}=pairChoices(r), km=+(r.an?r.an.dist/1000:r.distanceKm)||0, dur=r.an?r.an.mov:r.durationSec;
+  const opt=(x)=>{const o=x?reviewFor(x.id):null, by=o&&o.id!==r.id?o:null, plan=[x&&+x.distanceKm?fmtKm(x.distanceKm)+' km '+tr('planned'):x&&+x.durationMin?x.durationMin+' min '+tr('planned'):'',by?tr('paired with your')+' '+(by.startTime&&/^\d\d:\d\d/.test(by.startTime)?String(by.startTime).slice(0,5)+' '+tr('ride'):fmtKm2(by.distanceKm||0)+' km '+tr('ride')):x&&x.date!==r.date&&!o?tr('not done'):''].filter(Boolean).join(' · ');
+    const v=x?x.id:'', on=S.pairSel===v;
+    return `<button type="button" class="pairopt${on?' on':''}" data-act="pairPick" data-id="${esc(id)}" data-v="${esc(v)}" aria-pressed="${on}"><span><span class="pdot ${x?dotCls(x)||'dg':'dg'}"></span>${x?(x.date!==r.date?esc(fmtDate(x.date,{weekday:'short',day:'numeric'}))+' · ':'')+esc(x.title):tr('Not a plan session')}<small>${x?esc(plan):tr('Keep it as an extra ride')}</small></span><i class="ptk"></i></button>`};
+  S.sheetKind='pair';S.sheetCtx=id;
+  showSheet(`<div class="bar"><span class="lbl">${tr('Plan session')}</span><button class="btn sm ghost" data-act="hist" data-id="${esc(id)}">${tr('Back')}</button></div>
+   <div class="stack"><h2>${tr('Which session was this?')}</h2><p class="small mut">${tr('This ride')}: ${km?fmtKm2(km)+' km':''}${dur?', '+fmtClock(dur):''}. ${tr('Pick the planned ride it should count as.')}</p>
+   ${same.length?`<p class="lbl">${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}</p><div class="stack" style="gap:6px">${same.map(opt).join('')}</div>`:''}
+   ${other.length?`<p class="lbl">${tr('Other days')}</p><div class="stack" style="gap:6px">${other.slice(0,4).sort((a,b)=>a.date.localeCompare(b.date)).map(opt).join('')}</div>`:''}
+   <div class="stack" style="gap:6px">${opt(null)}</div>
+   <button class="btn primary" data-act="pairSave" data-id="${esc(id)}" ${S.pairSel===(r.sessionId||'')?'disabled':''}>${tr('Save')}</button></div>`,true)}
+/* moves a run onto a plan session (or off it). Logs are stored under their session's id, so the run gets a new key;
+   if another run already has that session, the two swap. Returns what Undo needs. */
+async function pairRun(id,sid){
+  const r=S.reviews.find(x=>x.id===id); if(!r)return null; sid=sid||null; const from=r.sessionId||null; if(sid===from)return null;
+  const tgt=sid?sessionById(sid):null, fromS=from?sessionById(from):null, other=sid?S.reviews.find(x=>x.sessionId===sid&&x.id!==id):null, now=new Date().toISOString();
+  const onto=(x,ss)=>{const y=clone(x);delete y.splits;
+    if(ss){if(!y.sessionId)y.srcTitle=y.srcTitle||y.title;Object.assign(y,{id:ss.id,sessionId:ss.id,week:ss.week,type:ss.type,title:ss.title});delete y.planned;delete y.plannedNo}
+    else{Object.assign(y,{id:'run-'+rid(),type:'ride',title:y.srcTitle||tr('Ride')});delete y.sessionId;delete y.week}
+    y.updatedAt=now;if(ss&&y.laps&&y.laps.length){const sp=lapSplits(ss,y.laps);if(sp)y.splits=sp}else if(ss&&y.file&&y.file.laps){const sp=lapSplits(ss,y.file.laps);if(sp)y.splits=sp}return y};
+  const nr=onto(r,tgt), no=other?onto(other,fromS):null, olds=[r,other].filter(Boolean), news=[nr,no].filter(Boolean), keep=new Set(news.map(x=>x.id));
+  for(const y of news)await save(S.refs.reviews.doc(y.id),y);
+  for(const x of olds)if(!keep.has(x.id))await del(S.refs.reviews.doc(x.id));
+  const st=async(id2,v)=>{if(id2&&sessionById(id2))await mutateSession(id2,x=>{x.status=v},'',{noAudit:true})};
+  await st(sid,'done'); if(from)await st(from,no?'done':'planned');
+  return {id:nr.id,olds:olds.map(clone),news:news.map(x=>x.id),sess:[[sid,tgt?tgt.status:null],[from,fromS?fromS.status:null]]}}
+async function pairUndo(){const U=S.pairUndoData; if(!U)return; S.pairUndoData=null;
+  try{const keep=new Set(U.olds.map(x=>x.id));for(const id of U.news)if(!keep.has(id))await del(S.refs.reviews.doc(id));for(const x of U.olds)await save(S.refs.reviews.doc(x.id),x);
+    for(const [id,v] of U.sess)if(id&&v&&sessionById(id))await mutateSession(id,x=>{x.status=v},'',{noAudit:true});
+    if(S.sheetKind==='hist')openHist(U.olds[0].id);toast(tr('Pairing undone'))}catch(e){toast(errMsg(e),true)}}
+async function pairSave(id){
+  try{const U=await pairRun(id,S.pairSel||null); S.pairFor=null; if(!U){openHist(id);return}
+    S.pairUndoData=U; const s=sessionById(S.pairSel||'');openHist(U.id);
+    toastUndo(s?tr('Ride paired'):tr('Now an extra ride'),pairUndo)}
+  catch(e){toast(errMsg(e),true)}}
 async function delReview(id){
   const r=S.reviews.find(x=>x.id===id); if(!r)return;
   if(!(await confirmBox(`Delete the log for “${r.title}” on ${fmtDate(r.date)}? This can’t be undone.`,'Delete','danger')))return;
@@ -9197,7 +9277,7 @@ async function delReview(id){
 /* ---------- analytics ---------- */
 function calWeek(mon){const rg=[mon,addDays(mon,6)];
   const plannedKm=sessionsRO().filter(s=>inRange(s.date,rg)&&isRun(s.type)&&s.status!=='rest').reduce((a,s)=>a+(+s.distanceKm||0),0);
-  const done=S.reviews.filter(r=>inRange(r.date,rg)&&isRun(r.type)&&r.completion!=='rest');
+  const done=S.reviews.filter(r=>inRange(r.date,rg)&&isRun(r.type||'run')&&doneish(r.completion));
   return {mon,plannedKm,doneKm:done.reduce((a,r)=>a+(+r.distanceKm||0),0),runs:done.length}}
 function volWeeks(from,to,max){const out=[];for(let m=mondayOf(from);m<=mondayOf(to);m=addDays(m,7))out.push(calWeek(m));return max?out.slice(-max):out}
 function volChart(key,ws,h){S.charts[key]={type:'bars',labels:ws.map(w=>fmtDate(w.mon,{day:'numeric',month:'short'})),series:[{name:'Planned',values:ws.map(w=>w.plannedKm),cls:'mut'},{name:'Completed',values:ws.map(w=>w.doneKm),cls:'acc'}],h}}
@@ -9340,7 +9420,7 @@ function insights(){
   /* race prediction trend */
   try{const m=planMeta(),G=goalOf({goal:m.goal,raceKm:m.raceKm}),km=+m.raceKm||G?.km;const a=predAt(t),b=predAt(addDays(t,-28));
     if(a&&b&&km){const pa=Math.round(riegel(a.base,a.d,km*1000)),pb=Math.round(riegel(b.base,b.d,km*1000)),d=pb-pa;
-      if(Math.abs(d)>=10)add({cat:'Race',tone:d>0?'good':'info',w:d>0?3:1,big:fmtClock(pa),unit:distName(km),title:`${distName(km)} prediction ${d>0?'down':'up'} to ${fmtClock(pa)}`,ev:`${d>0?`${fmtClock(d)} quicker`:`${fmtClock(-d)} slower`} than four weeks ago, from your best recent efforts.${d<0?' Predictions move with the runs you’ve done lately, so a race or time trial will sharpen it.':''}`})}}catch(e){}
+      if(Math.abs(d)>=10)add({cat:'Race',tone:d>0?'good':'info',w:d>0?3:1,big:fmtClock(pa),unit:distName(km),title:`${distName(km)} prediction ${d>0?'down':'up'} to ${fmtClock(pa)}`,ev:`${d>0?`${fmtClock(d)} quicker`:`${fmtClock(-d)} slower`} than four weeks ago, from ${a.e&&a.e.entered?'the time you entered when you built your plan':'your best recent efforts'}.${d<0?' Predictions move with the runs you’ve done lately, so a race or time trial will sharpen it.':''}`})}}catch(e){}
   return out.sort((a,b)=>b.w-a.w);
 }
 function insightSummary(I){
@@ -9788,12 +9868,12 @@ function renderImport(){
    <button class="btn primary" data-act="doImport" ${take.length?'':'disabled'} style="font-size:15px">Import ${take.length} run${take.length===1?'':'s'}</button>`;
 }
 async function doImport(btn){
-  const from=S.impFrom, items=IMPORT.filter(o=>(o.state==='new'||o.state==='enrich')&&(!from||o.date>=from)); btn.disabled=true; let ok=0;
+  const from=S.impFrom, items=IMPORT.filter(o=>(o.state==='new'||o.state==='enrich')&&(!from||o.date>=from)); btn.disabled=true; let ok=0; const PAIR=pairRuns(items.filter(o=>o.state==='new'));
   try{for(const o of items){btn.textContent=`Importing ${ok+1} of ${items.length}…`;
     if(o.state==='enrich'){const ex=S.reviews.find(x=>x.id===o.matchId);if(ex){const u=applyAnalysis(clone(ex),o.A);if(/\.fit$/i.test(o.name||'')&&o.elev)u.devElev=o.elev;if(o.laps&&o.laps.length&&!u.file)u.file={name:o.name,source:o.source,laps:o.laps};u.updatedAt=new Date().toISOString();await save(S.refs.reviews.doc(u.id),u)}ok++;o.state='duplicate';continue}
-    const s=sessionsOn(o.date).find(x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&!reviewFor(x.id));
+    const s=PAIR.get(o)||null;
     const now=new Date().toISOString(), sp=s?lapSplits(s,o.laps):null;
-    const r={id:s?s.id:'imp-'+rid(),sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'run',title:s?s.title:(o.title||'Imported run'),completion:'done',
+    const r={id:s?s.id:'imp-'+rid(),sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'run',title:s?s.title:(o.title||'Imported run'),srcTitle:o.title||undefined,completion:'done',
       distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr||null,maxHr:o.maxHr||null,cadence:o.cad||null,elevation:o.elev||null,devElev:/\.fit$/i.test(o.name||'')&&o.elev?o.elev:undefined,
       splits:sp||undefined,file:o.kind==='file'?{name:o.name,source:o.source,laps:o.laps}:undefined,source:o.kind==='file'?'file':'import',needsReview:true,createdAt:now,updatedAt:now};
     if(o.A)applyAnalysis(r,o.A);
@@ -10190,15 +10270,32 @@ const spm=v=>v==null||v===''||!(+v>0)?v:(+v<120?Math.round(+v*2):Math.round(+v))
    Input: arrays aligned by sample {t (s), d (m), ll [[lat,lng]], hr, alt, cad}. Any can be missing except t.
    Output: {route, best, an} where an holds compact, display-ready analysis (km splits, series, HR histogram, decoupling). */
 function hav(a,b){const R=6371000,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]),h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(Math.min(1,h)))}
+/* cumulative distance along a GPS track (metres), through a constant-velocity Kalman filter; points without a fix carry the last value */
+function kalmanDist(t,ll){const n=t.length,out=new Array(n).fill(0),R0=6371000,ok=i=>ll[i]&&Number.isFinite(+ll[i][0])&&Number.isFinite(+ll[i][1])&&!(+ll[i][0]===0&&+ll[i][1]===0)&&Math.abs(ll[i][0])<=90;
+  let i0=0;while(i0<n&&!ok(i0))i0++;if(i0>=n)return out;const la0=+ll[i0][0],lo0=+ll[i0][1],cs=Math.cos(la0*Math.PI/180);
+  const xy=i=>[(+ll[i][1]-lo0)*Math.PI/180*R0*cs,(+ll[i][0]-la0)*Math.PI/180*R0];
+  let X=[0,0,0,0],P=[25,0,0,0,0,25,0,0,0,0,25,0,0,0,0,25],tl=+t[i0],d=0,px=0,py=0;const q=1.5,r=2;
+  for(let i=i0+1;i<n;i++){out[i-1]=out[i-1]||d;if(!ok(i)){out[i]=d;continue}let dt=+t[i]-tl;if(!(dt>0)){out[i]=d;continue}tl=+t[i];dt=Math.min(dt,30);
+    /* predict */X=[X[0]+X[2]*dt,X[1]+X[3]*dt,X[2],X[3]];
+    const F=[1,0,dt,0,0,1,0,dt,0,0,1,0,0,0,0,1],m=(A,B)=>{const C=new Array(16).fill(0);for(let a=0;a<4;a++)for(let b=0;b<4;b++){let v=0;for(let k=0;k<4;k++)v+=A[a*4+k]*B[k*4+b];C[a*4+b]=v}return C},T=A=>[A[0],A[4],A[8],A[12],A[1],A[5],A[9],A[13],A[2],A[6],A[10],A[14],A[3],A[7],A[11],A[15]];
+    P=m(m(F,P),T(F));const qq=q*q;P[0]+=qq*dt**3/3;P[5]+=qq*dt**3/3;P[10]+=qq*dt;P[15]+=qq*dt;P[2]+=qq*dt*dt/2;P[8]+=qq*dt*dt/2;P[7]+=qq*dt*dt/2;P[13]+=qq*dt*dt/2;
+    /* update with the GPS fix */const z=xy(i),s00=P[0]+r*r,s01=P[1],s10=P[4],s11=P[5]+r*r,det=s00*s11-s01*s10;if(!det){out[i]=d;continue}
+    const a=s11/det,b=-s01/det,c=-s10/det,e=s00/det,K=[0,1,2,3].map(k=>[P[k*4]*a+P[k*4+1]*c,P[k*4]*b+P[k*4+1]*e]),y=[z[0]-X[0],z[1]-X[1]];
+    X=X.map((v,k)=>v+K[k][0]*y[0]+K[k][1]*y[1]);const IK=[1-K[0][0],-K[0][1],0,0,-K[1][0],1-K[1][1],0,0,-K[2][0],-K[2][1],1,0,-K[3][0],-K[3][1],0,1];P=m(IK,P);
+    d+=Math.hypot(X[0]-px,X[1]-py);px=X[0];py=X[1];out[i]=d}
+  return out}
 function analyseStreams(sd){
   const n0=(sd.t||[]).length; if(n0<10)return null;
   const T=[],D=[],LL=[],HR=[],AL=[],CD=[];
   let dPrev=0, llPrev=null;
+  /* no distance from the watch (a GPX file): measure along the track through a small Kalman filter, as watches do,
+     so GPS wobble doesn't add distance and corners aren't cut */
+  const noD=!(sd.d&&sd.d.some(v=>Number.isFinite(+v)&&+v>0)); const KD=noD&&sd.ll?kalmanDist(sd.t,sd.ll):null;
   for(let i=0;i<n0;i++){
     const t=+sd.t[i]; if(!Number.isFinite(t))continue;
     const ll=sd.ll&&sd.ll[i]&&Number.isFinite(+sd.ll[i][0])&&Number.isFinite(+sd.ll[i][1])&&Math.abs(sd.ll[i][0])<=90&&!(+sd.ll[i][0]===0&&+sd.ll[i][1]===0)?[+sd.ll[i][0],+sd.ll[i][1]]:null;
     let d=sd.d&&Number.isFinite(+sd.d[i])?+sd.d[i]:null;
-    if(d==null){d=dPrev+(ll&&llPrev?hav(llPrev,ll):0)}
+    if(d==null){d=KD?KD[i]:dPrev+(ll&&llPrev?hav(llPrev,ll):0)}
     if(d<dPrev)d=dPrev;
     T.push(t);D.push(d);LL.push(ll);HR.push(sd.hr&&+sd.hr[i]>30&&+sd.hr[i]<240?+sd.hr[i]:null);AL.push(sd.alt&&Number.isFinite(+sd.alt[i])?+sd.alt[i]:null);CD.push(sd.cad&&+sd.cad[i]>0?+sd.cad[i]:null);
     dPrev=d; if(ll)llPrev=ll;
@@ -10216,10 +10313,12 @@ function analyseStreams(sd){
   // moving time, HR histogram, decoupling inputs
   MOVE_TH=dist/(T[n-1]||1)>2.4?1.7:0.5;
   let mov=0; const hh={}; let hrS=0,hrT=0,cadS=0,cadT=0,maxHr=0;
-  for(let i=1;i<n;i++){const dt=Math.min(10,T[i]-T[i-1]); if(dt<=0)continue; const v=(D[i]-D[i-1])/(T[i]-T[i-1]);
+  /* speed from GPS alone is jumpy second to second, so judge it over about 5 s (watch distance is used as it is) */
+  const vAt=i=>{const dt=T[i]-T[i-1];if(!KD||dt>=5)return (D[i]-D[i-1])/dt;let a=i-1,b=i;while(a>0&&T[i-1]-T[a-1]<=2&&T[a]-T[a-1]<5)a--;while(b<n-1&&T[b+1]-T[i]<=2&&T[b+1]-T[b]<5)b++;return (D[b]-D[a])/((T[b]-T[a])||1)};
+  for(let i=1;i<n;i++){const dt=Math.min(10,T[i]-T[i-1]); if(dt<=0)continue; const v=vAt(i);
     if(v>MOVE_TH){mov+=dt;if(HR[i]){const b=Math.floor(HR[i]/5)*5;hh[b]=(hh[b]||0)+dt;hrS+=HR[i]*dt;hrT+=dt;maxHr=Math.max(maxHr,HR[i])}if(CD[i]){cadS+=CD[i]*dt;cadT+=dt}}}
   // moving-time clock (pauses don't count), so findings line up with the watch's moving time
-  const MT=[0];{let m=0;for(let i=1;i<n;i++){const dt=T[i]-T[i-1];if(dt>0&&(D[i]-D[i-1])/dt>MOVE_TH)m+=Math.min(10,dt);MT.push(m)}}
+  const MT=[0];{let m=0;for(let i=1;i<n;i++){const dt=T[i]-T[i-1];if(dt>0&&vAt(i)>MOVE_TH)m+=Math.min(10,dt);MT.push(m)}}
   // km splits use moving time, so a stop at the lights or a toilet break doesn't make a kilometre look slow
   const mAt=x=>{let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(D[m]<x)lo=m;else hi=m}const dd=D[hi]-D[lo];return MT[lo]+(dd>0?(x-D[lo])/dd*(MT[hi]-MT[lo]):0)};
   const tAt=x=>{let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(D[m]<x)lo=m;else hi=m}const dd=D[hi]-D[lo];return T[lo]+(dd>0?(x-D[lo])/dd*(T[hi]-T[lo]):0)};
@@ -10235,7 +10334,7 @@ function analyseStreams(sd){
     const i=idxAt(xm); let hv=null;for(let j=i;j>=Math.max(0,i-5)&&hv==null;j--)hv=HR[j];h.push(hv); a.push(hasAlt?Math.round(alt[i]*10)/10:null)}
   // aerobic decoupling: speed per heartbeat, first half vs second half of moving time after a 10-minute warm-up
   let dec=null;
-  if(hrT>1800){const ok=i=>{const dt=T[i]-T[i-1];return dt>0&&HR[i]&&(D[i]-D[i-1])/dt>=MOVE_TH};let m=0;const MT=[0];for(let i=1;i<n;i++){if(ok(i))m+=Math.min(10,T[i]-T[i-1]);MT.push(m)}
+  if(hrT>1800){const ok=i=>{const dt=T[i]-T[i-1];return dt>0&&HR[i]&&vAt(i)>=MOVE_TH};let m=0;const MT=[0];for(let i=1;i<n;i++){if(ok(i))m+=Math.min(10,T[i]-T[i-1]);MT.push(m)}
     const st=600,half=st+(m-st)/2;let d1=0,b1=0,d2=0,b2=0;for(let i=1;i<n;i++){if(!ok(i)||MT[i]<=st)continue;const dt=Math.min(10,T[i]-T[i-1]),dd=D[i]-D[i-1];if(MT[i]<half){d1+=dd;b1+=HR[i]*dt}else{d2+=dd;b2+=HR[i]*dt}}
     if(b1&&b2){const e1=d1/b1,e2=d2/b2;dec=Math.round((e1-e2)/e1*1000)/10}}
   const tm=x.map(xk=>Math.round(MT[idxAt(D[0]+xk*1000)]));
@@ -10428,6 +10527,10 @@ async function parseWorkoutFile(file){
   o.km=o.km?Math.round(o.km*100)/100:null;o.dur=o.dur?Math.round(o.dur):null;
   o.laps=(o.laps||[]).slice(0,80).map(l=>({sec:l.sec?Math.round(l.sec*10)/10:null,km:l.km?Math.round(l.km*1000)/1000:null,hr:l.hr||null,intensity:l.intensity}));
   if(o.stream){try{o.A=analyseStreams(o.stream)}catch(e){o.A=null}delete o.stream}
+  /* a GPX file has no totals from the watch: take distance, moving time and climb from the cleaned-up track (pauses left out, GPS noise smoothed) */
+  const an=o.A&&o.A.an;
+  if(an&&ext==='gpx'){o.km=Math.round(an.dist/10)/100;o.dur=an.mov||o.dur;o.elev=an.gain!=null&&o.A.an.a?an.gain:null;if(an.hr)o.avgHr=an.hr;if(an.maxHr)o.maxHr=an.maxHr;if(an.cad)o.cadence=an.cad}
+  if(an&&ext==='tcx'){if(o.elev==null&&an.a)o.elev=an.gain;if(!o.cadence&&an.cad)o.cadence=an.cad}
   return o;
 }
 function lapSplits(s,laps){
@@ -10465,7 +10568,7 @@ function thresholdPace(){
   return null;
 }
 function sessionTSS_P(r){
-  if(!r||r.completion==='rest'||r.type==='rest')return null;
+  if(!r||r.completion==='rest'||r.type==='rest'||r.completion&&!doneish(r.completion))return null;
   const ses=r.sessionId?sessionById(r.sessionId):null;
   const sec=r.durationSec||(ses?.durationMin?ses.durationMin*60:0); if(!sec)return null;
   const thr=thresholdPace(); let IF=null, how='effort';
@@ -10773,6 +10876,7 @@ const ACT={
   planReview:()=>openPlanReview(),planReviewNext:()=>planReviewDone(true),planReviewRecover:el=>{S.bp=Object.assign(bpDefaults(),{goal:'recovery',recFrom:el.dataset.from||'marathon',weeks:el.dataset.from==='ultra'?'4':el.dataset.from==='marathon'?'3':'2',start:nextMonday()});S.bpPreview=null;planReviewDone(true)},planReviewDone:()=>planReviewDone(false),
   aiUndo:async el=>{if(!(await confirmBox('Undo this change? Any sessions it changed go back to how they were before.','Undo')))return;try{toast(await undoLast(el.dataset.id))}catch(e){toast(e.message||errMsg(e),true)}if(S.sheetKind==='chat')openChat()},
   hist:el=>openHist(el.dataset.id),
+  pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
   histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}document.querySelectorAll('.bpgoals button').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
