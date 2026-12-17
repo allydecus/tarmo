@@ -16,6 +16,8 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('supabase.co') || url.hostname.endsWith('supabase.in')) return;
   const sameOrigin = url.origin === self.location.origin;
   if (sameOrigin) {
+    /* only the app itself is the offline start page: other pages (e.g. /privacy.html) are passed straight through */
+    if (req.mode === 'navigate' && !/^\/(index\.html)?$/.test(url.pathname)) { e.respondWith(fetch(req).catch(() => caches.match('/index.html'))); return; }
     e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req.mode === 'navigate' ? '/index.html' : req, copy)); } return res; })
       .catch(() => caches.match(req.mode === 'navigate' ? '/index.html' : req).then(r => r || caches.match('/index.html'))));
     return;

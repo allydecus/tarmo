@@ -2417,8 +2417,9 @@ function icuItem(a){
     km:a.distance?Math.round(a.distance/10)/100:null,dur:Math.round(a.moving_time||a.elapsed_time||0)||null,hr:a.average_heartrate?Math.round(a.average_heartrate):null,
     maxHr:a.max_heartrate?Math.round(a.max_heartrate):null,cad:a.average_cadence?Math.round(a.average_cadence*(a.average_cadence<120?2:1)):null,elev:a.total_elevation_gain?Math.round(a.total_elevation_gain):null,dec:Number.isFinite(+a.decoupling)&&a.decoupling!==null?Math.round(+a.decoupling*10)/10:null,
     runW:a.icu_average_watts?Math.round(a.icu_average_watts):a.average_watts?Math.round(a.average_watts):null,
-    start:String(a.start_date_local||'').slice(11,16)||null,dev:a.device_name?String(a.device_name).trim():null,
-    stub:a.source==='STRAVA'&&!!a._note,icuId:a.id,avgW:a.icu_average_watts?Math.round(a.icu_average_watts):null,zt:Array.isArray(a.icu_zone_times)?a.icu_zone_times.map(z=>({id:z.id,secs:z.secs})):null,wAvgW:a.icu_weighted_avg_watts?Math.round(a.icu_weighted_avg_watts):null};
+    start:String(a.start_date_local||'').slice(11,16)||null,dev:(d=>/GARMIN/i.test(a.source||'')&&!/garmin/i.test(d||'')?('Garmin '+(d||'device')).trim():d)(a.device_name?String(a.device_name).trim():null),
+    /* intervals.icu sends a placeholder with a _note when it isn't allowed to pass an activity on (Strava now, possibly Garmin later) */
+    stub:!!a._note&&!(+a.distance>0)&&!(+a.moving_time>0),stubSrc:a._note?String(a.source||''):'',icuId:a.id,avgW:a.icu_average_watts?Math.round(a.icu_average_watts):null,zt:Array.isArray(a.icu_zone_times)?a.icu_zone_times.map(z=>({id:z.id,secs:z.secs})):null,wAvgW:a.icu_weighted_avg_watts?Math.round(a.icu_weighted_avg_watts):null};
 }
 function findLogged(o){
   return S.reviews.find(x=>x.extId===o.extId)||S.reviews.find(x=>o.km&&x.date===o.date&&x.distanceKm&&Math.abs(x.distanceKm-o.km)<0.06&&(!o.dur||!x.durationSec||Math.abs(x.durationSec-o.dur)<30));
@@ -2465,7 +2466,8 @@ async function syncIntervals(manual){
     const n=runs+gym;
     S.syncMsg=(n?`Added ${runs} ride${runs===1?'':'s'}${gym?` and ${gym} gym session${gym===1?'':'s'}`:''}. Open Activities to add your ratings.`:'Up to date.')+(linked?` Matched ${linked} ride${linked===1?'':'s'} you’d already logged; maps and analysis are being added.`:'');
     setTimeout(maybePromptRun,400); setTimeout(()=>backfillStreams(manual||linked?250:10),2500);
-    if(stubs)S.syncMsg+=` ${stubs} activit${stubs===1?'y':'ies'} came from Strava, which intervals.icu can’t share. Connect COROS to intervals.icu directly (see the steps below).`;
+    if(stubs){const src=[...new Set(items.filter(o=>o.stub).map(o=>/GARMIN/i.test(o.stubSrc)?'Garmin':/STRAVA/i.test(o.stubSrc)?'Strava':'another service'))];
+      S.syncMsg+=` ${stubs} activit${stubs===1?'y':'ies'} came from ${src.join(' and ')}, which intervals.icu isn’t allowed to pass on.`+(src.includes('Strava')?' Connect your watch to intervals.icu directly (see the steps below).':'')+(src.includes('Garmin')?' Upload those as files under Import for now.':'')}
     if(n||manual)toast(n?`Synced ${n} new activit${n===1?'y':'ies'} from intervals.icu`:'Already up to date');
   }catch(e){
     S.syncMsg=e.message||'Sync failed.';
@@ -3767,7 +3769,7 @@ function privacyHTML(){
     <p><strong>Why:</strong> only to plan and adapt your training and show your progress. Nothing is sold, shared with advertisers, or used for analytics. There are no third-party trackers.</p>
     <p><strong>Where:</strong> in the app’s Supabase database. Row-level security means only your signed-in account can read or change your rows.</p>
     <p><strong>Other services:</strong> run maps load map images from OpenStreetMap (or CARTO), which sees the map area being viewed but not your account. If the Ask Tarmo assistant is switched on, each message and a short training summary go to the AI service (Groq by default) to write the reply.</p>
-    <p><strong>Your rights:</strong> export everything (JSON) or delete your data and account at any time from this screen. Health and wellbeing data is a special category under UK GDPR; Tarmo stores it because you choose to enter or sync it.</p>
+    <p><strong>Your rights:</strong> export everything (JSON) or delete all your training data at any time from this screen. To close your sign-in account as well, contact whoever runs Tarmo (see the privacy policy). Health and wellbeing data is a special category under UK GDPR; Tarmo stores it because you choose to enter or sync it.</p>
     <p class="mut">If you run Tarmo for other people, you’re the data controller: add your name and contact details here and keep a data processing agreement with Supabase.</p></div>`,false);
 }
 
@@ -5692,7 +5694,7 @@ function coachNotesHTML(r){
     :`<p class="clead">${esc(C.gist)}</p>${op?`${C.point?`<p>${esc(C.point)}</p>`:''}${C.detail?`<p>${C.detail}</p>`:''}`:''}
     <div class="cnext"><p class="small mut">${tr('Next time')}</p><p>${esc(C.next)}</p></div>
     ${op?more:''}${C.point||C.detail||more.trim()?`<button class="linkbtn" style="align-self:flex-start" data-act="cnRead" data-id="${esc(r.id)}" aria-expanded="${op}">${op?tr('Read less'):tr('Read more')}</button>`:''}`}
-    <p class="small mut">— ${tr('Tarmo coach, from your own runs')}${aiOn()?` · <button class="linkbtn small" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${tr('Ask a question about this run')}</button>`:''}</p></div>`}
+    ${isGarmin(r)?garminNote('Insights derived in part from Garmin device-sourced data.'):''}<p class="small mut">— ${tr('Tarmo coach, from your own runs')}${aiOn()?` · <button class="linkbtn small" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${tr('Ask a question about this run')}</button>`:''}</p></div>`}
 
 function reportHTML(r){
   const R=runReport(r); if(!R)return '';
@@ -5818,7 +5820,7 @@ function maybePromptRun(){
    </div>`);
 }
 
-/* ---------- send planned runs to intervals.icu → COROS / Garmin watch ---------- */
+/* ---------- send planned runs to intervals.icu → the runner's watch ---------- */
 function icuPace(min,max){const a=paceSec(min),b=paceSec(max);if(!a&&!b)return '';const lo=Math.min(a||b,b||a),hi=Math.max(a||b,b||a);return lo===hi?`${fmtClock(lo)}/km Pace`:`${fmtClock(lo)}-${fmtClock(hi)}/km Pace`}
 const icuDur=sec=>sec%60===0?`${sec/60}m`:`${sec}s`;
 const icuDist=km=>`${Math.round(km*100)/100}km`;
@@ -5885,15 +5887,15 @@ async function togglePush(on){if(!S.sync)return;const n=Object.assign(clone(S.sy
 function pushSettingsHTML(){
   const p=S.sync?.push||{};
   return `<div class="panel stack small" style="margin-top:12px"><p class="lbl">Send sessions to my watch</p>
-    <p>Tarmo puts your next four weeks of runs on your intervals.icu calendar as structured workouts (paces, reps and recoveries), and updates them when your plan changes. intervals.icu then sends them on to COROS (or Garmin) so they appear on your watch.</p>
+    ${(()=>{const d=devOf(S.sync?.device);return `<p>${tr(`Tarmo puts your next four weeks of ${SYNC_UNIT}s on your intervals.icu calendar as structured workouts, and updates them when your plan changes.`)} ${d&&d.k!=='other'?(d.push===0?tr(`${d.n} can’t take workouts from intervals.icu, so they stay on the calendar there.`):d.push==='next'?tr(`intervals.icu sends the next one to your ${d.n} watch.`):d.push==='some'?tr(`intervals.icu sends them to ${d.n} models that support it.`):tr(`intervals.icu then sends them to your ${d.n}.`)):tr('intervals.icu then sends them to your watch, if it supports that.')}</p>`})()}
     <label class="check"><input type="checkbox" data-syncpush ${p.auto!==false?'checked':''}> Keep my watch up to date automatically</label>
     ${S.pushMsg||p.err?`<p class="${p.err&&!S.pushMsg?'err':''}">${esc(S.pushMsg||p.err)}</p>`:p.at?`<p class="mut">Last sent ${esc(fmtDate(p.at.slice(0,10),{day:'numeric',month:'short'}))} at ${esc(new Date(p.at).toLocaleTimeString(LOCALE(),{hour:'2-digit',minute:'2-digit'}))}</p>`:''}
     <button class="btn" data-act="pushNow" style="align-self:flex-start" ${pushing?'disabled':''}>${pushing?'Sending…':'Send now'}</button>
-    ${det('pushHow','Turn this on in intervals.icu and COROS',`<div class="prose small" style="max-width:none">
-      <p><strong>1. In intervals.icu</strong> go to Settings → Connections → COROS and turn on uploading planned workouts to COROS. (Garmin: the same option under the Garmin connection.)</p>
-      <p><strong>2. Send from Tarmo</strong> with the button above, or leave the box ticked so Tarmo keeps the next four weeks up to date each time you open the app. Each run is on your calendar weeks before its day.</p>
-      <p><strong>3. Sync your watch</strong> in the COROS app. Each run appears in the COROS calendar and on the watch under Workouts on its day.</p>
-      <p><strong>Not showing up?</strong> Check the runs are on your intervals.icu calendar first. If they are but don’t reach COROS, open one in intervals.icu and save it once, which forces an upload. Sessions you’ve moved or removed in Tarmo are updated or deleted in intervals.icu too; anything you add directly in intervals.icu is left alone.</p></div>`,false)}
+    ${(()=>{const d=devOf(S.sync?.device),nm=d&&d.k!=='other'?d.n:tr('your device');return det('pushHow',tr('If sessions don’t reach your watch'),`<div class="prose small" style="max-width:none">
+      <p><strong>1. ${tr('In intervals.icu')}</strong> ${tr(`go to Settings → Connections → ${nm} and tick uploading planned workouts.`)}</p>
+      <p><strong>2. ${tr('Send from Tarmo')}</strong> ${tr(`with the button above, or leave the box ticked so Tarmo keeps the next four weeks up to date each time you open the app.`)}</p>
+      <p><strong>3. ${tr('Sync your watch')}</strong> ${tr(`in the ${nm} app. Sessions appear on the watch on their day.`)}</p>
+      <p><strong>Not showing up?</strong> Check the runs are on your intervals.icu calendar first. If they are but don’t reach ${nm}, open one in intervals.icu and save it once, which forces an upload. Sessions you’ve moved or removed in Tarmo are updated or deleted in intervals.icu too; anything you add directly in intervals.icu is left alone.</p></div>`,false)})()}
   </div>`;
 }
 async function submitSync(form){
@@ -5901,7 +5903,7 @@ async function submitSync(form){
   if(key.length<10){er.textContent='Paste your intervals.icu API key.';er.hidden=false;return}
   if(ath&&!/^i?\d+$/.test(ath)){er.textContent='The athlete ID looks like i123456. Leave it blank if unsure.';er.hidden=false;return}
   if(from&&!isDate(from)){er.textContent='Choose a valid start date.';er.hidden=false;return}
-  const c={apiKey:key,athleteId:ath||'0',from:from||addDays(today(),-30),auto:true,connectedAt:new Date().toISOString()};
+  const c={apiKey:key,athleteId:ath||'0',from:from||addDays(today(),-30),auto:true,device:S.devPick||S.profile?.device||null,connectedAt:new Date().toISOString()};
   const btn=$('#syBtn');btn.disabled=true;btn.textContent='Checking…';
   try{await icuGet(c,`/athlete/${icuAthlete(c)}/activities?oldest=${today()}&newest=${today()}`)}
   catch(e){er.textContent=e.message;er.hidden=false;btn.disabled=false;btn.textContent='Connect and sync';return}
@@ -5913,29 +5915,57 @@ async function disconnectSync(){
   try{await del(S.refs.sync);S.sync=null;S.syncMsg='';toast('Disconnected')}catch(e){toast(errMsg(e),true)}
 }
 async function toggleAutoSync(on){if(!S.sync)return;try{await save(S.refs.sync,Object.assign(clone(S.sync),{auto:on}))}catch(e){toast(errMsg(e),true)}}
-function syncHowHTML(){
+/* devices that reach Tarmo through intervals.icu, and what each can do (checked against intervals.icu's own pages, Dec 2026).
+   get: activities arrive by themselves; push: 1 sessions go to the device, 'next' only the next one, 'some' some models only, 0 not at all */
+const SYNC_UNIT='ride', upF=x=>x.charAt(0).toUpperCase()+x.slice(1);
+const DEVICES=[
+  {k:'garmin',a:'Edge, Forerunner, Fenix, Epix, Enduro, Instinct, Venu',n:'Garmin',get:1,push:1,step:'In intervals.icu: Settings → Connections → <b>Garmin</b> → Connect',sub:'Tick every permission, including uploading planned workouts.'},
+  {k:'wahoo',a:'ELEMNT, Bolt, Roam, Ace, Kickr',n:'Wahoo',get:1,push:1,step:'In intervals.icu: Settings → Connections → <b>Wahoo</b> → Connect',sub:'Tick uploading planned workouts too.'},
+  {k:'hammerhead',a:'Karoo',n:'Hammerhead',get:1,push:1,step:'On the Hammerhead Dashboard: Accounts → <b>intervals.icu</b> → Connect',sub:'Update your Karoo first. This link is made from the Hammerhead side.'},
+  {k:'coros',a:'Dura, Pace, Apex, Vertix',n:'COROS',get:1,push:1,step:'In intervals.icu: Settings → Connections → <b>COROS</b> → Connect',sub:'Tick uploading planned workouts too.'},
+  {k:'suunto',a:'Race, Vertical, Peak',n:'Suunto',get:1,push:1,step:'In intervals.icu: Settings → Connections → <b>Suunto</b> → Connect',sub:'Tick uploading planned workouts too.'},
+  {k:'polar',a:'Vantage, Grit, Pacer',n:'Polar',get:1,push:0,step:'In intervals.icu: Settings → Connections → <b>Polar</b> → Connect',note:'Polar doesn’t take workouts from intervals.icu. Follow each session from the steps in Tarmo.'},
+  {k:'zwift',a:'Zwift Ride, Zwift Hub',n:'Zwift',get:1,push:1,step:'In intervals.icu: Settings → Connections → <b>Zwift</b> → Connect',sub:'Tick uploading planned workouts to find them in Zwift’s workout list.'},
+  {k:'other',a:'Apple Watch, iPhone, Samsung, Galaxy Watch, Fitbit, Strava, Rouvy, TrainerRoad, phone apps',n:'Other',get:0,push:0,note:'Apple Watch, bike computers not listed here and most phone apps don’t link to intervals.icu directly. Export the ride as a FIT, GPX or TCX file and add it under Import. Don’t use Strava as the link: it blocks rides from reaching Tarmo.'}];
+const devOf=k=>DEVICES.find(d=>d.k===k)||null;
+function devCapsHTML(d){const pl={1:'Sessions sent to your device',next:'Next session sent to your device',some:'Sessions sent on some models',0:'Sessions sent to your device'}[d.push];
+  return `<div class="devcaps"><div class="${d.get?'y':'n'}"><b>${d.get?'✓':'–'}</b>${d.get?tr(`${upF(SYNC_UNIT)}s arrive automatically`):tr('No direct link')}</div><div class="${d.k==='other'?'y':d.push?'y':'n'}"><b>${d.k==='other'||d.push?'✓':'–'}</b>${d.k==='other'?tr('Upload a file instead'):tr(pl)}</div></div>`}
+function devMatches(q){q=String(q||'').trim().toLowerCase();if(!q)return [];
+  const hit=(t)=>t.toLowerCase().split(/[\s-]+/).some(w=>w.startsWith(q))||t.toLowerCase().startsWith(q);
+  const out=[];for(const d of DEVICES){if(hit(d.n)){out.push({d,hint:''});continue}const m=(d.a||'').split(/,\s*/).find(hit);if(m)out.push({d,hint:m})}
+  if(!out.some(x=>x.d.k==='other'))out.push({d:devOf('other'),hint:''});return out.slice(0,6)}
+function devListHTML(q){const L=devMatches(q);return L.map(({d,hint},i)=>`<button type="button" role="option" class="devopt${i===0?' hi':''}" data-act="devPick" data-v="${d.k}"><b>${esc(d.n)}</b>${hint?`<small>${esc(hint)}</small>`:d.k==='other'?`<small>${tr('Apple Watch, phone apps, anything else')}</small>`:''}</button>`).join('')}
+function devPickHTML(sel){const d=devOf(sel);
+  return `<p class="lbl">${tr('What do you record on?')}</p>${d?`<div class="devsel"><span>${esc(d.n)}</span><button type="button" class="linkbtn" data-act="devClear">${tr('Change')}</button></div>`
+   :`<div class="devsrch"><input id="dev_q" type="text" role="combobox" aria-expanded="false" aria-controls="devdd" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="${tr('Start typing, e.g. Garmin or Edge')}" aria-label="${tr('Your device')}"><div id="devdd" class="devdd" role="listbox" hidden></div></div>`}`}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='dev_q'){const dd=$('#devdd');if(!dd)return;const h=devListHTML(e.target.value);dd.innerHTML=h;dd.hidden=!h;e.target.setAttribute('aria-expanded',String(!!h))}});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='dev_q'&&e.key==='Enter'){e.preventDefault();const b=$('#devdd .devopt');if(b){S.devPick=b.dataset.v;render()}}});
+function syncTroubleHTML(){
   return `<div class="prose small" style="max-width:none">
-   <p><strong>1. Create a free intervals.icu account</strong> at intervals.icu (sign up with email or Google).</p>
-   <p><strong>2. Connect COROS to intervals.icu.</strong> In intervals.icu go to Settings → Connections → COROS → Connect, and sign in to COROS. New runs then arrive within a minute or two of syncing your watch. To bring in older runs, use the “Download older activities” option on the same screen.</p>
-   <p><strong>Use COROS, not Strava, as the source.</strong> Strava doesn’t allow intervals.icu to pass Strava-sourced runs to other apps, so they’d arrive empty. You can keep Strava connected for its own feed, but Tarmo needs the COROS connection.</p>
-   <p><strong>3. Copy your API key.</strong> intervals.icu → Settings → scroll to Developer Settings → API key → generate or copy it. Your athlete ID (like i123456) is shown there too; it’s optional here.</p>
-   <p><strong>Runs in intervals.icu but not in Tarmo?</strong> Tap <strong>Sync now</strong>: it re-checks everything from your start date, so runs that reached intervals.icu late are picked up. Walks, hikes and rides are skipped. If it says it can’t reach intervals.icu on a laptop, pause ad blockers or privacy extensions for this site.</p>
-   <p><strong>Not in intervals.icu either?</strong> Garmin only sends new activities recorded on a Garmin device after you connect. Reconnect Garmin with every permission ticked, and upload older runs as FIT files or use intervals.icu’s Garmin history import.</p>
-   <p><strong>4. Paste the key below</strong> and choose how far back to start. Tarmo checks the key, then imports your runs.</p>
-   <p class="mut">The key is stored in your own Tarmo account, which only you can read. It gives read and write access to your intervals.icu data; Tarmo only reads activities. Disconnect here and regenerate the key in intervals.icu to revoke it.</p></div>`;
-}
+   <p><strong>${tr('Connect your device directly, not through Strava.')}</strong> ${tr(`Strava doesn’t allow intervals.icu to pass on ${SYNC_UNIT}s that came from Strava, so they’d arrive empty. You can keep Strava for its own feed.`)}</p>
+   <p><strong>${tr(`In intervals.icu but not in Tarmo?`)}</strong> ${tr(`Tap Sync now: it re-checks everything from your start date. Walks and hikes are skipped. On a laptop, pause ad blockers for this site if it can’t reach intervals.icu.`)}</p>
+   <p><strong>${tr('Not in intervals.icu either?')}</strong> ${tr(`Most devices only send new activities after you connect. Use “Download old data” in the device’s box in intervals.icu, or upload older files under Import.`)}</p>
+   <p class="mut">${tr('The key is stored in your own Tarmo account, which only you can read. Tarmo only reads activities and writes your planned sessions. Disconnect here and regenerate the key in intervals.icu to revoke it.')}</p></div>`}
+function syncHowHTML(){return syncTroubleHTML()}
+function devStepsHTML(d){
+  if(d.k==='other')return `<div class="devnote">${tr(d.note)}</div><button class="btn primary block" data-act="goSet" data-v="imp">${tr('Go to Import')}</button>`;
+  const st=[[tr('Make a free account at intervals.icu'),''],[d.step,d.sub?tr(d.sub):''],[tr('In intervals.icu: Settings → Developer Settings → copy your API key'),''],[tr('Paste it here'),'']];
+  return `${d.note?`<div class="devnote">${tr(d.note)}</div>`:''}<ol class="devsteps">${st.map(([a,b])=>`<li><span>${a}${b?`<small>${esc(b)}</small>`:''}</span></li>`).join('')}</ol>`}
 function syncSettingsHTML(){
-  if(!S.refs.sync)return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div><div class="panel small"><p class="mut">Automatic sync from COROS via intervals.icu works in the installed Tarmo app. Here, upload files under Import workouts.</p></div></div>`;
+  if(!S.refs.sync)return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div><div class="panel small"><p class="mut">Automatic sync from your watch through intervals.icu works in the installed Tarmo app. Here, upload files under Import workouts.</p></div></div>`;
   const c=S.sync, r=c?.lastResult;
-  if(!c)return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div>
-   <div class="panel stack small"><p>Runs arrive from your watch automatically through intervals.icu (free) and link to that day’s session.</p>
-    ${det('syHow','How to set it up (5 minutes)',syncHowHTML(),false)}
-    <form id="syncForm" class="stack" novalidate autocomplete="off">
-     <div class="fld"><label for="sy_k">intervals.icu API key</label><input id="sy_k" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste from Developer Settings"></div>
+  if(!c){const d=devOf(S.devPick||S.profile?.device||'');
+   return `<div class="section"><div class="hd"><h3>${tr('Connect your device')}</h3></div>
+   <div class="panel stack small"><p>${tr(`${upF(SYNC_UNIT)}s arrive by themselves through intervals.icu, which is free, and link to that day’s session. It takes about 5 minutes.`)}</p>
+    ${devPickHTML(d&&d.k)}
+    ${d?`${devCapsHTML(d)}${devStepsHTML(d)}`:''}
+    ${d&&d.k!=='other'?`<form id="syncForm" class="stack" novalidate autocomplete="off">
+     <div class="fld"><label for="sy_k">intervals.icu API key</label><input id="sy_k" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${tr('Paste from Developer Settings')}"></div>
      <div class="fg2"><div class="fld"><label for="sy_a">Athlete ID <span class="mut">(optional)</span></label><input id="sy_a" name="athleteId" spellcheck="false" placeholder="i123456"></div>
-     <div class="fld"><label for="sy_f">Import runs from</label><input id="sy_f" name="from" type="date" value="${esc(S.profile?.startDate&&S.profile.startDate<today()?S.profile.startDate:addDays(today(),-30))}"></div></div>
+     <div class="fld"><label for="sy_f">${tr(`Import ${SYNC_UNIT}s from`)}</label><input id="sy_f" name="from" type="date" value="${esc(S.profile?.startDate&&S.profile.startDate<today()?S.profile.startDate:addDays(today(),-30))}"></div></div>
      <p class="err" id="syErr" hidden></p>
-     <button class="btn primary" type="submit" id="syBtn" style="align-self:flex-start">Connect and sync</button></form></div></div>`;
+     <button class="btn primary" type="submit" id="syBtn" style="align-self:flex-start">Connect and sync</button></form>
+     ${det('syHow',tr(`${upF(SYNC_UNIT)}s not showing up?`),syncTroubleHTML(),false)}`:''}</div></div>`}
   return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div>
    <div class="panel stack small"><p><strong class="okt">Connected to intervals.icu</strong>${c.athleteId&&c.athleteId!=='0'?` · ${esc(c.athleteId)}`:''}</p>
     <p class="mut">${c.lastSyncAt?`Last checked ${esc(fmtDate(c.lastSyncAt.slice(0,10),{day:'numeric',month:'short'}))} at ${esc(new Date(c.lastSyncAt).toLocaleTimeString(LOCALE(),{hour:'2-digit',minute:'2-digit'}))}`:'Not synced yet'}${r&&r.runs?` · ${r.runs} new run${r.runs===1?'':'s'} last time`:''}</p>
@@ -5944,7 +5974,7 @@ function syncSettingsHTML(){
     <div class="row" style="gap:8px;align-items:flex-end"><div class="fld" style="margin:0"><label for="sy_rf">Check runs from</label><input type="date" id="sy_rf" value="${esc(c.from||'')}" max="${today()}"></div><button class="btn sm" data-act="syncFrom">Re-scan</button></div>
     <p class="mut">Re-scanning finds runs that reached intervals.icu late, and adds maps and analysis to matching runs you imported another way.</p>
     <div class="row" style="gap:8px"><button class="btn primary" data-act="syncNow" ${syncing?'disabled':''}>${syncing?'Syncing…':'Sync now'}</button><button class="btn danger" data-act="syncOff">Disconnect</button></div>
-    ${det('syHow2','Setup steps and troubleshooting',syncHowHTML(),false)}</div>
+    ${det('syHow2',tr(`${upF(SYNC_UNIT)}s not showing up?`),syncTroubleHTML(),false)}</div>
     ${pushSettingsHTML()}</div>`;
 }
 
@@ -8847,7 +8877,7 @@ function openReview(id,extra){
     <details class="rvmore" data-k="rvmore" ${S.open.rvmore?'open':''}><summary>${tr('More')} <span class="mut" style="font-weight:400">· ${run?tr('distance, fuel, notes, watch file'):tr('fuel and notes')}</span></summary><div class="stack" style="margin-top:10px">
     <div data-sec="run" ${run&&!hasData?'':'hidden'} class="stack"><p class="lbl">Fill from your watch</p>
       <label class="btn sm" for="rvFile" style="align-self:flex-start">Choose a FIT, TCX or GPX file</label><input type="file" id="rvFile" class="sr">
-      <p class="small mut" id="rvFileNote">Export the activity from COROS or Strava, then choose the file. Distance, time, pace, heart rate and rep splits fill in for you.</p></div>
+      <p class="small mut" id="rvFileNote">Export the activity from your watch’s app or Strava, then choose the file. Distance, time, pace, heart rate and rep splits fill in for you.</p></div>
     <div data-sec="run" ${run?'':'hidden'} class="stack">
       ${shoeSelectHTML(r.shoeId)}
       <div class="fg2 fg3">
@@ -9165,6 +9195,10 @@ function pbHolders(){
   const by={};for(const [d,e] of Object.entries(best)){const l=(PB_DIST.find(x=>x[0]===+d)||[])[1];if(l&&+d>=1000&&pbShown(l))(by[e.rid]=by[e.rid]||[]).push(l)}
   return by;
 }
+/* Garmin's brand rules: name the device wherever its data is shown, and note it on anything worked out from it */
+const isGarmin=r=>/garmin/i.test(r&&r.device||'');
+const anyGarmin=()=>S.reviews.some(isGarmin);
+const garminNote=(t='Charts may include data from Garmin devices.')=>`<p class="small mut garmin">${tr(t)}</p>`;
 function feedHTML(rows){
   const pbs=pbHolders(), lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='';
   const out=show.map(r=>{
@@ -9174,7 +9208,7 @@ function feedHTML(rows){
     const st=r.type==='ride'?[[r.durationSec?fmtClock(r.durationSec):'',''],[r.wAvgW||r.avgW||'',(r.wAvgW||r.avgW)?'W':''],[r.rpe?r.rpe:'','/10']]:run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[r.paceSec?fmtClock(r.paceSec):'','/km']]
       :[[r.durationSec?fmtClock(r.durationSec):'',''],[r.rpe?r.rpe:'','/10']];
     return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="athumb">${r.route?mapSVG(r.route,{w:160,h:160}):`<i class="pdot ${dotCls(revSess(r))||'dg'}" style="width:14px;height:14px;margin:0"></i>`}</span>
-      <span class="atx"><b><i class="pdot ${dotCls(revSess(r))||'dg'}" aria-hidden="true"></i>${esc(r.title||TYPE_LABEL[r.type]||'Session')}${np?`<span class="pbn">${np} PB${np>1?'s':''}</span>`:''}</b><small>${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${r.completion&&r.completion!=='done'?` · ${esc(STATUS_LABEL[r.completion]||'')}`:''}</small>
+      <span class="atx"><b><i class="pdot ${dotCls(revSess(r))||'dg'}" aria-hidden="true"></i>${esc(r.title||TYPE_LABEL[r.type]||'Session')}${np?`<span class="pbn">${np} PB${np>1?'s':''}</span>`:''}</b><small>${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${r.completion&&r.completion!=='done'?` · ${esc(STATUS_LABEL[r.completion]||'')}`:''}${isGarmin(r)?` · <span data-notr>${esc(r.device)}</span>`:''}</small>
       <span class="anums">${st.filter(x=>x[0]!=='').map(([v,u])=>`<span>${esc(String(v))}${u?`<small>${u}</small>`:''}</span>`).join('')}</span></span></button>`}).join('');
   return `<div class="afeed">${out}</div>${rows.length>lim?`<button class="btn block" data-act="histMore">Show more (${rows.length-lim} older)</button>`:''}`;
 }
@@ -9643,7 +9677,7 @@ function vAnalytics_P(){
    <div class="grid g2">
      <div class="panel stack"><p class="lbl">Check-in vs session effort</p>${scat}</div>
      <div class="panel stack"><p class="lbl">Heart rate (optional)</p>${hrC||rhrC?hrC+rhrC:'<div class="empty small"><p>Add average HR to easy and long runs, or resting HR to check-ins, to see heart-rate trends.</p></div>'}</div></div>`;
-  return `<div class="stack"><h1>Progress</h1>${tabBar}<div class="stack">${tab==='log'?'':progHeroHTML(tab)}${P[tab]()}</div></div>`;
+  return `<div class="stack"><h1>Progress</h1>${tabBar}<div class="stack">${tab==='log'?'':progHeroHTML(tab)}${P[tab]()}${anyGarmin()||S.sync?.device==='garmin'?garminNote():''}</div></div>`;
 }
 function weeklyReviewHTML(w){
   const cw=currentWeek(); const st=weekStats(w); const t=today();
@@ -9887,6 +9921,10 @@ async function wipe(){
   if(!ok)return;
   try{for(const col of [S.refs.checkins,S.refs.reviews,S.refs.edits,S.refs.nutrition,S.refs.archive,S.refs.events,S.refs.breaks,S.refs.weeks]){const sn=await col.get();for(const d of sn.docs)await del(col.doc(d.id))}
     if(S.refs.sync){try{await del(S.refs.sync)}catch(e){}}
+    if(S.refs.aimem){try{await del(S.refs.aimem)}catch(e){}}
+    /* sharing links, coach notes and reminder subscriptions live in their own tables */
+    if(typeof SB!=='undefined'&&S.uid){for(const t of ['coach_notes','shares','push_subs']){try{await SB.from(t).delete().eq('user_id',S.uid)}catch(e){}}}
+    try{localStorage.removeItem('tarmo-ai')}catch(e){}S.ai.msgs=[];
     await del(S.refs.profile);S.planWeek=null;toast('All training data deleted');location.hash='#dashboard'}catch(e){toast(errMsg(e),true)}
 }
 
@@ -10875,7 +10913,7 @@ const ACT={
   wkFull:el=>{S.an.week=+el.dataset.w;location.hash='#analytics';setTimeout(()=>document.getElementById('wkrev')?.scrollIntoView({block:'start'}),350)},
   planReview:()=>openPlanReview(),planReviewNext:()=>planReviewDone(true),planReviewRecover:el=>{S.bp=Object.assign(bpDefaults(),{goal:'recovery',recFrom:el.dataset.from||'marathon',weeks:el.dataset.from==='ultra'?'4':el.dataset.from==='marathon'?'3':'2',start:nextMonday()});S.bpPreview=null;planReviewDone(true)},planReviewDone:()=>planReviewDone(false),
   aiUndo:async el=>{if(!(await confirmBox('Undo this change? Any sessions it changed go back to how they were before.','Undo')))return;try{toast(await undoLast(el.dataset.id))}catch(e){toast(e.message||errMsg(e),true)}if(S.sheetKind==='chat')openChat()},
-  hist:el=>openHist(el.dataset.id),
+  hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
   histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}document.querySelectorAll('.bpgoals button').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
