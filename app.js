@@ -5016,7 +5016,7 @@ function homeWeek(){
 }
 function vHome(){
   if(S.briefId)return vToday();
-  return `<div class="stack">${homeHead()}${coachChangesHTML()}${cnTodayHTML()}${cycleTodayHTML()}${timeOffTodayHTML()}${raceWeekHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${vToday()}${yearCardTodayHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}${homeWeek()}</div>`;
+  return `<div class="stack">${homeHead()}${nextPlanCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${cycleTodayHTML()}${timeOffTodayHTML()}${raceWeekHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${vToday()}${yearCardTodayHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}${homeWeek()}</div>`;
 }
 const YOU_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 function navAvatar(){
@@ -7680,6 +7680,25 @@ function adjListHTML(s,wkSess,changed){return `<div class="adjlist">
         ${s.type!=='rest'&&!reviewFor(s.id)?`<button class="adjrow" data-act="addRun" data-d="${esc(s.date)}">Swap for another workout</button>`:''}
         ${changed||s.status!=='planned'?`<button class="adjrow" data-act="restore" data-id="${esc(s.id)}">Restore original</button>`:''}
       </div>`}
+/* ---------- the next plan: a full card between plans, a strip in a plan's last three weeks ---------- */
+const NP_KM={'5k':5,'10k':10,half:21.0975,marathon:42.195}, NP_LAB={'5k':'5K','10k':'10K',half:'HALF',marathon:'MARATHON'}, NP_NAME={'5k':'5K','10k':'10K',half:'half marathon',marathon:'marathon'};
+function npBetween(){const cw=currentWeek(),N=planLen();return !hasPlan()||planMeta().source==='free'||cw>N}
+function npGoal(){const g=String(planMeta().goal||'').toLowerCase();if(NP_KM[g])return g;if(/sub35|10/.test(g))return '10k';
+  const pr=predAt(today());if(pr){const d=pr.d;return d<7500?'5k':d<15000?'10k':d<30000?'half':'marathon'}return '10k'}
+function npTiles(gk,mini){const o=['5k','10k','half','marathon'],i=o.indexOf(gk),a=Math.max(0,Math.min(o.length-3,i-1)),three=o.slice(a,a+3);
+  if(mini){const side=three.filter(k=>k!==gk);return `<div class="npmini" aria-hidden="true"><i>${NP_LAB[side[0]]}</i><i>${NP_LAB[side[1]]}</i><b>${NP_LAB[gk]}</b></div>`}
+  return `<div class="nptiles" aria-hidden="true">${three.map(k=>`<i class="${k===gk?'on':''}${k==='marathon'?' long':''}">${NP_LAB[k]}</i>`).join('')}</div>`}
+function npLine(gk){const pr=predAt(today());if(!pr)return tr('Pick a race or a fitness goal and Tarmo builds the weeks around the running you already do.');
+  const t=Math.round(riegel(pr.base,pr.d,NP_KM[gk]*1000)),ent=pr.e&&pr.e.entered;
+  return `${ent?tr('The time you entered points to about'):tr('Your running points to about')} <b>${esc(fmtClock(t))}</b> ${tr('for')} ${tr(gk==='half'||gk==='marathon'?'a '+NP_NAME[gk]:NP_NAME[gk])}. ${tr('A 12-week plan builds from there.')}`}
+function nextPlanCardHTML(){if(S.readonly||!npBetween())return '';const gk=npGoal();
+  return `<div class="npsec"><div class="nphd"><h3>${tr('Next plan')}</h3><button class="linkbtn" data-act="buildNew">${tr('See all goals')} ›</button></div>
+   <div class="panel npcard">${npTiles(gk)}<h2>${tr('Ready for your next goal?')}</h2><p class="mut">${npLine(gk)}</p><button class="btn primary block" data-act="buildNew">${tr('Find your plan')}</button></div></div>`}
+function nextPlanStripHTML(){if(S.readonly||npBetween())return '';const cw=currentWeek(),N=planLen();
+  if(planQueue().length)return `<p class="small mut npq">${tr('Your next plan is lined up.')} <button class="linkbtn" data-act="queueNew">${tr('Add another')}</button> · <button class="linkbtn" data-act="buildNew">${tr('Build a new plan')}</button></p>`;
+  if(N-cw>2)return `<p class="small mut npq"><button class="linkbtn" data-act="buildNew">${tr('Build a new plan')}</button> · <button class="linkbtn" data-act="queueNew">${tr('Add a plan after this')}</button></p>`;
+  const end=weekRange(N)[1];
+  return `<div class="panel npstrip"><div class="nprow">${npTiles(npGoal(),true)}<div><b>${tr('Carry this fitness into your next goal')}</b><span class="mut">${tr('This plan ends')} ${esc(fmtDate(end,{weekday:'short',day:'numeric',month:'short'}))}</span></div></div><button class="btn primary block" data-act="queueNew">+ ${tr('Add your next plan')}</button></div>`}
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
@@ -8046,13 +8065,13 @@ function vPlan(){
      const shown=ss.filter(x=>x.type!=='rest'), rs=ss.find(x=>x.type==='rest');
      const card=s=>{const parts=String(s.title||'').split(' · '), nm=parts[0], extra=parts.slice(1).filter(x=>!/^\d+(\.\d+)? ?km$/.test(x)).join(' · ');
        const det=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${esc(s.paceMin)}–${esc(s.paceMax)}`:'',!isRun(s.type)&&extra?esc(extra):''].filter(Boolean).join(' · ');
-       const e=effStatus(s), st=['done','modified','partial','replaced','stopped'].includes(e)?`<span class="ptick done" title="${esc(STATUS_LABEL[e])}" aria-label="${esc(tr('Complete'))}"></span>`:'';
+       const e=effStatus(s), st=['done','modified','partial','replaced','stopped'].includes(e)?`<span class="ptick done" title="${esc(STATUS_LABEL[e])}" aria-label="${esc(tr('Complete'))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span>`:'';
        const btn=`<button class="item pday pcard ${typeCls(s.type)}${isKeySess(s)?' keyc':''}" style="--sc:${sessionColour(s)}" data-act="detail" data-id="${esc(s.id)}"${reviewFor(s.id)||S.readonly?'':` data-mv="${esc(s.id)}"`} title="${esc(s.title)}${isKeySess(s)?' · '+esc(tr('Key session')):''}"><div class="pdt"><div class="t"><i class="pdot ${dotCls(s)}" aria-hidden="true"></i>${esc(nm)}${s.adjustedBy?' <span class="mut" style="font-weight:400">*</span>':''}</div><div class="m">${det}</div></div><span class="rcol">${st}</span></button>`;
        const rq=reviewFor(s.id), tk=isSupport(s)&&!S.readonly&&s.date<=today()&&(!rq||rq.quick), bn=s.added&&!rq&&!S.readonly;
        return tk||bn?`<div class="pcw${tk?' tk':''}${tk&&bn?' two':''}">${btn}${bn?`<button class="pbin" data-act="sessDel" data-id="${esc(s.id)}" aria-label="${esc(tr('Delete')+' '+nm)}">${WB_IC.bin}</button>`:''}${tk?`<button class="pqtick${rq?' on':''}" data-act="quickDone" data-id="${esc(s.id)}" aria-pressed="${!!rq}" aria-label="${esc(tr(rq?'Done. Tap to undo':'Mark as done')+': '+nm)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></button>`:''}</div>`:btn};
      return `<div class="pdrow"><div class="${dcl}"${miss?` aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric'})+': '+tr('incomplete'))}"`:''}>${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards${shown.length===1&&addBox?' one':shown.length===1?' solo':''}">${shown.length?shown.map(card).join(''):FREE&&!(rs&&rs.breakBy)?(addBox?addBox.replace('class="padd"','class="padd pfree"').replace('>+ '+tr('Add')+'<','>+ '+tr('Add a session')+'<'):`<div class="prest mut">${tr('Nothing logged')}</div>`):`<div class="prest">${rs&&rs.breakBy?esc(rs.title):tr('Rest')}</div>`}${shown.length===1&&addBox?addBox.replace('>+ '+tr('Add')+'<','>+<'):shown.length||FREE?'':addBox}</div></div>`;
 })()}</div>`}).join('')}</div>
-   ${S.readonly?'':`<div class="pbtns"><button class="btn pbr" data-act="buildNew">${tr('Build a new plan')}</button><button class="btn pbg" data-act="queueNew">${tr(planQueue().length?'Add another plan':'Add a plan after this')}</button></div>`}
+   ${npBetween()?nextPlanCardHTML():nextPlanStripHTML()}
   </div>`;
 }
 
@@ -10091,6 +10110,8 @@ function fuelBrief(s){
   const ml=`${Math.round(w*5/10)*10}–${Math.round(w*7/10)*10} mL`;
   const nxt=allSessions().find(x=>x.date>s.date&&diffDays(s.date,x.date)<=1&&x.type!=='rest');
   const nextHard=nxt&&['quality','long','test','strength'].includes(nxt.type);
+  /* what follows tomorrow, named as it is, so the advice never guesses */
+  const nxtName=!nxt?'':nxt.type==='strength'?'gym session':nxt.type==='plyo'?'plyometrics session':nxt.type==='quality'?'interval session':nxt.type==='long'?'long run':nxt.type==='test'?'race':isRun(nxt.type)?'run':'session';
   const sweet=P.fuelPref==='food'?'a banana, a few jelly sweets or a small flapjack':P.fuelPref==='sports'?'a sports drink or an energy gel':'a gel, a sports drink or a banana';
   const hydBase=`Drink regularly through the day and arrive normally hydrated. Around ${ml} about four hours beforehand is an optional starting point for ${w} kg; adjust to thirst, conditions and routine. If your urine is unusually dark, drink a little earlier rather than forcing a lot just before you start.`;
   const B={};
@@ -10115,27 +10136,27 @@ function fuelBrief(s){
       :'Have a carbohydrate-rich meal 2–4 hours before, or a lighter snack (banana, toast with jam, granola bar) 30–90 minutes before if your last meal was a while ago.';
     B.hyd=hydBase+' Carry fluid if it is warm or you sweat heavily, and drink to thirst. Avoid drinking so much that you finish heavier than you started.';
     B.during=dur>=75?`At about ${dur} minutes, carbohydrate during the run is optional but worth practising: roughly 20–30 g after 40–50 minutes (${sweet}). If a run goes beyond 90 minutes, 30–60 g per hour is a reasonable range, adjusted to how your stomach copes. Easy runs don’t need gels by default.`:`At about ${dur} minutes, water is usually enough. Carry fluid in warm weather.`;
-    B.after=`Eat a proper meal or recovery snack with 20–30 g protein: porridge with milk and banana, a chicken, egg or hummus sandwich with fruit, or yoghurt with cereal and fruit. Drink with the meal.${nextHard?' The gym session is tomorrow, so don’t skip this.':''}`;
+    B.after=`Eat a proper meal or recovery snack with 20–30 g protein: porridge with milk and banana, a chicken, egg or hummus sandwich with fruit, or yoghurt with cereal and fruit. Drink with the meal.${nextHard?` Your ${nxtName} is tomorrow, so don’t skip this.`:''}`;
     B.why='Fuel before and after the long run supports aerobic adaptation and protects the quality of the next sessions.';
   }else if(s.type==='strength'){
     B.before='A normal meal 1–3 hours before, or a snack such as yoghurt and banana or toast with peanut butter 30–60 minutes before if you are hungry.';
     B.hyd='Arrive normally hydrated and bring a bottle to sip between sets.';
     B.during='Water only.';
     B.after=`Include 20–30 g protein with carbohydrate in your next meal: a chicken or tuna sandwich, eggs on toast, or rice with tofu.${nxt?.type==='quality'?' Tomorrow is the interval session, so include carbohydrate with dinner tonight.':''}`;
-    B.why='Protein after lifting supports muscle repair, and carbohydrate tonight sets up the next run.';
+    B.why=`Protein after lifting supports muscle repair, and carbohydrate tonight sets up your next ${nxt&&isRun(nxt.type)?'run':'session'}.`;
   }else if(s.type==='plyo'){
-    B.before='You will have eaten for the run. If there is a gap of more than an hour, a banana is enough.';
+    B.before='Your normal meals are enough. If your last meal was more than a few hours ago, have a banana or toast with jam 30–60 minutes before the session.';
     B.hyd='Sip water between sets.';
     B.during='No fuel needed: it is a short session.';
-    B.after='A normal meal with carbohydrate and protein. Tomorrow’s aerobic run follows, so don’t skip dinner.';
+    B.after=`A normal meal with carbohydrate and protein.${nxt?` Your ${nxtName} is tomorrow, so don’t skip dinner.`:''}`;
     B.why='Plyometrics are short and low volume; ordinary meals cover them.';
   }else{
     const pl=sessionsOn(s.date).some(x=>x.type==='plyo');
-    B.before=`If you have eaten in the last 3–4 hours and feel comfortable, your normal meals are enough. If you are hungry or it has been several hours, have a banana, toast with jam or honey, a small bowl of cereal or a granola bar.${dur>=60?' For a run over an hour, a light carbohydrate snack 30–60 minutes before is sensible.':''}`;
+    B.before=`If you have eaten in the last 3–4 hours and feel comfortable, your normal meals are enough. If you are hungry or it has been several hours, have a banana, toast with jam or honey, a small bowl of cereal or a granola bar.${dur>=60?` For a ${isRun(s.type)?'run':'session'} over an hour, a light carbohydrate snack 30–60 minutes before is sensible.`:''}`;
     B.hyd='A glass of water with your last meal or snack is usually enough in mild conditions. There is no need to drink extra just before you go.';
     B.during=dur<60?'No fuel needed. Water afterwards is enough unless it is hot.':'No carbohydrate needed at easy effort. Take water if it is warm.';
     B.after=`Your next normal meal is usually enough. If it is more than an hour or two away, have a snack such as yoghurt with fruit or a sandwich.${pl?' Plyometrics follow: a banana between them is plenty.':''}`;
-    B.why='Easy runs need little special fuelling; regular meals keep energy available for Wednesday and the long run.';
+    B.why=isRun(s.type)?'Easy runs need little special fuelling; regular meals keep energy available for the harder sessions this week.':'Light sessions need little special fuelling; regular meals keep energy available for the harder sessions this week.';
   }
   return B;
 }
