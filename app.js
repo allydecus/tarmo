@@ -5010,8 +5010,8 @@ function homeWeek(){
       return `<div class="${d===t?'today':''}" title="${esc(ss.map(s=>s.title).join(', ')||'Rest')}">${DOWS[i]}<i class="${c}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i></div>`}).join('')}</div>`;
   const stk=weekStreak();
   return `<div class="stack card2" style="gap:10px"><div class="row" style="justify-content:space-between;align-items:center"><p class="h17w">${tr('This week')}</p>${stk?`<p class="streak"><i></i>${stk}-${tr('week streak')}</p>`:''}</div>
-     <p class="wkbig">${st.plannedMin!=null?`<span class="num">${fmtMin(st.doneMin)}</span><span class="mut"> ${tr('of')} ${fmtMin(st.plannedMin)}</span>`:`<span class="num">${fmtKm(st.doneKm)}</span><span class="mut"> ${tr('of')} ${fmtKm(st.plannedKm)} km</span>`}</p><div class="wkprog"><i style="width:${Math.min(100,Math.round(st.plannedKm?st.doneKm/st.plannedKm*100:0))}%"></i></div>${strip}
-     ${hasToday&&nx?`<button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="ksq" style="--sc:${sessionColour(nx)}"></i>${kindLabel(nx)}${isRun(nx.type)?' · '+fmtKm(nx.distanceKm)+' km':nx.durationMin?' · '+fmtMin(nx.durationMin):''}</div></div><span class="mut">›</span></button>`:''}
+     <p class="wkbig">${st.plannedMin!=null?`<span class="num">${fmtMin(st.doneMin)}</span><span class="mut"> ${tr('of')} ${fmtMin(st.plannedMin)}</span>`:`<span class="num">${fmtKm(st.doneKm)}</span><span class="mut"> ${tr('of')} ${fmtKm(st.plannedKm)} km</span>`}</p><div class="wkprog"><i style="width:${Math.min(100,Math.round(st.plannedKm?st.doneKm/st.plannedKm*100:0))}%"></i></div>${weekDotsHTML(Array.from({length:7},(_,i)=>addDays(st.rg[0],i)),t)}
+     ${hasToday&&nx?`<button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="pdot ${dotCls(nx)}"></i>${esc(nextMeta(nx))}</div></div><span class="mut">›</span></button>`:''}
      <div class="row" style="gap:8px"><button class="btn sm" data-act="weekOv" data-m="${st.rg[0]}">${tr('Weekly review')}</button><a class="btn sm ghost" href="#plan">${tr('Full week')}</a></div></div>`;
 }
 function vHome(){
@@ -7665,6 +7665,21 @@ const GUIDE_K={pmcWhat:['prog','pmc'],pmcWhatD:['prog','pmc'],pmcHow:['prog','pm
   durHow:['prog','dur'],curveHow:['prog','curve'],emHow:['prog','em'],aprof:['prog','aprof'],csHow:['prog','cs'],recHow:['rec','rec'],smHow:['run','sm']};
 const GUIDE_T={pmc:'Training load: fitness, fatigue and freshness',fc:'Fitness forecast',pred:'Race predictor',pb:'Best efforts',ef:'Efficiency on easy runs',dec:'Decoupling on long runs',dur:'Durability',curve:'Pace curve',em:'Effort mix',
   aprof:'Performance profile',cs:'Critical speed and reserve',rec:'Recovery score',sm:'Stride metrics and power'};
+/* the next session's detail line, without repeating its title */
+function nextMeta(nx){const t=nx.title||'',p=nx.paceMin&&nx.paceMax?nx.paceMin+'–'+nx.paceMax+'/km':'',k=isRun(nx.type)&&+nx.distanceKm&&!/\d\s*km/i.test(t)?fmtKm(nx.distanceKm)+' km':'',m=!isRun(nx.type)&&+nx.durationMin&&!/\d\s*(min|h)\b/i.test(t)?fmtMin(nx.durationMin):'';
+  return [k,p,m].filter(Boolean).join(' · ')||kindLabel(nx)}
+function adjListHTML(s,wkSess,changed){return `<div class="adjlist">
+        <button class="adjrow" data-act="adj" data-k="move" data-id="${esc(s.id)}">Move to another date</button>
+        ${wkSess.length?`<button class="adjrow" data-act="adj" data-k="swap" data-id="${esc(s.id)}">Swap with another day</button>`:''}
+        <button class="adjrow" data-act="adj" data-k="repeat" data-id="${esc(s.id)}">Repeat on another date</button>
+        ${isSupport(s)&&!reviewFor(s.id)&&s.date<=today()?`<button class="adjrow" data-act="quickDone" data-id="${esc(s.id)}">✓ ${tr('Mark as done')}</button>`:''}
+        <button class="adjrow" data-act="markRest" data-id="${esc(s.id)}">Mark as rest</button>
+        ${s.type==='quality'||s.type==='test'?`<button class="adjrow" data-act="toEasy" data-id="${esc(s.id)}">Replace with easy run</button>`:''}
+        ${s.type==='easy'&&!reviewFor(s.id)?`<button class="adjrow" data-act="toCross" data-id="${esc(s.id)}">Swap for cross-training</button>`:''}
+        ${s.event?`<button class="adjrow" data-act="evEdit" data-id="${esc(s.event.id)}">Edit or remove event</button>`:''}
+        ${s.type!=='rest'&&!reviewFor(s.id)?`<button class="adjrow" data-act="addRun" data-d="${esc(s.date)}">Swap for another workout</button>`:''}
+        ${changed||s.status!=='planned'?`<button class="adjrow" data-act="restore" data-id="${esc(s.id)}">Restore original</button>`:''}
+      </div>`}
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
@@ -7855,7 +7870,7 @@ function vDash(){
    ${missedHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}
    <div class="grid split">${todayBlock}
      <div class="panel stack"><p class="lbl">This week</p>${strip}
-       ${nx?`<div style="border-top:1px solid var(--line);padding-top:12px"><p class="lbl">Next session</p><button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="ksq" style="--sc:${sessionColour(nx)}"></i>${kindLabel(nx)}${isRun(nx.type)?' · '+fmtKm(nx.distanceKm)+' km':nx.durationMin?' · '+fmtMin(nx.durationMin):''}</div></div><span class="mut">›</span></button></div>`:''}
+       ${nx?`<div style="border-top:1px solid var(--line);padding-top:12px"><p class="lbl">Next session</p><button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="pdot ${dotCls(nx)}"></i>${esc(nextMeta(nx))}</div></div><span class="mut">›</span></button></div>`:''}
        <div class="row"><button class="btn sm" data-act="logExtra">Log unscheduled session</button><button class="btn sm ghost" data-act="logRest">Log rest day</button></div></div></div>
    <div class="grid split">${watchReadyHTML()||''}${weekSummaryHTML()}</div>
    ${det('dStats','This week in numbers',stats,false)}
@@ -8636,20 +8651,8 @@ function openDetail_P(id,refresh){
     ${s.coachNotes?`<div class="prose"><p class="lbl">Coaching notes</p><p>${esc(s.coachNotes)}</p></div>`:''}
     ${s.notes?`<div class="prose"><p class="lbl">Your notes</p><p>${esc(s.notes)}</p></div>`:''}
     ${isRun(s.type)?`<details><summary>Structured workout for your watch</summary><div class="stack" style="gap:10px">${S.sync?.apiKey?`<div class="row"><button class="btn primary sm" data-act="pushNow">Send to my watch now</button><span class="small mut">${S.sync?.push?.sent?.['tarmo-'+s.id]?'Already on your intervals.icu calendar.':'Goes to intervals.icu, then COROS or Garmin.'}</span></div>`:`<p class="small mut">Connect intervals.icu in Settings → Automatic sync to send runs to your watch automatically.</p>`}<pre class="coros" id="corosTxt">${esc(corosText(s))}</pre><p class="small mut">Recreate these steps as a structured workout: COROS Training Hub → Workouts, Garmin Connect → Training &amp; Planning → Workouts, or the TrainingPeaks workout builder. Tarmo can’t send workouts to your watch directly.</p><button class="btn sm" data-act="copy" data-src="corosTxt">Copy steps</button></div></details>`:''}
-    <div class="section"><div class="hd"><h3>Adjust</h3></div>
-      <div class="grid g2">
-        <button class="btn" data-act="adj" data-k="move" data-id="${esc(s.id)}">Move to another date</button>
-        <button class="btn" data-act="adj" data-k="swap" data-id="${esc(s.id)}" ${wkSess.length?'':'disabled'}>Swap with another day</button>
-        <button class="btn" data-act="adj" data-k="repeat" data-id="${esc(s.id)}">Repeat on another date</button>
-        ${isSupport(s)&&!reviewFor(s.id)&&s.date<=today()?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}">✓ ${tr('Mark as done')}</button>`:''}
-        <button class="btn" data-act="markRest" data-id="${esc(s.id)}">Mark as rest</button>
-        ${s.type==='quality'||s.type==='test'?`<button class="btn" data-act="toEasy" data-id="${esc(s.id)}">Replace with easy run</button>`:''}
-        ${s.type==='easy'&&!reviewFor(s.id)?`<button class="btn" data-act="toCross" data-id="${esc(s.id)}">Swap for cross-training</button>`:''}
-        ${s.event?`<button class="btn" data-act="evEdit" data-id="${esc(s.event.id)}">Edit or remove event</button>`:''}
-        ${s.type!=='rest'&&!reviewFor(s.id)?`<button class="btn" data-act="addRun" data-d="${esc(s.date)}">Swap for another workout</button>`:''}
-        <button class="btn" data-act="restore" data-id="${esc(s.id)}" ${changed||s.status!=='planned'?'':'disabled'}>Restore original</button>
-      </div><div id="adjBox"></div></div>
-    <div class="section"><div class="hd"><h3>Change history</h3></div><div id="auditBox" class="small mut">Loading…</div></div>
+    ${det('adjS',tr('Adjust this session'),adjListHTML(s,wkSess,changed),false)}<div id="adjBox"></div>
+    ${det('chist',tr('Change history'),`<div id="auditBox" class="small mut">${tr('Loading…')}</div>`,false)}
    </div>`;
   showSheet(html,refresh);
   loadAudit(id);
@@ -8724,10 +8727,10 @@ function vToday(){
       ${ci.decision?`<p class="small">Your choice: <strong>${{proceed:'Proceed as planned',modify:'Easier option',rest:'Rest day'}[ci.decision]}</strong></p>`:`<div class="row"><button class="btn" data-act="decide" data-v="proceed" data-id="${esc(s.id)}">Keep as planned</button>${s.alternative?`<button class="btn" data-act="decide" data-v="modify" data-id="${esc(s.id)}">Use the easier option</button>`:''}<button class="btn ghost" data-act="decide" data-v="rest" data-id="${esc(s.id)}">Record a rest day</button></div>`}
       ${ci.decision==='modify'?`<p><strong>Easier option:</strong> ${esc(s.alternative)}</p>`:''}
       <button class="btn sm ghost" style="align-self:flex-start" data-act="checkin" data-id="${esc(s.id)}">Edit check-in</button></div>
-      ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isSupport(s)?`<button class="btn block" data-act="quickDone" data-id="${esc(s.id)}">✓ ${tr('Mark as done, no details')}</button>`:''}${(s.exercises||[]).length?`<div class="row"><button class="btn" data-act="gymCoach" data-id="${esc(s.id)}">${COACH_ICON} ${tr('Gym coach')}</button></div>`:''}${isRun(s.type)?`<div class="row"><button class="btn" data-act="coach" data-id="${esc(s.id)}">${COACH_ICON} Voice coach</button></div>`:''}</div>`:''}`;
+      ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isRun(s.type)||(s.exercises||[]).length||isSupport(s)?`<div class="tbtns">${isRun(s.type)?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:(s.exercises||[]).length?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done, no details')}">✓ ${tr('Done')}</button>`:''}</div>`:''}</div>`:''}`;
   }else{
     action=`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
-      <div class="row" style="gap:8px">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}">${COACH_ICON} Voice coach</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}">${COACH_ICON} ${tr('Gym coach')}</button>`:''}${isSupport(s)&&s.date<=t?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}">✓ ${tr('Mark as done')}</button>`:''}<button class="btn ghost" data-act="review" data-id="${esc(s.id)}">Log without checking in</button></div></div>`;
+      <div class="tbtns">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)&&s.date<=t?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done')}">✓ ${tr('Done')}</button>`:''}<button class="btn" data-act="review" data-id="${esc(s.id)}" aria-label="${tr('Log without checking in')}">${tr('Log now')}</button></div></div>`;
   }
   const wp=s.type!=='rest'?warmupPlan(s):null;
   const hrN=isRun(s.type)&&hrRangeFor(s);
@@ -8746,7 +8749,7 @@ function vToday(){
   return `<div class="stack ${S.briefId?'':'scard'}">
     ${S.briefId?`<button class="btn sm ghost" style="align-self:flex-start" data-act="backToday">← Back to today</button>`:''}
     ${tabs}
-    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><p class="sesmeta"><span class="tag ${s.type}" style="--sc:${sessionColour(s)}">${kindLabel(s)}</span><span class="mut"> · ${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))} · Week ${s.week}</span></p>${isRun(s.type)?`<button class="btn sm tmbtn ${S.tmOn?'on':''}" data-act="tmToggle" aria-pressed="${!!S.tmOn}">${TM_ICON} Treadmill</button>`:''}</div><h1 class="sesst">${ttl(s.title)}</h1>${s.objective?`<p class="mut" style="margin-top:8px;max-width:60ch">${esc(oneLine(s.objective))}</p>`:''}</div>
+    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><p class="sesmeta"><span class="tag ${s.type}" style="--sc:${sessionColour(s)}">${kindLabel(s)}</span><span class="mut"> · ${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))} · Week ${s.week}</span></p></div><h1 class="sesst">${ttl(s.title)}</h1>${s.objective?`<p class="mut" style="margin-top:8px;max-width:60ch">${esc(oneLine(s.objective))}</p>`:''}</div>
     ${rv&&!S.briefId?action:''}
     ${keyNumbers(s)}
     ${S.tmOn?tmHTML(s):''}
