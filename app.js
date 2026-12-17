@@ -12219,6 +12219,15 @@ function tProfileHTML(){
       <p class="small">${tr('Best power in the last 12 months divided by your weight. Each is scored from 1 to 10 between an untrained rider and a world champion at that duration, using the ranges in Coggan’s power profile, so you can compare sprint, anaerobic, VO2 max and threshold with each other.')} ${R.ftp?'':tr('With no FTP set, 95% of your best 20 minutes is used.')}</p>`)}</div></div>`;
 }
 
+/* ---------- next-plan card and strip: cycling goals, not running distances ---------- */
+const NP_T={tt:'TT',sportive:'SPORTIVE',hillclimb:'HILL',roadrace:'RACE',crit:'CRIT',ftp:'FTP',fitness:'FITNESS',rseason:'SEASON'};
+const NP_ORDER=['tt','sportive','hillclimb','roadrace','crit','ftp','fitness'];
+npGoal=function(){const g=String(planMeta().goal||'').toLowerCase();if(NP_T[g])return g==='rseason'?'roadrace':g;return 'sportive'}
+npTiles=function(gk,mini){const i=NP_ORDER.indexOf(gk),a=Math.max(0,Math.min(NP_ORDER.length-3,i-1)),three=NP_ORDER.slice(a,a+3);
+  if(mini){const side=three.filter(k=>k!==gk);return `<div class="npmini" aria-hidden="true"><i>${NP_T[side[0]]}</i><i>${NP_T[side[1]]}</i><b>${NP_T[gk]}</b></div>`}
+  return `<div class="nptiles" aria-hidden="true">${three.map(k=>`<i class="${k===gk?'on':''}${NP_T[k].length>5?' long':''}">${NP_T[k]}</i>`).join('')}</div>`}
+npLine=function(){return tr('Pick an event or a fitness goal and Tarmo builds the weeks around the riding you already do.')}
+
 /* ================= Tarmo: how it works, for cyclists ================= */
 METHODS.length=0;
 METHODS.push(
