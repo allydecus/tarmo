@@ -1058,7 +1058,11 @@ body[data-pmc=ctl] .lgb:not([aria-pressed=true]):not(.lgall),body[data-pmc=atl] 
 .obbig.cy button:last-child:nth-child(3){grid-column:1/-1}
 .cyhead{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;padding:0;color:var(--fg);font:inherit;cursor:pointer;text-align:left}
 .cysw{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}.cysw:first-child{border-top:0}.cysw>span{display:flex;flex-direction:column;gap:2px}
-.swi{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;cursor:pointer;margin:0;transition:background .15s}.swi:after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.swi:checked{background:var(--ok,#2FD47A)}.swi:checked:after{left:21px}.swi:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.swi{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;cursor:pointer;margin:0;transition:background .15s}.swi:after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.swi:checked{background:var(--fg)}.swi:checked:after{left:21px;background:var(--bg)}
+.sesbtns{display:flex;gap:8px;flex-wrap:nowrap}.sesbtns .primary{flex:1;white-space:nowrap}.sesbtns .btn{white-space:nowrap}
+.sesbtns .aiico{width:50px;flex:none;padding:0;justify-content:center}
+.tmswitch{display:flex;align-items:center;gap:12px;background:var(--surf);border-radius:var(--r);padding:12px 14px;cursor:pointer}
+.tmswitch .tmi{display:flex;color:var(--mut)}.tmswitch .tmt{flex:1}.tmswitch b{display:block;font-size:15px}.tmswitch small{color:var(--mut);font-size:12.5px}.swi:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .cyprow{display:flex;width:100%;justify-content:space-between;align-items:center;padding:13px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-size:15px;cursor:pointer;text-align:left}.cyprow:first-child{border-top:0}.cyprow>span{display:inline-flex;align-items:center}
 .linkbtn.danger{color:var(--brand)}
 .pyr{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center;font-size:15px}.pyr .h{font-size:13px;color:var(--mut)}.pyr>span small{display:block;font-size:13px;color:var(--mut)}
