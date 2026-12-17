@@ -7687,9 +7687,11 @@ const NP_KM={'5k':5,'10k':10,half:21.0975,marathon:42.195}, NP_LAB={'5k':'5K','1
 function npBetween(){const cw=currentWeek(),N=planLen();return !hasPlan()||planMeta().source==='free'||cw>N}
 function npGoal(){const g=String(planMeta().goal||'').toLowerCase();if(NP_KM[g])return g;if(/sub35|10/.test(g))return '10k';
   const pr=predAt(today());if(pr){const d=pr.d;return d<7500?'5k':d<15000?'10k':d<30000?'half':'marathon'}return '10k'}
-function npTiles(gk,mini){const K=badgeKind(gk);if(mini)return `<div class="npbmini">${badgeSVG(K,false)}</div>`;
-  const o=BDG_ORDER.slice(0,4),i=Math.max(0,o.indexOf(K)),side=[o[i-1]||o[i+2],o[i+1]||o[i-2]];
-  return `<div class="npbdg"><span>${badgeSVG(side[0],true)}</span><span class="on">${badgeSVG(K,false)}</span><span>${badgeSVG(side[1],true)}</span></div>`}
+function npTiles(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini">${badgeSVG(K,false)}</div>`:npFanHTML(K)}
+/* the goal's badge at the front, two either side behind it: earned ones in colour, the rest grey */
+function npFanHTML(K){const o=BDG_ORDER,n=o.length,i=Math.max(0,o.indexOf(K)),at=d=>o[((i+d)%n+n)%n],have=new Set(badgesSaved().map(b=>b.kind));
+  const pos=[[-2,-124,84,-12,1],[-1,-68,104,-6,2],[0,0,154,0,5],[1,68,104,6,2],[2,124,84,12,1]];
+  return `<div class="npfan" aria-hidden="true">${pos.map(([d,x,sz,r,z])=>`<span${d?'':' class="on"'} style="--s:${sz}px;transform:translate(calc(-50% + ${x}px),-50%) rotate(${r}deg);z-index:${z}">${badgeSVG(at(d),d!==0&&!have.has(at(d)))}</span>`).join('')}</div>`}
 function npLine(gk){const pr=predAt(today());if(!pr)return tr('Pick a race or a fitness goal and Tarmo builds the weeks around the running you already do.');
   const t=Math.round(riegel(pr.base,pr.d,NP_KM[gk]*1000)),ent=pr.e&&pr.e.entered;
   return `${ent?tr('The time you entered points to about'):tr('Your running points to about')} <b>${esc(fmtClock(t))}</b> ${tr('for')} ${tr(gk==='half'||gk==='marathon'?'a '+NP_NAME[gk]:NP_NAME[gk])}. ${tr('A 12-week plan builds from there.')}`}
@@ -12322,9 +12324,7 @@ BDG_EM=.62;BDG_FW=700;
  document.head.insertAdjacentHTML('beforeend','<style>.bdgrow{grid-template-columns:repeat(4,1fr);gap:4px 6px}</style>')}
 badgeKind=function(g){g=String(g||'').toLowerCase();return BDG[g]?g:'fitness'};
 badgeRib=function(){return ''};
-npTiles=function(gk,mini){const K=badgeKind(gk);if(mini)return `<div class="npbmini">${badgeSVG(K,false)}</div>`;
-  const o=NP_ORDER,i=Math.max(0,o.indexOf(K)),side=[o[i-1]||o[i+2],o[i+1]||o[i-2]];
-  return `<div class="npbdg"><span>${badgeSVG(side[0],true)}</span><span class="on">${badgeSVG(K,false)}</span><span>${badgeSVG(side[1],true)}</span></div>`};
+npTiles=function(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini">${badgeSVG(K,false)}</div>`:npFanHTML(K)};
 
 /* ================= Tarmo: how it works, for cyclists ================= */
 METHODS.length=0;
