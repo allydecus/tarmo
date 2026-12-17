@@ -947,7 +947,7 @@ h3.sect{font-size:17px}
 .psq{width:11px;height:11px;border-radius:2px;background:var(--sc,var(--line))}.restday .psq{background:var(--line)}
 .pdt .t{font:600 15px/1.3 var(--body)}.pdt .m{font-size:13px;color:var(--mut);margin-top:2px}.restday .pdt .t{color:var(--mut);font-weight:400}
 .item.pday .rcol{display:flex;align-items:center;gap:10px}
-.ptick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:inline-block;position:relative;flex:none}
+.ptick{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);display:inline-block;position:relative;flex:none}
 .ptick.done{background:var(--fg);border-color:var(--fg)}.ptick.done::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .pmiss{font-size:12px;color:var(--mut)}
 .item.pday.today .d{color:var(--brand)}
@@ -1114,7 +1114,7 @@ html,body{overflow-x:clip;max-width:100%}
 .wkh2{flex-direction:row!important;justify-content:space-between;align-items:center;gap:10px}.wkh2 .wkt{min-width:0}.wkh2 .h17w{margin:0}
 .pday{padding:7px 0!important;gap:10px!important;grid-template-columns:34px 4px minmax(0,1fr) auto!important}.pday .psq{width:4px;height:auto;align-self:stretch;border-radius:2px;background:var(--sc,var(--line))}.pday.restday .psq{background:transparent}
 .pday .d{font:700 15px/1.05 var(--body)!important}.pday .d small{font-size:10.5px}.pday .pdt{min-width:0}.pday .pdt .t{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pday .pdt .m{font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pday.restday{padding:3px 0!important}.wkh2 .wkmenu summary{white-space:nowrap}.pday.restday .t{font-size:13.5px;color:var(--mut)}
-.dayrow{gap:0!important}.dayrow>.pday+.pday{border-top:0!important;padding-top:2px!important}.pday .ptick{width:18px;height:18px}.pday .ptick.done::after{left:5px;top:1px;width:4px;height:9px}
+.dayrow{gap:0!important}.dayrow>.pday+.pday{border-top:0!important;padding-top:2px!important}.pday .ptick{width:22px;height:22px}.pday .ptick.done::after{left:7px;top:3px;width:5px;height:10px}
 .pstack{gap:12px!important}.pstack>.list{margin-top:-4px}.pday{padding:6px 0!important}
 .povnext{border:1px dashed var(--line);border-radius:14px;padding:12px}.povnext p{margin:2px 0}
 .pdrow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;padding:3px 0}.pdd{font:700 15px/1.05 var(--body);text-align:center}.pdd small{display:block;font-weight:400;font-size:10.5px;color:var(--mut)}.pdd.today{color:var(--bg)!important;background:var(--fg);border-radius:10px}.pdd.today small{color:var(--bg)!important;opacity:.75}.pdd.today small{color:var(--bg)!important;opacity:.75}
@@ -1129,7 +1129,7 @@ html,body{overflow-x:clip;max-width:100%}
 /* pattern headings: the same Tarmo mark on every one; the tone shows in the colour of the big number (green going well, amber keep an eye on) */
 .icat i,.irow.good .icat i,.irow.watch .icat i,.irow.info .icat i{width:10px!important;height:10px!important;--mk:var(--brand)!important;background:linear-gradient(var(--mk),var(--mk)) 0 5px/5px 5px no-repeat,linear-gradient(var(--logog),var(--logog)) 5px 0/5px 5px no-repeat!important}
 .pgsw{display:flex;gap:6px;margin-bottom:10px}.pgsw button{border:1px solid var(--line);background:none;color:var(--mut);border-radius:99px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}.pgsw button[aria-selected=true]{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}.pgsw button:disabled{opacity:.35;cursor:default}
-.pkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0 42px;font-size:12px;color:var(--mut)}.pkey span{display:inline-flex;align-items:center;gap:5px}.pkey .ptick{width:13px;height:13px;border-width:1.5px}.pkey .ptick.done::after{left:3.5px;top:1px;width:3px;height:6px;border-width:0 1.5px 1.5px 0}
+.pkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0 42px;font-size:12px;color:var(--mut)}.pkey span{display:inline-flex;align-items:center;gap:5px}.pkey .ptick{width:13px;height:13px;border-width:1.5px;border-radius:4px}.pkey .ptick.done::after{left:3.5px;top:1px;width:3px;height:6px;border-width:0 1.5px 1.5px 0}
 #sheetin h2.libh{font-size:36px}
 .libh{font-family:var(--display);font-weight:400;font-size:36px;line-height:1.02;letter-spacing:.2px;margin:6px 0 2px}.libsub{margin:4px 0 12px;max-width:46ch}
 .wmgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 16px}.wmact{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 12px;font:inherit;font-size:14.5px;font-weight:600;color:var(--fg);cursor:pointer;text-align:left;min-height:56px}.wmact:hover{border-color:var(--mut)}.wmi{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--surf);font-weight:700;color:var(--fg)}
