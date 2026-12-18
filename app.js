@@ -7830,7 +7830,7 @@ const SKT={
  bars:p=>`<rect x="14" y="60" width="212" height="120" fill="${p.bg||SK.off}" stroke="${SK.blk}" stroke-width="3"/>`+skBars(26,72,120,64,SK.blk,p.l1)+skT(186,112,p.s||46,p.n,'a',SK.blk)+skT(186,130,10,p.unit,'mo',SK.blk,'','',2)+skT(26,154,15,p.l1,'ab',SK.blk,'start','',1)+skT(26,170,9,p.l2,'mo',SK.blk,'start','',1),
  split:p=>`<rect x="14" y="70" width="106" height="100" fill="${SK.blk}"/><rect x="120" y="70" width="106" height="100" fill="${p.c}"/>`+skT(67,128,24,p.a,'a',SK.gry)+skT(173,128,24,p.b,'a',SK.blk)+skT(67,150,10,p.sa,'mo',SK.gry,'','',2)+skT(173,150,10,p.sb,'mo',SK.blk,'','',2)+`<rect x="40" y="172" width="160" height="26" fill="${SK.blk}"/>`+skT(120,190,13,p.bar,'mo',SK.off,'','',3),
  caution:p=>{const id='skc'+(++STK_N);let h='';for(let x=14;x<260;x+=40)h+=`<path d="M${x},54 l30,0 l-30,30 l-30,0z" fill="${SK.blk}"/>`;return `<rect x="14" y="54" width="212" height="132" fill="${p.c||SK.yel}" stroke="${SK.blk}" stroke-width="4"/><clipPath id="${id}"><rect x="14" y="54" width="212" height="30"/></clipPath><g clip-path="url(#${id})">${h}</g>`+skT(120,118,22,p.l1,'ab',SK.blk,'','',6)+skT(120,148,p.s||24,p.l2,'a',SK.blk)+skT(120,172,10,p.l3,'mo',SK.blk,'','',2)},
- rx:p=>`<rect x="20" y="40" width="200" height="160" rx="6" fill="#fff" stroke="${SK.blk}" stroke-width="3"/><rect x="20" y="40" width="200" height="36" rx="6" fill="${p.c||SK.cob}"/>`+skT(32,64,12,'PASSO PHARMACY','mo','#fff','start','',2)+skT(208,64,12,'Rx','sr','#fff','end')+skT(32,104,25,p.l1,'ab',SK.blk,'start')+skT(32,132,25,p.l2,'ab',p.c||SK.cob,'start')+`<line x1="32" y1="146" x2="208" y2="146" stroke="${SK.blk}" stroke-width="1"/>`+skT(32,166,10,p.m1,'mo',SK.blk,'start','',1)+skT(32,184,10,p.m2,'mo',SK.blk,'start','',1),
+ rx:p=>`<rect x="20" y="40" width="200" height="160" rx="6" fill="#fff" stroke="${SK.blk}" stroke-width="3"/><rect x="20" y="40" width="200" height="36" rx="6" fill="${p.c||SK.cob}"/>`+skT(32,64,12,'TARMO PHARMACY','mo','#fff','start','',2)+skT(208,64,12,'Rx','sr','#fff','end')+skT(32,104,25,p.l1,'ab',SK.blk,'start')+skT(32,132,25,p.l2,'ab',p.c||SK.cob,'start')+`<line x1="32" y1="146" x2="208" y2="146" stroke="${SK.blk}" stroke-width="1"/>`+skT(32,166,10,p.m1,'mo',SK.blk,'start','',1)+skT(32,184,10,p.m2,'mo',SK.blk,'start','',1),
  odo:p=>`<rect x="10" y="74" width="220" height="92" rx="6" fill="#26282c" stroke="${SK.gry}" stroke-width="3"/>`+p.d.split('').map((d,i)=>`<rect x="${24+i*33}" y="88" width="28" height="46" rx="2" fill="${i<5?SK.off:(p.c||SK.org)}"/>`+skT(38+i*33,124,32,d,'a',SK.blk)).join('')+skT(120,156,10,p.cap,'mo',SK.gry,'','',3),
  stamp:p=>`<circle cx="120" cy="120" r="98" fill="none" stroke="${p.c}" stroke-width="6"/><circle cx="120" cy="120" r="86" fill="none" stroke="${p.c}" stroke-width="2"/>`+skRing(120,120,72,p.ring,12,p.c)+skT(120,124,p.s||30,p.word,'a',p.c,'',`transform="rotate(-12 120 120)"`,3)+`<rect x="54" y="98" width="132" height="2" fill="${p.c}" transform="rotate(-12 120 120)"/><rect x="54" y="132" width="132" height="2" fill="${p.c}" transform="rotate(-12 120 120)"/>`,
  tally:p=>{const R=skRand(p.word);let o=`<rect x="24" y="36" width="192" height="168" fill="${SK.blk}"/>`;for(let i=0;i<p.n;i++){o+=`<g transform="translate(${40+(i%4)*44},${54+Math.floor(i/4)*40})">`;for(let j=0;j<4;j++)o+=`<line x1="${j*7}" y1="0" x2="${(j*7+R()*4-2).toFixed(1)}" y2="26" stroke="${SK.off}" stroke-width="2.5" stroke-linecap="round"/>`;o+=`<line x1="-4" y1="20" x2="28" y2="4" stroke="${p.c||SK.org}" stroke-width="2.5" stroke-linecap="round"/></g>`}return o+skT(120,190,22,p.word,'ab',SK.off,'','',2)},
@@ -11818,7 +11818,33 @@ function rideZoneMin(s){const r=rideOf(s);const z=[0,0,0];if(!r)return z;for(con
 function rideKindLabel(s){return s.kind==='event'?'Event':TKIND[s.kind]||'Ride'}
 
 /* ================= Tarmo: plan builder ================= */
-const TGOALS=[['rseason','A season of races'],['sportive','Sportive or long ride'],['roadrace','Road race'],['crit','Criterium'],['tt','Time trial'],['hillclimb','Hill climb'],['ftp','Raise my FTP'],['fitness','General fitness']];
+const TGOALS=[['rseason','A season of races'],['sportive','Sportive or long ride'],['roadrace','Road race'],['crit','Criterium'],['tt','Time trial'],['hillclimb','Hill climb'],['gravel','Gravel event'],['cx','Cyclocross'],['audax','Audax or ultra-distance (200 km+)'],['multiday','Multi-day tour or bikepacking'],
+  ['ftp','Raise my FTP'],['fitness','General fitness'],['first100','First 100 km or return to riding'],['winterbase','Winter base'],['recovery','Post-event recovery'],
+  ['gstrength','Strength for cyclists (gym)'],['gpower','Power and jumps (gym)'],['gmob','Mobility'],['gcore','Core and stability']];
+const TGOAL_GROUPS=[['Events and races',['rseason','sportive','roadrace','crit','tt','hillclimb','gravel','cx','audax','multiday']],['Fitness, base and recovery',['ftp','fitness','first100','winterbase','recovery']],['Gym and mobility, no riding',['gstrength','gpower','gmob','gcore']]];
+const TGYM=['gstrength','gpower','gmob','gcore'];
+/* what each plan is built on, shown under the goal and at the start of the plan */
+const TEV={
+  rseason:'Blocks of base, build and race-specific work around your A races, with lighter weeks after races. Periodised training like this is the standard approach for racing cyclists.',
+  sportive:'Mostly steady riding with sweet spot and threshold work, and long rides that grow each block. A pyramid of mostly easy, some moderate and a little hard riding suits long events (Seiler, 2010).',
+  roadrace:'Threshold and VO2 work, then race-like efforts and long rides with hard finishes. Interval training reliably raises power at threshold and VO2 max in trained riders (Laursen and Jenkins, 2002).',
+  crit:'Short, very hard repeats and sprints on top of an aerobic base, because crits are decided by repeated surges out of corners.',
+  tt:'Long threshold intervals and race-pace efforts. Time-trial speed tracks the power you can hold for the length of the event.',
+  hillclimb:'Threshold and VO2 efforts on climbs. On a climb, watts per kilo decide the result.',
+  gravel:'Durability rides (hard efforts late in long rides) plus short, hard repeats for surges. How well power holds up after hours of riding, called durability, separates riders in long events (Maunder et al., 2021).',
+  cx:'Short, very hard repeats and sprints with full recovery, because a cyclocross race is about an hour of repeated surges. High-intensity intervals are the most time-efficient way to raise this kind of fitness (Laursen and Jenkins, 2002).',
+  audax:'Long, mostly steady rides that grow towards the distance, sweet spot for efficiency, and practice eating on the bike: 60–90 g of carbohydrate an hour for rides over 2.5 hours (Jeukendrup, 2014).',
+  multiday:'Back-to-back long rides at the weekend so your legs learn to ride on tired days, plus steady sweet spot. Training on consecutive days is the most specific preparation for stages and bikepacking.',
+  ftp:'Sweet spot and threshold intervals, with VO2 work later. Time spent near threshold is what lifts it (Laursen and Jenkins, 2002).',
+  fitness:'A balance of easy riding with one or two harder sessions a week. Mostly easy with a little hard is how endurance athletes train well and stay healthy (Seiler, 2010).',
+  first100:'Gentle, steady progress: the long ride grows each week with lighter weeks every fourth, and the harder rides stay moderate. Most of the gains for newer riders come from riding regularly and building duration.',
+  winterbase:'Steady endurance and sweet spot, mostly indoors when the weather is poor, with short sprints to keep some snap. A solid aerobic base supports the harder work later (Seiler, 2010).',
+  recovery:'Two to three weeks of short, easy rides and rest days after a big event. Muscle damage and fatigue after long, hard events take one to two weeks or more to clear, so the plan keeps everything light.',
+  gstrength:'Heavy strength training two or three times a week: squat, hinge, lunge and single-leg work. In cyclists it improves pedalling efficiency and power late in long rides (Rønnestad and Mujika, 2014).',
+  gpower:'Jumps and explosive lifts that build sprint and acceleration power, done fresh and in small doses. Most of the evidence for plyometrics comes from running and team sports; expect benefits mostly for sprints and short climbs.',
+  gmob:'Hips, back and hamstrings, to help you hold a good position for longer. The evidence for mobility work improving performance is limited; the main aims are comfort on the bike and a better range for strength work.',
+  gcore:'Trunk and hip stability. When the core tires, knee and hip movement on the bike becomes less controlled (Abt et al., 2007), so a stronger, more enduring core helps you stay steady late in rides.'};
+const TEV_GOAL=g=>TEV[g]||'';
 const TGOAL_L=Object.fromEntries(TGOALS);
 function tbDefaults(){const nm=nextMonday(), nx=nextPlanStart();return {goal:'sportive',event:'',eventName:'',weeks:12,hours:+(planMeta().hours||6),days:+(planMeta().days||4),longDay:+(planMeta().longDay||6),level:'',strength:planMeta().strength!=null?+planMeta().strength:1,start:nx&&nx>nm?nx:nm}}
 /* level from watts per kilo when known, else what the rider chose */
@@ -11838,7 +11864,9 @@ function pickRide(kinds,lvl,used,o){
 function rideHard(r){return flatSteps(r.s).reduce((a,x)=>a+(zoneOf(x).lv>=2?x[0]*zoneOf(x).lv:0),0)}
 function testRide(){const R=rider();return RIDE_BY[R.pm?'m34':R.hr?'b18':'b17']}
 /* phases: base, build, specific, then taper and race week when there's an event; every fourth week is lighter */
-function tPhases(N,hasEvent){
+function tPhases(N,hasEvent,goal){
+  if(goal==='recovery')return Array(N).fill('trans');
+  if(goal==='winterbase'){const o=[];for(let w=1;w<=N;w++)o.push(w%4===0&&w<N?'deload':'base');return o}
   const out=[], tail=hasEvent&&N>=6?2:hasEvent&&N>=3?1:0, M=N-tail;
   for(let w=1;w<=M;w++){const f=(w-1)/Math.max(1,M);out.push(w%4===0&&w<M?'deload':f<0.4?'base':f<0.75?'build':'specific')}
   if(tail===2)out.push('taper');if(tail)out.push('race');
@@ -11849,11 +11877,15 @@ const TLOAD={base:1,build:1.05,specific:1,deload:0.65,taper:0.6,race:0.45,trans:
 function keyKinds(ph,goal,w){
   const alt=w%2===0;
   if(ph==='trans')return [null,null];
+  if(goal==='first100'){if(ph==='base'||ph==='deload')return [['tempo'],null];return [alt?['tempo']:['sweetspot'],null]}
+  if(goal==='recovery')return [null,null];
+  if(goal==='winterbase'&&ph!=='deload')return [alt?['tempo']:['sweetspot'],alt?['sprints']:['torque']];
   if(ph==='base')return [alt?['tempo']:['sweetspot'],alt?['sprints']:['torque']];
   if(ph==='build')return [alt?['threshold']:['sweetspot'],alt?['vo2short']:['vo2long']];
   if(ph==='specific'){
     const G={sportive:[['sweetspot','threshold'],['vo2long']],roadrace:[['racesim','durability'],['vo2short','anaerobic']],crit:[['racesim','anaerobic'],['vo2short','sprints']],
-      tt:[['racesim','threshold'],['threshold','vo2long']],hillclimb:[['hills','racesim'],['vo2long']],ftp:[['threshold'],['vo2long','vo2short']],fitness:[['sweetspot','threshold'],['vo2short']]}[goal]||[['threshold'],['vo2long']];
+      tt:[['racesim','threshold'],['threshold','vo2long']],hillclimb:[['hills','racesim'],['vo2long']],ftp:[['threshold'],['vo2long','vo2short']],fitness:[['sweetspot','threshold'],['vo2short']],
+      gravel:[['durability','threshold'],['vo2short','anaerobic']],cx:[['anaerobic','vo2short'],['sprints','racesim']],audax:[['sweetspot','durability'],['tempo']],multiday:[['sweetspot','durability'],['tempo']]}[goal]||[['threshold'],['vo2long']];
     return [alt&&G[0][1]?[G[0][1]]:[G[0][0]],alt&&G[1][1]?[G[1][1]]:[G[1][0]]];
   }
   if(ph==='deload')return [['tempo'],['sprints']];
@@ -11869,10 +11901,10 @@ function generateRidePlan0(cfg){
   const pid='p'+rid(), start=mondayOf(cfg.startDate||cfg.start||nextMonday()), lvl=tAutoLevel(cfg);
   const SEA=cfg.goal==='rseason'?tSeason(cfg,start):null;
   const ev=!SEA&&isDate(cfg.event)&&cfg.event>start?cfg.event:'';
-  const N=SEA?SEA.N:ev?Math.max(3,Math.min(26,Math.floor(diffDays(start,ev)/7)+1)):Math.max(4,Math.min(24,+cfg.weeks||12));
+  const N=cfg.goal==='recovery'?Math.max(2,Math.min(3,+cfg.weeks||3)):SEA?SEA.N:ev?Math.max(3,Math.min(26,Math.floor(diffDays(start,ev)/7)+1)):Math.max(4,Math.min(24,+cfg.weeks||12));
   const RACES=SEA?SEA.races:ev?[{date:ev,name:cfg.eventName,pri:'A',goal:cfg.goal}]:[];
-  const P=SEA?SEA.P:tPhases(N,!!ev), used={}, weeks=[], L=+cfg.longDay===5?5:6, other=L===5?6:5;
-  const capLong={b:210,m:270,e:300}[lvl], hrs=Math.max(2,Math.min(20,+cfg.hours||6)), D=Math.max(3,Math.min(6,+cfg.days||4));
+  const P=SEA?SEA.P:tPhases(N,!!ev,cfg.goal), used={}, weeks=[], L=+cfg.longDay===5?5:6, other=L===5?6:5;
+  const capLong=cfg.goal==='audax'?{b:300,m:390,e:450}[lvl]:cfg.goal==='multiday'?{b:240,m:300,e:360}[lvl]:cfg.goal==='cx'?120:cfg.goal==='recovery'?75:{b:210,m:270,e:300}[lvl], hrs=Math.max(2,Math.min(20,+cfg.hours||6)), D=Math.max(3,Math.min(6,+cfg.days||4));
   let baseN=0;
   for(let w=1;w<=N;w++){
     const ph=P[w-1], ws=addDays(start,(w-1)*7), day=i=>addDays(ws,i), out=[];
@@ -11881,16 +11913,17 @@ function generateRidePlan0(cfg){
     const ramp=ph==='base'?Math.min(1,0.85+0.05*(baseN-1)):1, budget=hrs*60*TLOAD[ph]*ramp*(wr.some(r=>r.pri==='B')&&ph!=='race'?0.85:1);
     const [k1,k2]=keyKinds(ph,wgoal,w);
     const light=['deload','taper','race','trans'].includes(ph), kl=light&&lvl!=='b'?(lvl==='e'?'m':'b'):lvl;
-    const kmax=budget<300?Math.max(45,Math.round(budget*0.3)):null;
-    let key1=w===1||(ph==='deload'&&w%8===0)?testRide():k1?pickRide(k1,kl,used,{maxMin:light?65:kmax}):null;
-    let key2=k2?pickRide(k2,kl,used,{maxMin:light?60:kmax}):null;
+    const kmax=cfg.goal==='cx'?90:budget<300?Math.max(45,Math.round(budget*0.3)):null;
+    const pr=(k,mx)=>{if(!k)return null;if(cfg.goal==='winterbase'){const r=pickRide(k,kl,used,{maxMin:mx,indoor:true});if(r)return r}return pickRide(k,kl,used,{maxMin:mx})};
+    let key1=cfg.goal==='recovery'?null:w===1||(ph==='deload'&&w%8===0)?testRide():pr(k1,light?65:kmax);
+    let key2=pr(k2,light?60:kmax);
     if(minor||wr.some(r=>r.pri==='A'&&diffDays(ws,r.date)<=3))key2=null;
     const keys=[];
     if(key1&&!isRaceDay(day(1)))keys.push(rideSession(key1,day(1)));
     if(key2&&!isRaceDay(day(3)))keys.push(rideSession(key2,day(3)));
     /* long ride: about a third of the week, longer as the plan goes on, shorter in lighter weeks */
     const keyMin=keys.reduce((a,s)=>a+(s.durationMin||0),0);
-    let longMin=Math.min(capLong,Math.max(light?60:Math.min(90,Math.max(60,budget*0.4)),(budget-keyMin)*(D<=3?1:D===4?0.55:0.45)));
+    let longMin=Math.min(capLong,Math.max(light?60:Math.min(90,Math.max(60,budget*0.4)),(budget-keyMin)*(D<=3?1:cfg.goal==='audax'?0.75:D===4?0.55:0.45)));
     if(ph==='race')longMin=60;
     if(isRaceDay(addDays(day(L),-1)))longMin=Math.min(longMin,90);
     const lday=day(L);
@@ -11901,6 +11934,8 @@ function generateRidePlan0(cfg){
       else long=enduranceRide(longMin,lday,{long:true});
     }
     const sess=[...keys]; if(long)sess.push(long);
+    /* multi-day: a second long ride the next day, so the legs learn to ride tired */
+    if(cfg.goal==='multiday'&&long&&(ph==='build'||ph==='specific')){const d2=L===5?day(6):day(5);if(!isRaceDay(d2)&&!sess.some(x=>x.date===d2)){const b2=enduranceRide(Math.round(Math.min(capLong,long.durationMin||120)*0.75),d2,{long:true});b2.why='The second of two long days. Riding on tired legs is the most specific training for stages and bikepacking.';sess.push(b2)}}
     /* event day */
     if(SEA)wr.forEach(r=>sess.push(raceSession(r)));
     else if(ev&&ev>=ws&&ev<=addDays(ws,6))sess.push(base({type:'ride',kind:'event',date:ev,title:cfg.eventName||`${TGOAL_L[cfg.goal]||'Event'}`,durationMin:null,why:'Race or event day. Ride your own pace plan and fuel from the start.',objective:'Event day.',rideSteps:null,id:rid()}));
@@ -11911,7 +11946,7 @@ function generateRidePlan0(cfg){
     let left=budget-sess.reduce((a,s)=>a+(s.durationMin||0),0);
     extra.slice(0,Math.max(0,D-sess.length)).forEach((i,n,arr)=>{
       if(left<25)return;
-      const each=Math.max(30,Math.min(150,left/(arr.length-n)));
+      const each=Math.max(30,Math.min(cfg.goal==='cx'?90:cfg.goal==='recovery'?60:150,left/(arr.length-n)));
       const s=i===L+1||i===0||ph==='race'||ph==='trans'||isRaceDay(day(i+1))||(i===other&&L===5&&ph!=='base')?enduranceRide(Math.min(each,60),day(i),{title:'Recovery spin'}):enduranceRide(each,day(i));
       if(s.title==='Recovery spin'){s.rideSteps=[TS(Math.min(60,Math.max(30,Math.round(each/15)*15)),'R',{t:'All easy, light gear'})];s.durationMin=stepsMin(s.rideSteps);s.bf='recovery';s.why='Easy pedalling keeps you moving without adding fatigue.'}
       left-=s.durationMin; sess.push(s)});
@@ -11922,7 +11957,7 @@ function generateRidePlan0(cfg){
     for(let i=0;i<7;i++)if(!sess.some(s=>s.date===day(i))){const r=rest(day(i));r.id=rid();r.objective='No riding or gym. Recovery is part of the plan.';sess.push(r)}
     sess.sort((a,b)=>a.date.localeCompare(b.date)||(a.type==='ride'?-1:1));
     sess.forEach(s=>{s.week=w;s.original=snapshotOf(s)});
-    weeks.push({week:w,phase:TPH_L[ph],load:TLM[ph],objective:tObjective(ph,Object.assign({},cfg,{goal:wgoal}))+(wr.length?' '+wr.map(r=>`${r.pri} race: ${r.name||'race'}.`).join(' '):''),sessions:sess,updatedAt:new Date().toISOString()});
+    weeks.push({week:w,phase:TPH_L[ph],load:TLM[ph],objective:(w===1&&TEV_GOAL(cfg.goal)?TEV_GOAL(cfg.goal)+' ':'')+tObjective(ph,Object.assign({},cfg,{goal:wgoal}))+(wr.length?' '+wr.map(r=>`${r.pri} race: ${r.name||'race'}.`).join(' '):''),sessions:sess,updatedAt:new Date().toISOString()});
   }
   const lastA=SEA?SEA.A[SEA.A.length-1]:null;
   const label=cfg.name||(SEA?`${tr('Season')} ${String(lastA.date).slice(0,4)}`:ev?`${cfg.eventName||TGOAL_L[cfg.goal]}`:TGOAL_L[cfg.goal]||'Cycling plan');
@@ -12211,8 +12246,11 @@ function bpDefaults(){return tbDefaults()}
 function builderFields(){
   const b=S.bp||(S.bp=tbDefaults()), sel=(k,opts)=>`<select id="tb_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(b[k])===String(v)?'selected':''}>${esc(tr(l))}</option>`).join('')}</select>`;
   const R=rider();
+  if(TGYM.includes(b.goal))return `<div class="fg2">
+   <div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label><select id="tb_goal" data-bp="goal">${TGOAL_GROUPS.map(([h,ks])=>`<optgroup label="${esc(tr(h))}">${ks.map(k=>`<option value="${k}" ${b.goal===k?'selected':''}>${esc(tr(TGOAL_L[k]))}</option>`).join('')}</optgroup>`).join('')}</select>${TEV_GOAL(b.goal)?`<span class="hint" style="display:block;margin-bottom:8px">${esc(tr(TEV_GOAL(b.goal)))}</span>`:''}</div>
+   <div class="fld"><label for="tb_gdays">${tr('Sessions a week')}</label>${sel('gdays',[[2,'2 a week'],[3,'3 a week']])}</div><div class="fld"><label for="tb_place">${tr('Where')}</label>${sel('place',[['gym','Gym'],['home','Home, little kit']])}</div><div class="fld"><label for="tb_start">${tr('Start')}</label><input id="tb_start" type="date" data-bp="start" value="${esc(b.start||nextMonday())}"></div></div>`;
   return `<div class="fg2">
-   <div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label>${sel('goal',TGOALS)}</div>
+   <div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label><select id="tb_goal" data-bp="goal">${TGOAL_GROUPS.map(([h,ks])=>`<optgroup label="${esc(tr(h))}">${ks.map(k=>`<option value="${k}" ${b.goal===k?'selected':''}>${esc(tr(TGOAL_L[k]))}</option>`).join('')}</optgroup>`).join('')}</select>${TEV_GOAL(b.goal)?`<span class="hint" style="display:block;margin-bottom:8px">${esc(tr(TEV_GOAL(b.goal)))}</span>`:''}</div>
    ${b.goal==='rseason'?raceRowsHTML(b):`<div class="fld"><label for="tb_event">${tr('Event date')} <span class="mut">(${tr('optional')})</span></label><input id="tb_event" type="date" data-bp="event" value="${esc(b.event||'')}" min="${addDays(today(),14)}"><span class="hint">${tr('Leave blank for a plan of a set length.')}</span></div>
    ${b.event?`<div class="fld"><label for="tb_eventName">${tr('Event name')} <span class="mut">(${tr('optional')})</span></label><input id="tb_eventName" data-bp="eventName" value="${esc(b.eventName||'')}" maxlength="60"></div>`:`<div class="fld"><label for="tb_weeks">${tr('Plan length')}</label>${sel('weeks',[[8,'8 weeks'],[10,'10 weeks'],[12,'12 weeks'],[16,'16 weeks'],[20,'20 weeks']])}</div>`}`}
    <div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div>
@@ -12225,7 +12263,8 @@ function builderFields(){
 }
 function readBuilder(){
   const b=S.bp||tbDefaults(), errs=[], g=k=>{const el=$('#tb_'+k);return el?el.value:b[k]};
-  const cfg={sport:'ride',goal:g('goal')||'fitness',event:g('event')||'',eventName:(g('eventName')||'').trim(),weeks:+g('weeks')||12,hours:+g('hours')||6,days:+g('days')||4,longDay:+g('longDay')||6,level:g('level')||'',strength:+g('strength')||0,start:g('start')||nextMonday()};
+  const cfg={sport:'ride',goal:g('goal')||'fitness',event:g('event')||'',eventName:(g('eventName')||'').trim(),weeks:+g('weeks')||12,hours:+g('hours')||6,days:+g('days')||4,longDay:+g('longDay')||6,level:g('level')||'',strength:+g('strength')||0,start:g('start')||nextMonday(),gdays:+g('gdays')||2,place:g('place')||'gym'};
+  if(TGYM.includes(cfg.goal)){cfg.event='';cfg.eventName=''}
   if($('#pf_kg')||$('#kitBox'))cfg.ride=Object.assign({},(S.profile&&S.profile.ride)||{},readRideNums().o);
   cfg.startDate=mondayOf(isDate(cfg.start)?cfg.start:nextMonday());
   if(cfg.goal==='rseason'){cfg.event='';cfg.eventName='';cfg.races=cleanRaces(b.races);
@@ -12238,7 +12277,27 @@ function readBuilder(){
   if(cfg.event&&diffDays(cfg.startDate,cfg.event)>26*7)errs.push(tr('Plans can be up to 26 weeks. Choose a later start.'));
   return {cfg,errs};
 }
-function buildPlan(cfg){return cfg&&cfg.sport==='ride'?generateRidePlan(cfg):buildPlan_P(cfg)}
+function buildPlan(cfg){if(cfg&&cfg.sport==='ride'&&TGYM.includes(cfg.goal))return tGymPlan(cfg);return cfg&&cfg.sport==='ride'?generateRidePlan(cfg):buildPlan_P(cfg)}
+/* gym-only plans for riders: Passo's eight-week programmes, with the reasons rewritten for cycling; core and stability is Tarmo's own */
+const TGYM_WHY={strength:'Heavy strength work alongside riding improves pedalling efficiency and power late in long rides (Rønnestad and Mujika, 2014). Leave 1–3 reps in reserve; it should never become a grind.',
+  plyo:'Explosive jumps train the fast, forceful pushes behind sprints and short attacks. Do them fresh, land quietly, and stop when the quality drops.',
+  mob:'Mobility for the hips, back and hamstrings helps you hold your position for longer in comfort. The evidence for performance gains is limited, so treat it as maintenance.',
+  core:'A trunk that tires less keeps the knees and hips tracking well late in rides (Abt et al., 2007).'};
+function tGymPlan(cfg){
+  const c=Object.assign({},cfg,{days:+cfg.gdays===3?3:2,place:cfg.place||'gym',startDate:cfg.startDate});
+  const P=cfg.goal==='gcore'?tCorePlan(c):generateGym(c);
+  P.meta.sport='ride';P.meta.gymOnly=true;P.meta.label=cfg.name||({gstrength:'Strength for cyclists',gpower:'Power and jumps',gmob:'Mobility',gcore:'Core and stability'}[cfg.goal])+` · ${P.meta.weeks} ${tr('weeks')}`;
+  P.weeks.forEach((W,i)=>{if(i===0)W.objective=TEV_GOAL(cfg.goal)+' '+(W.objective||'');(W.sessions||[]).forEach(x=>{if(x.type==='rest')return;const t=String(x.title||'').toLowerCase();
+    x.why=x.type==='plyo'?TGYM_WHY.plyo:/mobility|stretch/.test(t)?TGYM_WHY.mob:/core/.test(t)?TGYM_WHY.core:TGYM_WHY.strength;if(x.coachNotes)x.coachNotes=String(x.coachNotes).replace(/your usual easy run/g,'an easy ride');x.original=snapshotOf(x)})});
+  return P}
+/* six weeks of core and hip stability, three short sessions a week, harder from week 3, lighter in week 4 */
+function tCorePlan(cfg){const N=6,pid='p'+rid(),days=cfg.days===3?[0,2,4]:[1,4],weeks=[];
+  for(let w=1;w<=N;w++){const ws=addDays(cfg.startDate,(w-1)*7),out=[],light=w===4;
+    days.forEach((d,k)=>{const x=coreHips(light?'short':w>=3&&k!==1?'hard':k===days.length-1?'short':'normal');x.date=addDays(ws,d);x.week=w;x.id=`${pid}-w${w}-${DOW[d]}-core${k}`;out.push(x)});
+    for(let i=0;i<7;i++)if(!out.some(x=>x.date===addDays(ws,i))){const r=rest(null);r.date=addDays(ws,i);r.week=w;r.id=`${pid}-w${w}-${DOW[i]}-rest`;out.push(r)}
+    out.sort((a,b)=>a.date.localeCompare(b.date));out.forEach(x=>{derive(x);x.original=snapshotOf(x)});
+    weeks.push({week:w,phase:light?'Deload':'Build',load:light?'deload':w>=3?'hard':'moderate',objective:light?'A lighter week: shorter sessions.':w<3?'Learn the positions: slow, controlled and breathing.':'Longer holds and harder versions, still with good form.',sessions:out,updatedAt:new Date().toISOString()})}
+  return {meta:{id:pid,goal:'gcore',label:'',weeks:N,startDate:cfg.startDate,raceDate:'',runsPerWeek:0,gymPerWeek:days.length,longDay:0,gymOnly:true,sport:'ride',place:cfg.place||'gym',createdAt:new Date().toISOString()},weeks}}
 function previewHTML(plan,cfg){
   if(!cfg||cfg.sport!=='ride')return previewHTML_P(plan,cfg);
   const W=plan.weeks, m=plan.meta, mx=Math.max(...W.map(w=>w.sessions.reduce((a,s)=>a+(s.durationMin||0),0)));
@@ -12691,9 +12750,9 @@ npLine=function(){return tr('Pick an event or a fitness goal and Tarmo builds th
 /* ---------- plan badges: Tarmo's own set, one for each cycling goal ---------- */
 BDG_EM=.62;BDG_FW=700;
 {const AMB='#F2A007',CH=BDG_CH,CRE=BDG_CRE,BLU=BDG_BLU,NAVY=BDG_NAVY,GRN=BDG_GRN;
- BDG_ORDER.splice(0,BDG_ORDER.length,'tt','sportive','hillclimb','roadrace','crit','ftp','fitness','rseason','gym');
+ BDG_ORDER.splice(0,BDG_ORDER.length,'tt','sportive','hillclimb','roadrace','crit','gravel','cx','audax','multiday','rseason','ftp','fitness','first100','winterbase','recovery','gstrength','gpower','gmob','gcore');
  Object.keys(BDG).forEach(k=>delete BDG[k]);Object.keys(BDG_NAME).forEach(k=>delete BDG_NAME[k]);
- Object.assign(BDG_NAME,{tt:'Time trial',sportive:'Sportive',hillclimb:'Hill climb',roadrace:'Road race',crit:'Criterium',ftp:'Raise my FTP',fitness:'General fitness',rseason:'Race season',gym:'Gym'});
+ Object.assign(BDG_NAME,{tt:'Time trial',sportive:'Sportive',hillclimb:'Hill climb',roadrace:'Road race',crit:'Criterium',ftp:'Raise my FTP',fitness:'General fitness',rseason:'Race season',gravel:'Gravel',cx:'Cyclocross',audax:'Audax',multiday:'Multi-day',first100:'First 100 km',winterbase:'Winter base',recovery:'Recovery',gstrength:'Strength',gpower:'Power and jumps',gmob:'Mobility',gcore:'Core and stability'});
  Object.assign(BDG,{
   tt:{shape:'M100,14L176,40L168,120Q160,158 100,186Q40,158 32,120L24,40Z',fill:CH,pat:['split',CH,AMB,CRE],big:'TT',by:88,bs:46,rib:'TIME TRIAL',ry:118,rw:130,rs:15,sq:[86,26]},
   sportive:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:BLU,pat:['hex',BLU,NAVY],big:'LONG',by:84,bs:36,rib:'SPORTIVE',ry:104,rw:130,rs:16,sq:[86,150]},
@@ -12702,14 +12761,24 @@ BDG_EM=.62;BDG_FW=700;
   crit:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:CH,pat:['check',CH,CRE],big:'CRIT',by:104,bs:40,outline:1,rib:'CRITERIUM',ry:138,rw:130,rs:15,sq:[86,34]},
   ftp:{shape:'M44,20L156,20Q170,20 170,34L170,146Q170,160 156,160L44,160Q30,160 30,146L30,34Q30,20 44,20Z',fill:CH,pat:['stripe',[CH,AMB],-35,30],big:'FTP',by:104,bs:44,outline:1,rib:'RAISE FTP',ry:138,rw:124,rs:15,sq:[86,32]},
   fitness:{shape:'M30,24L170,24L170,120L100,182L30,120Z',fill:GRN,pat:['stripe',[GRN,'#1f8f55'],0,28],big:'FIT',by:92,bs:36,outline:1,rib:'GENERAL FITNESS',ry:104,rw:160,rs:14,sq:[86,36]},
-  gym:{shape:'M100,14L161,39L186,100L161,161L100,186L39,161L14,100L39,39Z',fill:CH,pat:['rings',CH,'#3a3b40'],big:'LIFT',by:96,bs:40,rib:'GYM',ry:114,rw:110,rs:16},
+  gravel:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:'#8a6a44',pat:['stripe',['#8a6a44','#735634'],30,24],big:'DIRT',by:96,bs:40,outline:1,rib:'GRAVEL',ry:114,rw:120,rs:16},
+  cx:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#5b6b3a',pat:['stripe',['#5b6b3a','#4a5830'],45,22],big:'CX',by:98,bs:46,outline:1,rib:'CYCLOCROSS',ry:110,rw:140,rs:14},
+  audax:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:NAVY,pat:['rings',NAVY,'#2a3d6e'],big:'200+',by:96,bs:40,rib:'AUDAX',ry:114,rw:110,rs:16},
+  multiday:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:'#b8452e',pat:['stripe',['#b8452e','#9c3a26'],90,26],big:'DAYS',by:108,bs:40,outline:1,rib:'MULTI-DAY',ry:126,rw:130,rs:15},
+  first100:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:CRE,pat:['stripe',[CRE,'#e6dcc6'],-35,22],big:'100',by:98,bs:46,btc:AMB,rib:'FIRST 100 KM',ry:116,rw:140,rs:14},
+  winterbase:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:'#9fd3e8',big:'BASE',by:84,bs:40,btc:CH,rib:'WINTER BASE',ry:104,rw:140,rs:15},
+  recovery:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:'#cdbb92',big:'REST',by:108,bs:40,btc:CH,rib:'RECOVERY',ry:126,rw:124,rs:15},
+  gstrength:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:CH,pat:['rings',CH,'#3a3b40'],big:'LIFT',by:96,bs:40,rib:'STRENGTH',ry:114,rw:124,rs:16},
+  gpower:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#ffcf1a',big:'JUMP',by:98,bs:36,btc:CH,rib:'POWER',ry:110,rw:110,rs:15},
+  gmob:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:'#7a5bd6',pat:['rings','#7a5bd6','#8f74e0'],big:'FLEX',by:96,bs:40,rib:'MOBILITY',ry:114,rw:124,rs:16},
+  gcore:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:GRN,pat:['stripe',[GRN,'#1f8f55'],0,24],big:'CORE',by:104,bs:46,outline:1,rib:'STABILITY',ry:138,rw:130,rs:15},
   rseason:{star:1,fill:BDG_HI,by:118,bs:26,btc:CH,bw:56,rib:'RACE SEASON',ry:140,rw:140,rs:15,rcol:CH,rtc:BDG_HI}});
  const bp0=bdgPattern;
  bdgPattern=function(p,id){if(p&&p[0]==='check'){let s='';for(let y=0;y<10;y++)for(let x=0;x<10;x++)if((x+y)%2)s+=`<rect x="${x*20}" y="${y*20}" width="20" height="20" fill="${p[2]}"/>`;return `<g clip-path="url(#${id})"><rect width="200" height="200" fill="${p[1]}"/><g opacity=".9">${s}</g></g>`}return bp0(p,id)};
  /* Passo's three squares are its mark, so Tarmo's badges leave them off */
  bdgSquares=function(){return ''};
  document.head.insertAdjacentHTML('beforeend','<style>.bdgrow{grid-template-columns:repeat(4,1fr);gap:4px 6px}</style>')}
-badgeKind=function(g){g=String(g||'').toLowerCase();if(['gstrength','gpower','gmob','gdrills'].includes(g))return 'gym';return BDG[g]?g:'fitness'};
+badgeKind=function(g){g=String(g||'').toLowerCase();if(g==='gdrills')return 'gstrength';return BDG[g]?g:'fitness'};
 badgeRib=function(){return ''};
 npTiles=function(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini">${badgeSVG(K,false)}</div>`:npFanHTML(K)};
 
@@ -12721,7 +12790,7 @@ SKT.cog=p=>{let t='';const n=32;for(let i=0;i<n;i++){const a=i*2*Math.PI/n,a2=(i
 SKT.wheel=p=>{let sp='';for(let i=0;i<16;i++){const a=i*Math.PI/8;sp+=`<line x1="120" y1="120" x2="${(120+84*Math.cos(a)).toFixed(1)}" y2="${(120+84*Math.sin(a)).toFixed(1)}" stroke="${SK.blk}" stroke-width="1.5"/>`}
   return `<circle cx="120" cy="120" r="104" fill="${SK.blk}"/><circle cx="120" cy="120" r="90" fill="${p.c||SK.off}"/>${sp}<circle cx="120" cy="120" r="14" fill="${SK.blk}"/><rect x="26" y="98" width="188" height="44" fill="${SK.blk}"/>`+skT(120,132,p.s||30,p.big,'a',p.c||SK.off,'','',2)+skRing(120,120,97,p.ring,9,SK.gry)};
 SKT.tagT=()=>`<rect x="10" y="64" width="220" height="112" fill="${SK.blk}"/>`+skT(98,138,54,'tarmo','fi',SK.off,'','',-2)+`<path d="M204,104 a14,14 0 1,1 -12,-7" fill="none" stroke="#F2A007" stroke-width="7" stroke-linecap="round"/>`+skT(214,166,8,'RIDE CLUB','mo',SK.gry,'end','',2);
-STK_CATS.splice(0,STK_CATS.length,['firsts','Firsts'],['distance','Distance'],['power','Power'],['climbing','Climbing'],['streaks','Streaks and habits'],['time','Time and date'],['training','Training'],['odd','Oddities']);
+STK_CATS.splice(0,STK_CATS.length,['firsts','Firsts'],['distance','Distance'],['power','Power'],['climbing','Climbing'],['streaks','Streaks and habits'],['time','Time and date'],['training','Training'],['gym','Gym'],['odd','Oddities']);
 STK.splice(0,STK.length,
  ['tag','firsts','Tarmo','Free with the app','tagT',{}],
  ['dayone','firsts','First Ride','Log your first ride','card',{it:'First ride.',small:'EVERYONE STARTS SOMEWHERE',no:'Nº 001',s:46}],
@@ -12782,7 +12851,15 @@ STK.splice(0,STK.length,
  ['bangon','odd','Bang On','A ride of exactly 50.0 or 100.0 km','pill',{big:'BANG ON',small:'NOT A METRE MORE',c:SK.yel}],
  ['samesame','odd','Same Same','A ride time like 1:11:11','cal',{top:'SAME SAME',big:'1:11',sub:'HOURS · MINUTES · SECONDS',foot:'NOBODY PLANS THIS',c:SK.cob,s:56}],
  ['fuel','odd','Take With Carbs','Log fuel on a ride','rx',{l1:'TAKE WITH',l2:'CARBS',m1:'FUEL LOGGED ON A RIDE',m2:'SIDE EFFECTS: NONE',c:SK.org}],
- ['thirty','odd','Thirty Club','30 km/h average for 40 km or more','wheel',{big:'30 KM/H',s:26,ring:'AVERAGE SPEED · 40 KM OR MORE · ',c:SK.lime}]
+ ['thirty','odd','Thirty Club','30 km/h average for 40 km or more','wheel',{big:'30 KM/H',s:26,ring:'AVERAGE SPEED · 40 KM OR MORE · ',c:SK.lime}],
+ ['heavylegs','gym','Heavy Legs Club','10 strength sessions','plate',{top:'60 KG',word:'HEAVY LEGS CLUB',ring:'SQUAT · HINGE · LUNGE · SQUAT · HINGE · LUNGE ·'}],
+ ['spring','gym','Spring Loaded','5 power and jump sessions','sq',{top:'SPRING',it:'loaded',m:'coil',c:SK.pink}],
+ ['bendy','gym','Bendy','10 mobility sessions','sq',{top:'BENDY',it:'hips, back, hamstrings.',m:'flat',c:SK.ice,s:30}],
+ ['corevalues','gym','Core Values','10 core sessions','band',{word:'CORE VALUES',small:'10 CORE SESSIONS DONE',c:SK.grn,s:34}],
+ ['backtoback','training','Back to Back','Rides of 2 hours or more on two days running','rx',{l1:'BACK TO',l2:'BACK',m1:'2 LONG DAYS RUNNING',m2:'SIDE EFFECTS: SADDLE'}],
+ ['loaded','training','Loaded Up','Three rides of 3 hours or more in one week','caution',{l1:'LOADED UP',l2:'THREE BIG RIDES',l3:'3 × 3 H+ IN ONE WEEK',c:SK.org}],
+ ['winterkm','distance','Winter Miles','500 km between December and February','pill',{big:'500 KM',small:'ONE WINTER · DEC TO FEB',c:SK.ice}],
+ ['mud','training','Mud and Gravel','A full week of a gravel or cyclocross plan','topo',{big:'MUD & GRAVEL',small:'A FULL WEEK · EVERY SESSION',c:'#c8a26a',s:30,corner:'OFF ROAD'}]
 );
 Object.keys(STK_BY).forEach(k=>delete STK_BY[k]);STK.forEach(x=>STK_BY[x[0]]=x);
 stkFacts=function(){
@@ -12797,7 +12874,9 @@ stkFacts=function(){
   let run4=0,full4=false;for(const f of weeksFull){run4=f?run4+1:0;if(run4>=4)full4=true}
   const restKept=Object.values(S.weeks).some(W=>{const ss=W.sessions||[],rd=ss.filter(s=>s.type==='rest'&&isDate(s.date)).map(s=>s.date),wk=ss.filter(s=>s.type!=='rest'&&isDate(s.date));return rd.length>0&&wk.length>0&&wk.every(done)&&rd.every(d=>d<today()&&!rides.some(r=>r.date===d))});
   const HARD=['threshold','vo2long','vo2short','anaerobic','sprints','racesim','test'],kmIn=y=>rides.filter(r=>r.date.startsWith(y+'-')).reduce((x,r)=>x+(+r.distanceKm||0),0);
-  return {R,rides,runs:rides,acts:rides,km,climb,byWeek,byMonth,perDay,best,ppb,pbDates,dn,hr,full4,restKept,first:rides[0]?.date||'',p:S.profile||{},kmIn,
+  const gT=s=>String(s.title||'').toLowerCase(),isMob=s=>/mobility|stretch/.test(gT(s)),isCore=s=>/core/.test(gT(s));
+  return {gymN:dn.filter(s=>s.type==='strength'&&!isMob(s)&&!isCore(s)).length,plyoN:dn.filter(s=>s.type==='plyo').length,mobN:dn.filter(isMob).length,coreN:dn.filter(isCore).length,full1:weeksFull.some(Boolean),
+    R,rides,runs:rides,acts:rides,km,climb,byWeek,byMonth,perDay,best,ppb,pbDates,dn,hr,full4,restKept,first:rides[0]?.date||'',p:S.profile||{},kmIn,
    hard:dn.filter(s=>HARD.includes(s.kind)).map(s=>s.date),race:dn.filter(s=>s.event?.kind==='race'||s.kind==='event').map(s=>s.date),indoor:dn.filter(s=>s.indoor).map(s=>s.date)};
 };
 stkTests=function(F){const maxD=Math.max(0,...F.rides.map(r=>+r.distanceKm||0)),maxC=Math.max(0,...F.rides.map(r=>+r.elevation||0)),Rd=rider(),wkg=Rd.ftp&&Rd.kg?Rd.ftp/Rd.kg:0,kind=k=>F.dn.filter(s=>s.kind===k).length;
@@ -12810,7 +12889,12 @@ stkTests=function(F){const maxD=Math.max(0,...F.rides.map(r=>+r.distanceKm||0)),
    early:F.rides.some(r=>{const h=F.hr(r);return h!=null&&h>=3&&h<6}),night:F.rides.some(r=>{const h=F.hr(r);return h!=null&&h>=21}),sunday:F.rides.some(r=>new Date(r.date+'T12:00').getDay()===0&&+r.distanceKm>=60),allday:F.rides.some(r=>+r.durationSec>=5*3600),xmas:F.rides.some(r=>r.date.slice(5)==='12-25'),nyd:F.rides.some(r=>r.date.slice(5)==='01-01'),
    ss10:kind('sweetspot')>=10,vo2:kind('vo2long')+kind('vo2short')>=10,indoor10:F.dn.filter(s=>s.indoor).length>=10,z2:kind('endurance')>=10,plandone:badgesSaved().length>0,easier:(S.checkins||[]).some(c=>c.decision==='modify'),
    bangon:F.rides.some(r=>[50,100].some(k=>Math.abs(+r.distanceKm-k)<0.01)),samesame:F.rides.some(r=>{const s=Math.round(+r.durationSec||0),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>=1&&h<=9&&m===s%60&&m===h*11}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length)),
-   thirty:F.rides.some(r=>+r.distanceKm>=40&&+r.durationSec>0&&r.distanceKm/(r.durationSec/3600)>=30)};
+   thirty:F.rides.some(r=>+r.distanceKm>=40&&+r.durationSec>0&&r.distanceKm/(r.durationSec/3600)>=30),
+   heavylegs:F.gymN>=10,spring:F.plyoN>=5,bendy:F.mobN>=10,corevalues:F.coreN>=10,
+   backtoback:F.rides.some(a=>+a.durationSec>=7200&&F.rides.some(b=>b!==a&&+b.durationSec>=7200&&diffDays(a.date,b.date)===1)),
+   loaded:Object.values(F.rides.filter(r=>+r.durationSec>=10800).reduce((o,r)=>{const w=mondayOf(r.date);o[w]=(o[w]||0)+1;return o},{})).some(n=>n>=3),
+   winterkm:Object.values(F.rides.reduce((o,r)=>{const m=+r.date.slice(5,7),y=+r.date.slice(0,4);if(m===12||m<=2){const k=m===12?y:y-1;o[k]=(o[k]||0)+(+r.distanceKm||0)}return o},{})).some(v=>v>=500),
+   mud:['gravel','cx'].includes(((S.profile||{}).plan||{}).goal)&&F.full1};
 };
 
 /* ---------- Tarmo's monthly drops, yearly packs and secrets ---------- */
