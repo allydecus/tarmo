@@ -2011,16 +2011,20 @@ function bpStepCSS(){
   const all=BP_STEPS.slice(0,3).map(sel).join(',');
   return BP_STEPS.map((st,i)=>i<3?`.bps${i+1} #bpFields .fld:not(:has(${sel(st)})),.bps${i+1} #bpFields fieldset${i?',.bps'+(i+1)+' #bpFields>p.small':''}{display:none}`:`.bps4 #bpFields .fld:has(${all}),.bps4 #bpFields>p.small:not(:last-child){display:none}`).join('\n');
 }
+/* quick goal chips: the four road races and Fitness on one line; Fitness opens running, run + lift, gym only and mobility */
+const BP_FIT=['fitness','base','recovery','hybrid','fitrace','gstrength','gpower','gmob','gdrills'];
+function bpGoalChips(){const g=S.bp?.goal,fit=BP_FIT.includes(g);
+  const main=[['5k','5K'],['10k','10K'],['half','Half'],['marathon','Marathon'],['fitness','Fitness']], sub=[['fitness',tr('Running')],['hybrid',tr('Run + lift')],['gstrength',tr('Gym only')],['gmob',tr('Mobility')]];
+  return `<div class="bpgoals"><div class="bpg1">${main.map(([v,l])=>`<button type="button" class="${(v==='fitness'?fit:g===v)?'on':''}" data-act="bpGoal" data-v="${v}">${l}</button>`).join('')}</div>${fit?`<div class="bpg2">${sub.map(([v,l])=>`<button type="button" class="${g===v?'on':''}" data-act="bpGoal" data-v="${v}">${l}</button>`).join('')}</div>`:''}</div>`}
 function vBuilder_P(){
   if(!S.bp)S.bp=bpDefaults();
   const m=planMeta(), cw=currentWeek(), N=planLen(), n=Math.min(4,Math.max(1,S.bpStep||1));
-  const QG=[['5k','5K'],['10k','10K'],['half','Half'],['marathon','Marathon'],['fitness','Fitness'],['gstrength',tr('Gym only')]];
   return `<div class="stack bps${n}" style="max-width:760px"><style>${bpStepCSS()}</style>
    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn sm ghost" data-act="${n>1?'bpStep':'goPlan'}" data-v="${n-1}">← ${n>1?tr('Back'):tr('Back to plan')}</button><span class="small mut">${tr('Step')} ${n} ${tr('of')} 4</span></div>
    <div class="bpprog">${[1,2,3,4].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>
    <h1>${tr(BP_STEPS[n-1][0])}</h1>
    ${n===1&&hasPlan()?`<p class="mut" style="max-width:62ch">Replaces “${esc(m.label)}”${cw>=1&&cw<=N?` (week ${cw} of ${N})`:''}. Your logged runs stay.</p>`:''}
-   ${n===1?`<div class="bpgoals">${QG.map(([v,l])=>`<button type="button" class="${S.bp.goal===v?'on':''}" data-act="bpGoal" data-v="${v}">${l}</button>`).join('')}</div>`:''}
+   ${n===1?bpGoalChips():''}
    <form id="bpForm" class="panel bpform" novalidate><div id="bpFields">${builderFields()}</div>
     <p class="err" id="bpErr" hidden></p>
     ${n<4?`<button type="button" class="btn primary block" data-act="bpStep" data-v="${n+1}">${tr('Next')}: ${tr(BP_STEPS[n][0]).toLowerCase()}</button>`:`<div class="row"><button type="button" class="btn" data-act="bpPreview">Preview plan</button><button type="submit" class="btn primary" id="bpBtn" style="font-size:15px">Create plan</button></div>`}</form>
@@ -4370,6 +4374,7 @@ function vProfile(){
      <div><p class="lbl">${esc(y)}</p><div class="num">${fmtKm(Math.round(kmYr))}<small>km</small></div></div>
      <div><p class="lbl">${tr('Streak')}</p><div class="num">${streak}<small>${streak===1?tr('week'):tr('weeks')}</small></div></div></div></div></div>
    ${youWeekCardHTML()}
+   ${stickerShelfHTML()}
    ${badgeShelfHTML()}
    <div class="setmenu">
      ${link('profGo','plan','Training plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
@@ -7775,6 +7780,189 @@ function openBadges(){const c=badgeCounts(),n=BDG_ORDER.filter(k=>c[k]).length;S
    <h2>${tr('Your badges')}</h2><p class="mut" style="margin:6px 0 14px">${n} ${tr('of')} ${BDG_ORDER.length} ${tr('earned')}. ${tr('Finish a plan with at least 3 in 4 of its key sessions done to earn its badge.')}</p>
    <div class="bdggrid">${BDG_ORDER.map(k=>{const L=c[k],b=L&&L[L.length-1];
      return `<${b?`button type="button" data-act="badgeOne" data-id="${esc(b.id)}"`:'div'} class="bdgcell">${badgeSVG(k,!b,b?{rib:b.rib,year:b.year}:null)}<b>${tr(BDG_NAME[k])}${L&&L.length>1?` ×${L.length}`:''}</b><small>${b?`${tr('Earned')} ${esc(fmtDate(b.at,{month:'short',year:'numeric'}))}`:tr('To earn')}</small></${b?'button':'div'}>`}).join('')}</div>`)}
+/* ---------- stickers: small, collectable, earned for the odd and stubborn things a runner does ---------- */
+let STK_ON=true;
+const SK={blk:'#121212',off:'#efe9dc',org:'#ff5a1f',lime:'#c8f53c',cob:'#2340d8',pink:'#f2a7b8',red:'#F2A007',sand:'#d9c9a3',olv:'#5b6b3a',ice:'#b9e3f2',gry:'#8d8f95',yel:'#ffcf1a',grn:'#2fb36b'};
+const SKF={a:'font-family:Anton',ab:"font-family:'Archivo Black'",fi:"font-family:'Fira Sans';font-weight:900;font-style:italic",mo:"font-family:'Anonymous Pro',ui-monospace,monospace;font-weight:700",si:"font-family:'Crimson Text',Georgia,serif;font-weight:700;font-style:italic",sr:"font-family:'Crimson Text',Georgia,serif;font-weight:700"};
+let STK_N=0;
+function skT(x,y,s,t,f,fill,anchor,extra,ls){return `<text x="${x}" y="${y}" font-size="${s}" style="${SKF[f]};letter-spacing:${ls||0}px" fill="${fill}" text-anchor="${anchor||'middle'}" ${extra||''}>${esc(t)}</text>`}
+function skRing(cx,cy,r,t,s,fill){const id='skr'+(++STK_N);return `<path id="${id}" d="M${cx-r},${cy} a${r},${r} 0 1,1 ${2*r},0 a${r},${r} 0 1,1 ${-2*r},0" fill="none"/><text font-size="${s}" style="${SKF.mo};letter-spacing:2px" fill="${fill}"><textPath href="#${id}" textLength="${Math.round(2*Math.PI*r-4)}" lengthAdjust="spacing">${esc(t)}</textPath></text>`}
+function skRand(seed){let h=0;for(const c of String(seed))h=(h*31+c.charCodeAt(0))>>>0;return()=>{h=(h*1103515245+12345)>>>0;return (h>>>8)/16777216}}
+function skBars(x,y,w,h,col,seed){const R=skRand(seed);let o='',cx=x;while(cx<x+w-3){const bw=[1.5,2,3,4.5][Math.floor(R()*4)];o+=`<rect x="${cx.toFixed(1)}" y="${y}" width="${bw}" height="${h}" fill="${col}"/>`;cx+=bw+[1.5,2,3][Math.floor(R()*3)]}return o}
+function skTopo(cx,cy,n,col){let o='';for(let i=0;i<n;i++){const r=14+i*13,p=[];for(let a=0;a<360;a+=15){const q=a*Math.PI/180,rr=r*(1+.13*Math.sin(q*3+i*.7)+.06*Math.cos(q*5));p.push(`${(cx+rr*Math.cos(q)).toFixed(1)},${(cy+rr*.8*Math.sin(q)).toFixed(1)}`)}o+=`<polygon points="${p.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6"/>`}return o}
+function skLaurel(cx,cy,r,col,side){let o='';for(let i=0;i<7;i++){const a=(side<0?200-i*16:-20+i*16)*Math.PI/180,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a),g=a*180/Math.PI+(side<0?90:-90);o+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="5" ry="11" fill="${col}" transform="rotate(${g.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}return o}
+/* one drawing per template; p holds the words and colours */
+const SKT={
+ box:p=>`<rect x="14" y="54" width="212" height="132" fill="${SK.blk}"/><rect x="22" y="62" width="196" height="116" fill="none" stroke="${p.c}" stroke-width="2"/>`+skT(120,150,p.s||92,p.t,'ab','none',`stroke="${p.c}" stroke-width="3"`,4)+skT(120,92,15,p.top,'mo',SK.off,'','',4)+skT(120,168,9,p.bot,'mo',SK.gry,'','',1),
+ seal:p=>{const bg=p.bg||SK.off,ink=p.ink||SK.blk,core=p.core||SK.blk;let t='';for(let a=0;a<360;a+=6){const q=a*Math.PI/180,o=a%30?82:88;t+=`<line x1="${(120+76*Math.cos(q)).toFixed(1)}" y1="${(120+76*Math.sin(q)).toFixed(1)}" x2="${(120+o*Math.cos(q)).toFixed(1)}" y2="${(120+o*Math.sin(q)).toFixed(1)}" stroke="${ink}" stroke-width="${a%30?1:2.5}"/>`}
+  return `<circle cx="120" cy="120" r="104" fill="${bg}" stroke="${ink}" stroke-width="3"/><circle cx="120" cy="120" r="74" fill="${core}"/>${t}`+skRing(120,120,94,p.ring,12,ink)+skT(120,138,p.s||58,p.big,'a',SK.off,'','',1)+skT(120,160,11,p.sub,'mo',p.acc||SK.lime,'','',3)+skT(120,90,12,p.top,'mo',SK.gry,'','',4)},
+ topo:p=>{const id='skc'+(++STK_N);return `<clipPath id="${id}"><rect x="18" y="26" width="204" height="188" rx="12"/></clipPath><rect x="18" y="26" width="204" height="188" rx="12" fill="${SK.blk}"/><g clip-path="url(#${id})">${skTopo(150,96,9,p.c)}</g><rect x="18" y="148" width="204" height="66" fill="${p.c}"/>`+skT(120,190,p.s||40,p.big,'a',SK.blk,'','',1)+skT(120,206,10,p.small,'mo',SK.blk,'','',2)+skT(30,46,10,p.corner||'ELEV. GAIN','mo',p.c,'start','',2)},
+ sun:p=>`<rect x="12" y="44" width="216" height="152" fill="${SK.blk}"/>`+[SK.org,SK.org,'#ff7a3a','#ff9a5c',SK.pink,SK.pink].map((c,i)=>`<rect x="12" y="${120+i*11}" width="216" height="${7-i}" fill="${c}"/>`).join('')+`<path d="M64,120 a56,56 0 0,1 112,0Z" fill="${SK.org}"/>`+skT(120,100,44,p.big,'mo',SK.off,'','',2)+skT(120,188,24,p.word,'ab',SK.off,'','',2),
+ moon:p=>`<circle cx="120" cy="120" r="104" fill="${p.c||SK.cob}"/><circle cx="120" cy="120" r="104" fill="url(#skht)" opacity=".45"/><circle cx="132" cy="104" r="46" fill="${SK.off}"/><circle cx="150" cy="92" r="46" fill="${p.c||SK.cob}"/>`+skT(120,172,p.s||34,p.word,'fi',SK.off,'','',-1)+skRing(120,120,92,p.ring,11,SK.off),
+ crest:p=>`<path d="M120,16 L210,52 V130 Q210,192 120,226 Q30,192 30,130 V52Z" fill="${p.bg||SK.off}" stroke="${SK.blk}" stroke-width="4"/><path d="M120,30 L196,60 V130 Q196,180 120,210 Q44,180 44,130 V60Z" fill="none" stroke="${SK.blk}" stroke-width="1.5"/>`+skT(120,76,13,p.top,'mo',SK.blk,'','',3)+skT(120,118,30,p.l1,'si',SK.blk)+skT(120,150,30,p.l2,'si',SK.blk)+skLaurel(120,128,70,p.c||SK.olv,-1)+skLaurel(120,128,70,p.c||SK.olv,1),
+ bars:p=>`<rect x="14" y="60" width="212" height="120" fill="${p.bg||SK.off}" stroke="${SK.blk}" stroke-width="3"/>`+skBars(26,72,120,64,SK.blk,p.l1)+skT(186,112,p.s||46,p.n,'a',SK.blk)+skT(186,130,10,p.unit,'mo',SK.blk,'','',2)+skT(26,154,15,p.l1,'ab',SK.blk,'start','',1)+skT(26,170,9,p.l2,'mo',SK.blk,'start','',1),
+ split:p=>`<rect x="14" y="70" width="106" height="100" fill="${SK.blk}"/><rect x="120" y="70" width="106" height="100" fill="${p.c}"/>`+skT(67,128,24,p.a,'a',SK.gry)+skT(173,128,24,p.b,'a',SK.blk)+skT(67,150,10,p.sa,'mo',SK.gry,'','',2)+skT(173,150,10,p.sb,'mo',SK.blk,'','',2)+`<rect x="40" y="172" width="160" height="26" fill="${SK.blk}"/>`+skT(120,190,13,p.bar,'mo',SK.off,'','',3),
+ caution:p=>{const id='skc'+(++STK_N);let h='';for(let x=14;x<260;x+=40)h+=`<path d="M${x},54 l30,0 l-30,30 l-30,0z" fill="${SK.blk}"/>`;return `<rect x="14" y="54" width="212" height="132" fill="${p.c||SK.yel}" stroke="${SK.blk}" stroke-width="4"/><clipPath id="${id}"><rect x="14" y="54" width="212" height="30"/></clipPath><g clip-path="url(#${id})">${h}</g>`+skT(120,118,22,p.l1,'ab',SK.blk,'','',6)+skT(120,148,p.s||24,p.l2,'a',SK.blk)+skT(120,172,10,p.l3,'mo',SK.blk,'','',2)},
+ rx:p=>`<rect x="20" y="40" width="200" height="160" rx="6" fill="#fff" stroke="${SK.blk}" stroke-width="3"/><rect x="20" y="40" width="200" height="36" rx="6" fill="${p.c||SK.cob}"/>`+skT(32,64,12,'PASSO PHARMACY','mo','#fff','start','',2)+skT(208,64,12,'Rx','sr','#fff','end')+skT(32,104,25,p.l1,'ab',SK.blk,'start')+skT(32,132,25,p.l2,'ab',p.c||SK.cob,'start')+`<line x1="32" y1="146" x2="208" y2="146" stroke="${SK.blk}" stroke-width="1"/>`+skT(32,166,10,p.m1,'mo',SK.blk,'start','',1)+skT(32,184,10,p.m2,'mo',SK.blk,'start','',1),
+ odo:p=>`<rect x="10" y="74" width="220" height="92" rx="6" fill="#26282c" stroke="${SK.gry}" stroke-width="3"/>`+p.d.split('').map((d,i)=>`<rect x="${24+i*33}" y="88" width="28" height="46" rx="2" fill="${i<5?SK.off:(p.c||SK.org)}"/>`+skT(38+i*33,124,32,d,'a',SK.blk)).join('')+skT(120,156,10,p.cap,'mo',SK.gry,'','',3),
+ stamp:p=>`<circle cx="120" cy="120" r="98" fill="none" stroke="${p.c}" stroke-width="6"/><circle cx="120" cy="120" r="86" fill="none" stroke="${p.c}" stroke-width="2"/>`+skRing(120,120,72,p.ring,12,p.c)+skT(120,124,p.s||30,p.word,'a',p.c,'',`transform="rotate(-12 120 120)"`,3)+`<rect x="54" y="98" width="132" height="2" fill="${p.c}" transform="rotate(-12 120 120)"/><rect x="54" y="132" width="132" height="2" fill="${p.c}" transform="rotate(-12 120 120)"/>`,
+ tally:p=>{const R=skRand(p.word);let o=`<rect x="24" y="36" width="192" height="168" fill="${SK.blk}"/>`;for(let i=0;i<p.n;i++){o+=`<g transform="translate(${40+(i%4)*44},${54+Math.floor(i/4)*40})">`;for(let j=0;j<4;j++)o+=`<line x1="${j*7}" y1="0" x2="${(j*7+R()*4-2).toFixed(1)}" y2="26" stroke="${SK.off}" stroke-width="2.5" stroke-linecap="round"/>`;o+=`<line x1="-4" y1="20" x2="28" y2="4" stroke="${p.c||SK.org}" stroke-width="2.5" stroke-linecap="round"/></g>`}return o+skT(120,190,22,p.word,'ab',SK.off,'','',2)},
+ tomb:p=>`<path d="M30,210 V90 a90,80 0 0,1 180,0 V210Z" fill="${SK.sand}" stroke="${SK.blk}" stroke-width="3"/>`+skT(120,82,14,p.top,'mo',SK.blk,'','',2)+`<path d="M58,148 q4,-26 24,-30 l18,-4 q6,12 24,14 l28,6 q18,4 18,20 v10 h-112Z" fill="none" stroke="${SK.blk}" stroke-width="3" stroke-linejoin="round"/><line x1="58" y1="164" x2="170" y2="164" stroke="${SK.blk}" stroke-width="3"/>`+skT(120,192,22,p.word,'ab',SK.blk,'','',2),
+ peak:p=>`<rect x="16" y="30" width="208" height="180" fill="${p.bg||SK.off}" stroke="${SK.blk}" stroke-width="3"/><path d="M16,150 L70,96 L94,116 L132,62 L224,150Z" fill="${SK.blk}"/><path d="M132,62 L150,88 L136,84 L126,98 L118,82Z" fill="${p.bg||SK.off}"/>`+skT(120,190,40,p.num,'a',SK.blk,'','',3)+skT(120,52,10,p.top,'mo',SK.blk,'','',1)+skT(214,204,8,p.unit||'METRES','mo',SK.blk,'end','',2),
+ pass:p=>`<path d="M10,66 h220 v40 a14,14 0 0,0 0,28 v40 h-220 v-40 a14,14 0 0,0 0,-28Z" fill="${p.bg||SK.off}" stroke="${SK.blk}" stroke-width="3"/><line x1="168" y1="70" x2="168" y2="170" stroke="${SK.blk}" stroke-width="1.5" stroke-dasharray="4 4"/>`+skT(24,90,10,p.top,'mo',SK.blk,'start','',2)+skT(24,146,p.s||58,p.big,'a',SK.blk,'start')+skT(24,162,9,p.sub,'mo',SK.blk,'start','',1)+skBars(176,80,46,40,SK.blk,p.big)+skT(199,152,10,'ADMIT','mo',SK.blk,'','',1)+skT(199,164,10,'ONE','mo',SK.blk,'','',1),
+ pill:p=>`<rect x="12" y="70" width="216" height="100" rx="50" fill="${p.c}" stroke="${SK.blk}" stroke-width="3"/>`+skT(120,p.small?132:140,p.s||52,p.big,'a',SK.blk,'','',2)+(p.small?skT(120,154,9,p.small,'mo',SK.blk,'','',2):''),
+ grad:p=>{const id='skg'+(++STK_N);return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.c1||SK.yel}"/><stop offset=".5" stop-color="${p.c2||SK.org}"/><stop offset="1" stop-color="${p.c3||SK.red}"/></linearGradient></defs>`+skT(120,128,p.s||70,p.l1,'a',`url(#${id})`,'',`stroke="${SK.blk}" stroke-width="3" paint-order="stroke"`,2)+skT(120,182,52,p.l2,'a',`url(#${id})`,'',`stroke="${SK.blk}" stroke-width="3" paint-order="stroke"`,2)+`<rect x="40" y="194" width="160" height="20" fill="${SK.blk}"/>`+skT(120,208,10,p.small,'mo',SK.off,'','',3)},
+ sq:p=>{let m='';if(p.m==='coil'){m=`<path d="M60,170 ${Array(5).fill('q30,-14 60,0 q-30,14 -60,0 m0,-18').join(' ')}" fill="none" stroke="${SK.blk}" stroke-width="5"/>`}
+  else if(p.m==='arrow')m=`<path d="M50,170 L120,90 L190,170" fill="none" stroke="${SK.blk}" stroke-width="10" stroke-linejoin="round"/><path d="M80,170 L120,124 L160,170" fill="none" stroke="${SK.blk}" stroke-width="10" stroke-linejoin="round"/>`
+  else if(p.m==='ring')m=`<ellipse cx="120" cy="128" rx="62" ry="44" fill="none" stroke="${SK.blk}" stroke-width="10"/>`+skT(120,136,22,p.mid||'','a',SK.blk)
+  else if(p.m==='flat')m=`<path d="M48,140 H192" stroke="${SK.blk}" stroke-width="8" stroke-linecap="round"/><circle cx="120" cy="140" r="12" fill="${SK.blk}"/>`
+  return `<rect x="20" y="20" width="200" height="200" fill="${p.c}"/>${m}`+skT(120,60,p.s||30,p.top,'a',SK.blk,'','',2)+skT(120,206,24,p.it,'si',SK.blk)},
+ plate:p=>`<circle cx="120" cy="120" r="100" fill="${SK.blk}"/><circle cx="120" cy="120" r="84" fill="none" stroke="${SK.gry}" stroke-width="2"/><circle cx="120" cy="120" r="20" fill="${p.c||SK.off}"/><circle cx="120" cy="120" r="10" fill="${SK.blk}"/>`+skT(120,84,22,p.top,'a',SK.off,'','',2)+skT(120,170,13,p.word,'ab',SK.off,'','',1)+skRing(120,120,92,p.ring,9,SK.gry),
+ band:p=>`<rect x="12" y="54" width="216" height="136" fill="${SK.blk}"/><rect x="12" y="82" width="216" height="76" fill="${p.c||SK.red}"/>`+skT(120,134,p.s||40,p.word,'fi','#fff','','',-1)+`<rect x="28" y="64" width="12" height="12" fill="${SK.red}"/><rect x="44" y="64" width="12" height="12" fill="${SK.gry}"/><rect x="60" y="64" width="12" height="12" fill="${SK.gry}"/>`+skT(212,74,10,'PASSO','mo',SK.off,'end','',3)+skT(120,178,10,p.small,'mo',SK.off,'','',2),
+ cal:p=>`<rect x="40" y="26" width="160" height="188" rx="4" fill="#fff" stroke="${SK.blk}" stroke-width="3"/><rect x="40" y="26" width="160" height="44" rx="4" fill="${p.c||SK.blk}"/>`+skT(120,56,18,p.top,'mo','#fff','','',4)+skT(120,150,p.s||72,p.big,'a',SK.blk)+skT(120,176,13,p.sub,'mo',SK.blk,'','',3)+skT(120,202,9,p.foot,'mo',SK.gry,'','',2),
+ card:p=>`<rect x="20" y="70" width="200" height="100" fill="${p.c||SK.off}" stroke="${SK.blk}" stroke-width="2"/>`+skT(120,134,p.s||52,p.it,'si',SK.blk)+skT(120,158,9,p.small,'mo',SK.blk,'','',2)+skT(212,86,9,p.no||'','mo',SK.blk,'end','',1),
+ oval:p=>`<ellipse cx="120" cy="120" rx="106" ry="72" fill="${p.c||SK.olv}"/><ellipse cx="120" cy="120" rx="96" ry="62" fill="none" stroke="${SK.sand}" stroke-width="2"/>`+skT(120,124,p.s||40,p.it,'si',SK.sand)+skT(120,150,10,p.small,'mo',SK.sand,'','',2),
+ tag:()=>`<rect x="10" y="64" width="220" height="112" fill="${SK.blk}"/><path d="M0,40 C4,10 10,-4 14,6 C18,18 6,44 2,62 M6,14 C24,2 34,18 20,30 C14,34 8,32 8,28 M40,22 C30,18 28,40 40,36 C46,34 48,22 46,20 C46,30 48,40 56,36 M74,18 C64,14 60,26 70,28 C80,30 78,42 64,40 M96,18 C86,14 82,26 92,28 C102,30 100,42 86,40 M118,22 C106,22 106,40 118,38 C128,36 128,22 118,22 M128,12 C140,4 150,8 156,2" transform="translate(36,82) scale(1.08)" fill="none" stroke="${SK.off}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>`+skT(214,168,8,'RUN CLUB','mo',SK.gry,'end','',2)
+};
+const STK_CATS=[['firsts','Firsts'],['distance','Distance'],['pbs','PBs and pace'],['hills','Hills'],['streaks','Streaks and habits'],['time','Time and date'],['training','Training'],['odd','Oddities']];
+/* [id, category, name, how it is earned, template, drawing words] */
+const STK=[
+ ['tag','firsts','Tarmo','Free with the app','tag',{}],
+ ['dayone','firsts','Day One','Log your first run','card',{it:'Day One.',small:'EVERYONE STARTS SOMEWHERE',no:'Nº 001'}],
+ ['plan1','firsts','Committed','Build your first plan','band',{word:'COMMITTED',small:'FIRST PLAN BUILT',c:SK.cob}],
+ ['checkin','firsts','Checked In','Do a check-in before a session','card',{it:'Checked in.',small:'HOW ARE THE LEGS?',c:SK.ice}],
+ ['notes','firsts','Field Notes','Write a note about a run','card',{it:'Field notes.',small:'WROTE IT DOWN',c:SK.sand,s:46}],
+ ['kicks','firsts','New Kicks','Add a pair of shoes','sq',{top:'NEW KICKS',it:'fresh out the box',m:'flat',c:SK.lime}],
+ ['sync','firsts','Plugged In','Connect your watch','pill',{big:'PLUGGED IN',small:'RUNS ARRIVE ON THEIR OWN',c:SK.lime,s:46}],
+ ['firstrep','firsts','First Rep','Do your first gym session','plate',{top:'FIRST REP',word:'GYM SESSION ONE',ring:'START LIGHT · START LIGHT · START LIGHT ·',c:SK.lime}],
+ ['d10','distance','Double Digits','One run of 10 km or more','box',{t:'10K',top:'DOUBLE · DIGITS',bot:'ONE RUN · 10 KM OR MORE',c:SK.lime}],
+ ['d15','distance','Fifteen','One run of 15 km or more','seal',{big:'15K',ring:'FIFTEEN · ONE RUN · NO SHORTCUTS · KEEP GOING ·',top:'DISTANCE',sub:'IN ONE GO'}],
+ ['d20','distance','Long Run Society','One run of 20 km or more','crest',{top:'EST. KM 20',l1:'Long Run',l2:'Society'}],
+ ['d21','distance','21.1','Run a half marathon distance','pass',{top:'BOARDING · HALF',big:'21.1',sub:'KM · GATE 1 · SEAT A'}],
+ ['d30','distance','Thirty','One run of 30 km or more','grad',{l1:'THIRTY',l2:'KM',small:'ONE RUN · NO TAXI',s:62}],
+ ['d42','distance','42.2','Run a marathon distance','pass',{top:'BOARDING · FULL',big:'42.2',sub:'KM · FINAL CALL',bg:SK.yel}],
+ ['w50','distance','Big Week','50 km in one week','bars',{n:'50',unit:'KM · WEEK',l1:'BIG WEEK',l2:'50 KM IN SEVEN DAYS'}],
+ ['m100','distance','Century','100 km in one calendar month','stamp',{word:'CENTURY',ring:'100 KM · ONE CALENDAR MONTH · ',c:SK.cob,s:28}],
+ ['t188','distance','Lapped the M25','188 km in total','sq',{top:'M25',it:'lapped it.',m:'ring',mid:'188 KM',c:SK.sand}],
+ ['t344','distance','London to Paris','344 km in total','pass',{top:'LDN → PAR',big:'344',sub:'KM · ALL TIME · NO TRAIN',bg:SK.ice}],
+ ['t1000','distance','1000 KM','1,000 km in total','odo',{d:'001000',cap:'KILOMETRES · ALL TIME'}],
+ ['t2500','distance','2500 KM','2,500 km in total','odo',{d:'002500',cap:'KILOMETRES · ALL TIME',c:SK.lime}],
+ ['pb1','pbs','Personal Best','Beat one of your best times','box',{t:'PB',top:'PERSONAL · BEST',bot:'CERTIFIED · PASSO RUN DEPT.',c:SK.org}],
+ ['pb5','pbs','Serial Offender','Five personal bests','box',{t:'PB×5',s:66,top:'SERIAL · OFFENDER',bot:'FIVE PERSONAL BESTS',c:SK.pink}],
+ ['s5k25','pbs','Sub 25','5K in under 25 minutes','seal',{big:'24:59',ring:'5K · SUB 25 · INTERNATIONAL · RUN DIVISION ·',top:'MEMBER',sub:'OR QUICKER'}],
+ ['s5k20','pbs','Sub 20 Club','5K in under 20 minutes','seal',{big:'19:59',ring:'5K · SUB 20 CLUB · INTERNATIONAL · RUN DIVISION ·',top:'MEMBER',sub:'OR QUICKER',core:SK.cob}],
+ ['s10k45','pbs','Sub 45','10K in under 45 minutes','seal',{big:'44:59',ring:'10K · SUB 45 · INTERNATIONAL · RUN DIVISION ·',top:'MEMBER',sub:'OR QUICKER',bg:SK.sand}],
+ ['s10k40','pbs','Sub 40','10K in under 40 minutes','seal',{big:'39:59',ring:'10K · SUB 40 · INTERNATIONAL · RUN DIVISION ·',top:'MEMBER',sub:'OR QUICKER',core:SK.olv,acc:SK.yel}],
+ ['s10k35','pbs','The 35 Club','10K in under 35 minutes','seal',{big:'34:59',ring:'10K · THE 35 CLUB · VERY FEW MEMBERS ·',top:'MEMBER',sub:'SERIOUSLY QUICK',bg:SK.blk,ink:SK.off,core:SK.red,acc:SK.yel}],
+ ['shm90','pbs','Sub 1:30','Half marathon in under 1:30','seal',{big:'1:29',ring:'HALF MARATHON · SUB 90 · RUN DIVISION ·',top:'MEMBER',sub:'HALF MARATHON',core:SK.org,acc:SK.blk}],
+ ['mile','pbs','The Mile','Record a mile time','oval',{it:'The Mile',small:'1609.34 M · ALL OUT'}],
+ ['neg','pbs','Back Half Faster','Second half of a run quicker than the first','split',{a:'1ST',b:'2ND',sa:'EASY',sb:'FASTER',bar:'NEGATIVE SPLIT',c:SK.org}],
+ ['h150','hills','Uphill Only','150 m of climb in one run','topo',{big:'UPHILL ONLY',small:'+150 M · ONE RUN · NO LIFTS',c:SK.lime}],
+ ['h500','hills','Mountain Goat','500 m of climb in one run','topo',{big:'MOUNTAIN GOAT',small:'+500 M · ONE RUN',c:SK.org,s:34}],
+ ['h1000','hills','Vertical K','1,000 m of climb in total','peak',{num:'1000',top:'VERTICAL K · ALL TIME CLIMB',bg:SK.ice}],
+ ['h8849','hills','Summit Club','8,849 m of climb in total','peak',{num:'8849',top:'SUMMIT CLUB · ONE STEP AT A TIME'}],
+ ['hillses','hills','Reps on the Slope','Finish a hill session','sq',{top:'HILL REPS',it:'up, jog down, again.',m:'arrow',c:SK.lime,s:28}],
+ ['s7','streaks','Seven Straight','Something logged 7 days in a row','bars',{n:'7',unit:'DAYS',l1:'SEVEN STRAIGHT',l2:'SOMETHING LOGGED DAILY'}],
+ ['s30','streaks','30 Days Straight','Something logged 30 days in a row','bars',{n:'30',unit:'DAYS',l1:'NO DAYS OFF*',l2:'*REST DAYS STILL COUNT',bg:SK.yel}],
+ ['open30','streaks','30 Days In','Open Tarmo on 30 different days','tally',{n:6,word:'30 DAYS IN',c:SK.lime}],
+ ['open100','streaks','100 Days In','Open Tarmo on 100 different days','tally',{n:8,word:'100 DAYS IN'}],
+ ['year','streaks','One Year In','Still running a year after your first run','cal',{top:'ONE YEAR',big:'365',sub:'DAYS SINCE DAY ONE',foot:'STILL HERE',c:SK.olv,s:64}],
+ ['rested','streaks','Officially Rested','A plan week done with every rest day kept','stamp',{word:'RESTED',ring:'RECOVERY DEPARTMENT · APPROVED ·',c:SK.red}],
+ ['fullhouse','streaks','Full House','Every session done for 4 weeks in a row','band',{word:'FULL HOUSE',small:'4 WEEKS · EVERY SESSION',c:SK.grn}],
+ ['runs100','streaks','Ton Up','100 runs logged','stamp',{word:'TON UP',ring:'100 RUNS LOGGED · 100 RUNS LOGGED · ',c:SK.olv}],
+ ['double','streaks','Twice Daily','Two runs in one day','rx',{l1:'TAKE TWICE',l2:'DAILY',m1:'2 RUNS · 1 DAY',m2:'SIDE EFFECTS: HUNGER'}],
+ ['early','time','Early Doors','A run that starts before 6am','sun',{big:'05:47',word:'EARLY DOORS'}],
+ ['night','time','Night Shift','A run that starts after 9pm','moon',{word:'night shift',ring:'AFTER HOURS · AFTER 9PM · LIGHTS ON ·'}],
+ ['sat','time','Sat 09:00','A 5K on a Saturday morning','cal',{top:'SATURDAY',big:'09',sub:'AM · 5K',foot:'BEFORE THE FRY-UP'}],
+ ['xmas','time','Christmas Day','A run on Christmas Day','card',{it:'25 December.',small:'RAN BEFORE THE ROAST',c:SK.red,s:40}],
+ ['nyd','time','New Year','A run on New Year’s Day','card',{it:'1 January.',small:'NEW YEAR · SAME LEGS',c:SK.ice,s:44}],
+ ['plyo5','training','Spring Loaded','5 plyometrics sessions','sq',{top:'SPRING',it:'loaded',m:'coil',c:SK.pink}],
+ ['gym10','training','Heavy Legs Club','10 gym sessions','plate',{top:'20 KG',word:'HEAVY LEGS CLUB',ring:'DO NOT SKIP · DO NOT SKIP · DO NOT SKIP ·'}],
+ ['plandone','training','Plan Complete','Finish a whole plan','band',{word:'COMPLETE',small:'EVERY WEEK. NO SHORTCUTS.'}],
+ ['q10','training','On the Clock','10 hard sessions done','caution',{l1:'WARNING',l2:'ON THE CLOCK',l3:'10 HARD SESSIONS DONE',c:SK.org}],
+ ['easy10','training','Easy Means Easy','10 easy runs done','sq',{top:'EASY',it:'means easy.',m:'flat',c:SK.ice}],
+ ['race','training','Race Day','Log a race','box',{t:'RACE',s:80,top:'START · LINE',bot:'A RACE LOGGED · BIB ON',c:SK.yel}],
+ ['easier','training','Listened','Take the easier option after a check-in','stamp',{word:'LISTENED',ring:'TOOK THE EASIER OPTION · SMART · ',c:SK.olv,s:26}],
+ ['retired','odd','Retired','Shoes past 500 km','tomb',{top:'IN LOVING MEMORY',word:'500 KM'}],
+ ['bangon','odd','Bang On','A run of exactly 5.00 or 10.00 km','pill',{big:'BANG ON',small:'NOT A METRE MORE',c:SK.yel}],
+ ['samesame','odd','Same Same','A run time like 25:25','cal',{top:'SAME SAME',big:'25:25',sub:'MINUTES · SECONDS',foot:'NOBODY PLANS THIS',c:SK.cob,s:52}],
+ ['fuel','odd','Take With Carbs','Log fuel on a run','rx',{l1:'TAKE WITH',l2:'CARBS',m1:'FUEL LOGGED ON A RUN',m2:'SIDE EFFECTS: NONE',c:SK.org}]
+];
+const STK_BY=Object.fromEntries(STK.map(x=>[x[0],x]));
+function stickerSVG(id,locked){const x=STK_BY[id];if(!x)return '';return `<svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true" focusable="false"><g filter="url(#${locked?'sklock':'skcut'})">${SKT[x[4]](x[5])}</g>${locked?skT(120,138,46,'?','a','var(--sklq)'):''}</svg>`}
+/* the shared filters: a white die-cut edge with a soft shadow, and a dark shape for ones still to earn */
+function stkDefs(){if(document.getElementById('skdefs'))return;document.body.insertAdjacentHTML('beforeend',`<svg id="skdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="skht" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.6" fill="#000"/></pattern>
+<filter id="skcut" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="6" result="d"/><feFlood flood-color="#f7f5f0"/><feComposite in2="d" operator="in" result="w"/><feGaussianBlur in="d" stdDeviation="4" result="b"/><feOffset dy="4" in="b" result="o"/><feFlood flood-color="rgba(0,0,0,.45)"/><feComposite in2="o" operator="in" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sklock" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="6" result="d"/><feFlood class="skl1"/><feComposite in2="d" operator="in" result="w"/><feFlood class="skl2"/><feComposite in2="SourceAlpha" operator="in" result="s"/><feMerge><feMergeNode in="w"/><feMergeNode in="s"/></feMerge></filter></defs></svg>`)}
+/* ---------- what has been earned ---------- */
+function stkFacts(){
+  const R=S.reviews.filter(r=>isDate(r.date)&&(r.completion?doneish(r.completion):true)), runs=R.filter(r=>isRun(r.type||'run')&&+r.distanceKm>0).sort((a,b)=>a.date.localeCompare(b.date));
+  const km=runs.reduce((a,r)=>a+(+r.distanceKm||0),0), climb=runs.reduce((a,r)=>a+(+r.elevation||0),0);
+  const byWeek={},byMonth={},perDay={};for(const r of runs){const w=mondayOf(r.date);byWeek[w]=(byWeek[w]||0)+(+r.distanceKm||0);byMonth[r.date.slice(0,7)]=(byMonth[r.date.slice(0,7)]||0)+(+r.distanceKm||0);perDay[r.date]=(perDay[r.date]||0)+1}
+  const days=[...new Set(R.map(r=>r.date))].sort();let st=0,best=0,prev='';for(const d of days){st=prev&&addDays(prev,1)===d?st+1:1;best=Math.max(best,st);prev=d}
+  const eff=pbEffortsRaw().filter(e=>!e.profile&&e.d>=1000).sort((a,b)=>String(a.date).localeCompare(String(b.date))), bestAt={};let pbs=0;
+  for(const e of eff){const b=bestAt[e.d];if(b!=null&&e.sec<b)pbs++;if(b==null||e.sec<b)bestAt[e.d]=e.sec}
+  const sess=Object.values(S.weeks).flatMap(W=>(W.sessions||[]).map(s=>Object.assign({wk:W.week},s))), done=s=>{const r=reviewFor(s.id);return !!(r&&doneish(r.completion))};
+  const dn=sess.filter(s=>s.type!=='rest'&&done(s)), hr=r=>{const m=/^(\d{1,2}):/.exec(String(r.startTime||''));return m?+m[1]:null};
+  const weeksFull=Object.values(S.weeks).sort((a,b)=>a.week-b.week).map(W=>{const ss=(W.sessions||[]).filter(s=>s.type!=='rest'&&isDate(s.date));return ss.length>0&&ss.every(done)&&ss.every(s=>s.date<=today())});
+  let run4=0,full4=false;for(const f of weeksFull){run4=f?run4+1:0;if(run4>=4)full4=true}
+  const restKept=Object.values(S.weeks).some(W=>{const ss=W.sessions||[],rd=ss.filter(s=>s.type==='rest'&&isDate(s.date)).map(s=>s.date),wk=ss.filter(s=>s.type!=='rest'&&isDate(s.date));return rd.length>0&&wk.length>0&&wk.every(done)&&rd.every(d=>d<today()&&!runs.some(r=>r.date===d))});
+  const gym=R.filter(r=>['strength','gym'].includes(r.type)||r.gym).length, plyo=R.filter(r=>r.type==='plyo'||r.plyo).length;
+  const first=runs[0]?.date||'';
+  const p=S.profile||{};
+  return {R,runs,km,climb,byWeek,byMonth,perDay,best,bestAt,pbs,sess,dn,hr,full4,restKept,gym,plyo,first,p};
+}
+function stkTests(F){const T=t=>!!t, maxRun=Math.max(0,...F.runs.map(r=>+r.distanceKm||0)), maxClimb=Math.max(0,...F.runs.map(r=>+r.elevation||0)), B=F.bestAt;
+  const sub=(D,s)=>B[D]!=null&&B[D]<s;
+  return {tag:true,dayone:F.runs.length>0,plan1:plansBuilt()>0,checkin:(S.checkins||[]).length>0,notes:F.R.some(r=>String(r.notes||r.reflection||'').trim().length>3),kicks:shoes().length>0,sync:!!S.sync?.apiKey,firstrep:F.gym>0,
+   d10:maxRun>=10,d15:maxRun>=15,d20:maxRun>=20,d21:maxRun>=21.0975*0.99,d30:maxRun>=30,d42:maxRun>=42.195*0.99,w50:Object.values(F.byWeek).some(v=>v>=50),m100:Object.values(F.byMonth).some(v=>v>=100),t188:F.km>=188,t344:F.km>=344,t1000:F.km>=1000,t2500:F.km>=2500,
+   pb1:F.pbs>=1,pb5:F.pbs>=5,s5k25:sub(5000,1500),s5k20:sub(5000,1200),s10k45:sub(10000,2700),s10k40:sub(10000,2400),s10k35:sub(10000,2100),shm90:sub(21098,5400),mile:B[1609]!=null,
+   neg:F.runs.some(r=>{const sp=(Array.isArray(r.splits)?r.splits:[]).map(x=>typeof x==='number'?x:+(x&&(x.sec||x.s||x.t||x.time)||0)).filter(x=>x>0).slice(0,-1);if(sp.length<4)return false;const h=Math.floor(sp.length/2),a=sp.slice(0,h).reduce((x,y)=>x+y,0)/h,b=sp.slice(sp.length-h).reduce((x,y)=>x+y,0)/h;return b<a*0.99}),
+   h150:maxClimb>=150,h500:maxClimb>=500,h1000:F.climb>=1000,h8849:F.climb>=8849,hillses:F.dn.some(s=>sessionKind(s)==='hills'),
+   s7:F.best>=7,s30:F.best>=30,open30:(+F.p.openDays||0)>=30,open100:(+F.p.openDays||0)>=100,year:!!F.first&&diffDays(F.first,today())>=365&&F.runs.some(r=>r.date>=addDays(today(),-30)),
+   rested:F.restKept,fullhouse:F.full4,runs100:F.runs.length>=100,double:Object.values(F.perDay).some(n=>n>=2),
+   early:F.runs.some(r=>{const h=F.hr(r);return h!=null&&h>=3&&h<6}),night:F.runs.some(r=>{const h=F.hr(r);return h!=null&&h>=21}),
+   sat:F.runs.some(r=>new Date(r.date+'T12:00').getDay()===6&&+r.distanceKm>=4.9&&+r.distanceKm<=5.4&&(F.hr(r)==null||F.hr(r)<11)),xmas:F.runs.some(r=>r.date.slice(5)==='12-25'),nyd:F.runs.some(r=>r.date.slice(5)==='01-01'),
+   plyo5:F.plyo>=5,gym10:F.gym>=10,plandone:badgesSaved().length>0,q10:F.dn.filter(s=>isKeySess(s)).length>=10,easy10:F.dn.filter(s=>s.type==='easy').length>=10,race:F.dn.some(s=>s.event?.kind==='race'),easier:(S.checkins||[]).some(c=>c.decision==='modify'),
+   retired:shoes().some(sh=>shoeKm(sh)>=500),bangon:F.runs.some(r=>[5,10].some(k=>Math.abs(+r.distanceKm-k)<0.005)),samesame:F.runs.some(r=>{const s=Math.round(+r.durationSec||0),m=Math.floor(s/60);return s>=600&&s<3600&&m===s%60}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length))};
+}
+const stkSaved=()=>Object.assign({},S.profile?.stickers||{});
+let STK_BUSY=false;
+async function stkTick(){if(!STK_ON||STK_BUSY||S.readonly||!S.profile)return;
+  const t=today(),have=stkSaved(),p=S.profile,ch={};let F;try{F=stkFacts()}catch(e){return}
+  const ok=stkTests(F),fresh=STK.map(x=>x[0]).filter(id=>ok[id]&&!have[id]);
+  if(p.lastOpen!==t){ch.lastOpen=t;ch.openDays=Math.max((+p.openDays||0)+1,new Set(F.R.map(r=>r.date)).size)}
+  if(!fresh.length&&!ch.lastOpen)return;
+  for(const id of fresh)have[id]=t;
+  STK_BUSY=true;try{await save(S.refs.profile,Object.assign(clone(S.profile),ch,fresh.length?{stickers:have}:{},{updatedAt:new Date().toISOString()}));if(fresh.length){S.stkNew=fresh;setTimeout(stkToast,600)}}catch(e){}finally{STK_BUSY=false}
+}
+/* a quiet note that never covers what you are doing; tap it for the sticker itself */
+function stkToast(){const L=(S.stkNew||[]).filter(id=>STK_BY[id]);if(!L.length)return;const t=$('#toast');if(!t)return;
+  toast(L.length===1?`${tr('New sticker')}: ${tr(STK_BY[L[0]][2])}`:`${L.length} ${tr('new stickers')}`);const b=document.createElement('button');b.className='tundo';b.textContent=tr('See');b.onclick=()=>{t.hidden=true;openStkNew()};t.appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6500)}
+function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>STK_BY[id]).sort((a,b)=>String(h[b]).localeCompare(String(h[a]))||(a==='tag')-(b==='tag')||STK.findIndex(x=>x[0]===a)-STK.findIndex(x=>x[0]===b))}
+/* stuck on at angles, overlapping, like stickers on a laptop lid; the same sticker always lands in the same place */
+function stkLid(ids,w){const n=ids.length,cols=n>8?6:Math.max(3,Math.min(5,n)),cw=(w-20)/cols;
+  return ids.map((id,i)=>{const R=skRand(id),x=Math.round(i%cols*cw-6+R()*10),y=Math.round(Math.floor(i/cols)*84+R()*14),r=Math.round(R()*30-15),sz=Math.round(cw*1.45+R()*10);return `<span style="left:${x}px;top:${y}px;width:${sz}px;transform:rotate(${r}deg);z-index:${1+Math.floor(R()*20)}">${stickerSVG(id)}</span>`}).join('')}
+function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&STK_BY[ids[0]];
+  return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('of')+' '+STK.length)}"><span class="bdghd"><b>${tr('Stickers')}</b><span class="mut">${n} ${tr('of')} ${STK.length} ›</span></span>
+   <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span>${last?`<span class="small mut stklast">${tr('Latest')}: <b>${esc(tr(last[2]))}</b> · ${esc(tr(last[3]).toLowerCase())}</span>`:''}</button>`}
+function stkCell(x,h){const got=!!h[x[0]];return `<${got?`button type="button" data-act="stkOne" data-id="${x[0]}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(x[0],!got)}<b>${esc(got?tr(x[2]):tr('Locked'))}</b><small>${esc(got?fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}):tr(x[3]))}</small></${got?'button':'div'}>`}
+function openStickers(cat){stkDefs();const h=stkSaved(),n=STK.filter(x=>h[x[0]]).length,c=cat||S.stkCat||'all';S.stkCat=c;S.sheetKind='stickers';
+  showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+   <h2>${tr('Your stickers')}</h2><p class="mut" style="margin:4px 0 10px">${n} ${tr('of')} ${STK.length} ${tr('collected')}. ${tr('Locked ones show how to get them.')}</p>
+   <div class="stkchips">${[['all','All'],...STK_CATS].map(([k,l])=>`<button type="button" class="${c===k?'on':''}" data-act="stkCat" data-v="${k}">${tr(l)}</button>`).join('')}</div>
+   ${STK_CATS.filter(([k])=>c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}`)}
+function openStkOne(id,fresh){stkDefs();const x=STK_BY[id],h=stkSaved();if(!x)return;S.sheetKind='stkone';
+  showSheet(`<div class="bar"><span class="lbl">${tr(fresh?'New sticker':'Sticker')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+   <div class="stkbig">${stickerSVG(id)}</div><h2 style="text-align:center">${esc(tr(x[2]))}</h2>
+   <p class="mut" style="text-align:center;margin:6px auto 18px">${esc(tr(x[3]))}.${h[id]?' '+esc(fmtDate(h[id],{day:'numeric',month:'short',year:'numeric'}))+'.':''}</p>
+   <button class="btn block" data-act="stickers">${tr('See all your stickers')}</button>`)}
+function openStkNew(){const L=(S.stkNew||[]).filter(id=>STK_BY[id]);S.stkNew=null;if(!L.length)return;if(L.length===1)return openStkOne(L[0],true);stkDefs();S.sheetKind='stknew';
+  const show=L.slice(0,6);
+  showSheet(`<div class="bar"><span class="lbl">${tr('New stickers')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+   <div class="stklid stknewlid" style="height:${show.length>3?250:150}px">${stkLid(show,330)}</div>
+   <h2 style="text-align:center">${L.length} ${tr('new stickers')}</h2><p class="mut" style="text-align:center;margin:6px 0 16px">${L.slice(0,4).map(id=>esc(tr(STK_BY[id][2]))).join(' · ')}${L.length>4?' …':''}</p>
+   <button class="btn primary block" data-act="stickers">${tr('See them in your book')}</button>`)}
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
@@ -7790,7 +7978,7 @@ function route(){if(location.hash==='#week'){history.replaceState(null,'','#toda
   document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!inMap(e))e.preventDefault()},{passive:false});
   document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inMap(e))e.preventDefault()},{passive:false});
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()})})();
-function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);
+function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -11017,7 +11205,7 @@ const ACT={
   hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
-  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}document.querySelectorAll('.bpgoals button').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
+  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
   applySugg:el=>applySugg(el.dataset.k,el.dataset.id),
   export:el=>doExport(el.dataset.k),
@@ -11109,7 +11297,7 @@ const ACT={
   addRun:el=>openAddRun(el.dataset.d||today()),libTile:el=>openLibTile(el.dataset.k,el.dataset.d||S.lib?.date),libBack:()=>openAddRun(S.lib?.date),
   libView:el=>{S.lib.view=el.dataset.v;openLibTile(S.lib.tile);const si=$('#sheetin');if(si)si.scrollTop=0},libFilt:()=>{S.lib.filt=!S.lib.filt;openLibTile(S.lib.tile)},tmView:el=>tmView(el),libLoc:el=>{S.lib.loc=el.dataset.v;openLibTile(S.lib.tile)},libTime:el=>{S.lib.time=+el.dataset.v;openLibTile(S.lib.tile)},libLv:el=>{S.lib.lv=+el.dataset.v;openLibTile(S.lib.tile)},
   libPick:el=>openLibPick(el.dataset.i),libSwap:()=>libSave('swap'),
-  badges:()=>openBadges(),badgeOne:el=>{const b=badgesSaved().find(x=>x.id===el.dataset.id);if(b)openBadge(b)},
+  stickers:()=>openStickers(),stkCat:el=>openStickers(el.dataset.v),stkOne:el=>openStkOne(el.dataset.id),badges:()=>openBadges(),badgeOne:el=>{const b=badgesSaved().find(x=>x.id===el.dataset.id);if(b)openBadge(b)},
   buildNew:()=>{S.bp=null;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
   goPlan:()=>{location.hash='#plan'},
   bpPreview:()=>{const er=$('#bpErr')||$('#setupErr');const {cfg,errs}=readBuilder();if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}er.hidden=true;S.bpPreview=previewHTML(buildPlan(cfg),cfg);const pv=$('#bpPrev');pv.innerHTML=S.bpPreview;pv.scrollIntoView({behavior:'smooth',block:'start'})},
@@ -11167,7 +11355,7 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
-  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
+  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
   if(t.dataset&&t.dataset.bplike&&S.bp){const L=new Set(S.bp.likes||[]);if(t.checked)L.add(t.dataset.bplike);else L.delete(t.dataset.bplike);S.bp.likes=[...L];S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML=''}
   if(t.dataset&&t.dataset.bpcheck&&S.bp){S.bp[t.dataset.bpcheck]=t.checked;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';const bf=$('#bpFields');if(bf)bf.innerHTML=builderFields()}
@@ -12325,6 +12513,9 @@ BDG_EM=.62;BDG_FW=700;
 badgeKind=function(g){g=String(g||'').toLowerCase();return BDG[g]?g:'fitness'};
 badgeRib=function(){return ''};
 npTiles=function(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini">${badgeSVG(K,false)}</div>`:npFanHTML(K)};
+
+/* stickers are drawn for running; Tarmo will get its own cycling set, so they stay off here for now */
+STK_ON=false;
 
 /* ================= Tarmo: how it works, for cyclists ================= */
 METHODS.length=0;
