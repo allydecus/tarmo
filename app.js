@@ -7889,11 +7889,77 @@ const STK=[
  ['fuel','odd','Take With Carbs','Log fuel on a run','rx',{l1:'TAKE WITH',l2:'CARBS',m1:'FUEL LOGGED ON A RUN',m2:'SIDE EFFECTS: NONE',c:SK.org}]
 ];
 const STK_BY=Object.fromEntries(STK.map(x=>[x[0],x]));
-function stickerSVG(id,locked){const x=STK_BY[id];if(!x)return '';return `<svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true" focusable="false"><g filter="url(#${locked?'sklock':'skcut'})">${SKT[x[4]](x[5])}</g>${locked?skT(120,138,46,'?','a','var(--sklq)'):''}</svg>`}
+function stickerSVG(id,locked){const x=stkDef(id);if(!x)return '';return `<svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true" focusable="false"><g filter="url(#${locked?'sklock':'skcut'})">${SKT[x[4]](x[5])}</g>${locked?skT(120,138,46,'?','a','var(--sklq)'):''}</svg>`}
 /* the shared filters: a white die-cut edge with a soft shadow, and a dark shape for ones still to earn */
 function stkDefs(){if(document.getElementById('skdefs'))return;document.body.insertAdjacentHTML('beforeend',`<svg id="skdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="skht" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.6" fill="#000"/></pattern>
 <filter id="skcut" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="6" result="d"/><feFlood flood-color="#f7f5f0"/><feComposite in2="d" operator="in" result="w"/><feGaussianBlur in="d" stdDeviation="4" result="b"/><feOffset dy="4" in="b" result="o"/><feFlood flood-color="rgba(0,0,0,.45)"/><feComposite in2="o" operator="in" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="sklock" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="6" result="d"/><feFlood class="skl1"/><feComposite in2="d" operator="in" result="w"/><feFlood class="skl2"/><feComposite in2="SourceAlpha" operator="in" result="s"/><feMerge><feMergeNode in="w"/><feMergeNode in="s"/></feMerge></filter></defs></svg>`)}
+/* ---------- monthly drops, yearly packs and secret stickers: new ones to collect after the core 60 ----------
+   A monthly sticker can only be earned in its month, and a yearly one in its year (with a week's grace for late syncs).
+   Their ids carry the date: m2026-12, y2027-y500. */
+const STK_GRACE=7;
+const stkYY=y=>String(y).slice(2);
+const stkBlocks=ym=>[[1,7],[8,14],[15,21],[22,28]].map(([a,b])=>[`${ym}-${String(a).padStart(2,'0')}`,`${ym}-${String(b).padStart(2,'0')}`]);
+const stkLastMon=(y,m)=>{let d=new Date(Date.UTC(y,m,0));while(d.getUTCDay()!==1)d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)};
+const stkIn=(A,ym)=>A.filter(a=>a.date.startsWith(ym));
+const stkDays=(A,a,b)=>new Set(A.filter(x=>x.date>=a&&x.date<=b).map(x=>x.date)).size;
+/* [name, how, template, words for year y, progress (facts, 'YYYY-MM', y) → [have, need]] */
+let STK_MON=[
+ ['Cold Start','12 runs in January','stamp',y=>({word:'COLD START',ring:`JANUARY ${y} · 12 RUNS · `,c:SK.cob,s:24}),(F,ym)=>[stkIn(F.acts,ym).length,12]],
+ ['Short Month','100 km in February','cal',y=>({top:`FEB ${y}`,big:'100',sub:'KM · ONE MONTH',foot:'SHORT MONTH',c:SK.pink,s:64}),(F,ym)=>[Math.floor(stkIn(F.acts,ym).reduce((a,x)=>a+(+x.distanceKm||0),0)),100]],
+ ['March On','A run in each week of March (1–7, 8–14, 15–21, 22–28)','band',y=>({word:'MARCH ON',small:`MARCH ${y} · EVERY WEEK`,c:SK.grn}),(F,ym)=>[stkBlocks(ym).filter(([a,b])=>stkDays(F.acts,a,b)>0).length,4]],
+ ['April Showers','10 runs in April','moon',y=>({word:'showers',ring:`APRIL ${y} · TEN RUNS · `,c:'#3f6ea8'}),(F,ym)=>[stkIn(F.acts,ym).length,10]],
+ ['Mayday','4 hard sessions in May','caution',y=>({l1:'MAYDAY',l2:'FOUR HARD SESSIONS',l3:`MAY ${y}`,s:22}),(F,ym)=>[F.hard.filter(d=>d.startsWith(ym)).length,4]],
+ ['Longest Day','A run between 20 and 22 June','cal',y=>({top:`JUNE ${y}`,big:'21',sub:'THE LONGEST DAY',foot:'A RUN 20–22 JUNE',c:SK.org}),(F,ym)=>[Math.min(1,stkDays(F.acts,ym+'-20',ym+'-22')),1]],
+ ['Summer Miles','80 km in July','pill',y=>({big:'80 KM',small:`JULY ${y} · SUMMER MILES`,c:SK.yel}),(F,ym)=>[Math.floor(stkIn(F.acts,ym).reduce((a,x)=>a+(+x.distanceKm||0),0)),80]],
+ ['Bank Holiday','A run on the August bank holiday','card',y=>({it:'Bank holiday.',small:`AUGUST ${y} · STILL RAN`,c:SK.sand,s:40}),(F,ym,y)=>{const d=stkLastMon(y,8);return [Math.min(1,stkDays(F.acts,d,d)),1]}],
+ ['Back to School','10 runs in September','rx',y=>({l1:'TEN RUNS',l2:'SEPTEMBER',m1:`SEPTEMBER ${y}`,m2:'BACK TO SCHOOL'}),(F,ym)=>[stkIn(F.acts,ym).length,10]],
+ ['Clocks Back','A run in the last week of October','moon',y=>({word:'clocks back',ring:`OCTOBER ${y} · CLOCKS GO BACK · `,s:28}),(F,ym)=>[Math.min(1,stkDays(F.acts,ym+'-25',ym+'-31')),1]],
+ ['Grey Days','12 runs in November','seal',y=>({big:'NOV',ring:`NOVEMBER ${y} · GREY DAYS · 12 RUNS ·`,top:'MONTHLY',sub:'TWELVE RUNS',core:SK.olv}),(F,ym)=>[stkIn(F.acts,ym).length,12]],
+ ['Advent','Runs on 12 different days from 1 to 24 December','tally',y=>({n:3,word:`ADVENT ${y}`,c:SK.red}),(F,ym)=>[stkDays(F.acts,ym+'-01',ym+'-24'),12]]];
+/* [key, name, how (y), template, words (y), progress (facts, y) → [have, need]] */
+let STK_YEAR=[
+ ['y250',y=>`250 km in ${y}`,'bars',y=>({n:'250',s:36,unit:`KM · ${y}`,l1:`THE ${y} PACK`,l2:`250 KM IN ${y}`}),(F,y)=>[Math.floor(F.kmIn(y)),250]],
+ ['y500',y=>`500 km in ${y}`,'odo',y=>({d:'000500',cap:`KILOMETRES · ${y}`,c:SK.lime}),(F,y)=>[Math.floor(F.kmIn(y)),500]],
+ ['y1000',y=>`1,000 km in ${y}`,'odo',y=>({d:'001000',cap:`KILOMETRES · ${y}`,c:SK.cob}),(F,y)=>[Math.floor(F.kmIn(y)),1000]],
+ ['y2000',y=>`2,000 km in ${y}`,'odo',y=>({d:'002000',cap:`KILOMETRES · ${y}`,c:SK.red}),(F,y)=>[Math.floor(F.kmIn(y)),2000]],
+ ['y12',y=>`A run in every month of ${y}`,'cal',y=>({top:String(y),big:'12/12',sub:'MONTHS RUN IN',foot:'ALL YEAR',s:52,c:SK.red}),(F,y)=>[new Set(F.acts.filter(a=>a.date.startsWith(y+'-')).map(a=>a.date.slice(5,7))).size,12]],
+ ['y40w',y=>`A run in 40 different weeks of ${y}`,'tally',y=>({n:8,word:`40 WEEKS · ${y}`,c:SK.lime}),(F,y)=>[new Set(F.acts.filter(a=>a.date.startsWith(y+'-')).map(a=>mondayOf(a.date))).size,40]],
+ ['ypb',y=>`A personal best set in ${y}`,'box',y=>({t:'PB '+stkYY(y),s:70,top:'PERSONAL · BEST',bot:`SET IN ${y}`,c:SK.org}),(F,y)=>[Math.min(1,F.pbDates.filter(d=>d.startsWith(y+'-')).length),1]],
+ ['yrace',y=>`A race in ${y}`,'pass',y=>({top:`RACE · ${y}`,big:String(y),s:52,sub:'BIB ON · AT LEAST ONCE',bg:SK.yel}),(F,y)=>[Math.min(1,F.race.filter(d=>d.startsWith(y+'-')).length),1]],
+ ['yhill',y=>`5,000 m of climb in ${y}`,'peak',y=>({num:'5000',top:`CLIMBED IN ${y}`,bg:SK.ice}),(F,y)=>[Math.floor(F.acts.filter(a=>a.date.startsWith(y+'-')).reduce((s,a)=>s+(+a.elevation||0),0)),5000]],
+ ['y100',y=>`100 runs in ${y}`,'stamp',y=>({word:'100 RUNS',ring:`${y} · ONE HUNDRED RUNS · `,c:SK.olv,s:28}),(F,y)=>[F.acts.filter(a=>a.date.startsWith(y+'-')).length,100]],
+ ['ylong',y=>`A run of 20 km or more in ${y}`,'crest',y=>({top:`20 KM · ${y}`,l1:'Long Run',l2:'Season'}),(F,y)=>[Math.min(1,F.acts.filter(a=>a.date.startsWith(y+'-')&&+a.distanceKm>=20).length),1]],
+ ['ydrops',y=>`6 monthly stickers in ${y}`,'seal',y=>({big:'6/12',ring:`${y} · MONTHLY DROPS · COLLECTOR ·`,top:'COLLECTOR',sub:'MONTHLY DROPS',core:SK.cob}),(F,y)=>[Object.keys(stkSaved()).filter(k=>k.startsWith('m'+y+'-')).length,6]]];
+/* secrets are not shown in the book until they are earned */
+let STK_SECRET=[
+ ['xbday','Birthday Run','A run on your birthday','cake'],
+ ['xpi','Pi','A run of 3.14 km','pi'],
+ ['xleap','Leap Day','A run on 29 February','leap'],
+ ['xmid','Witching Hour','A run that starts between midnight and 1am','mid'],
+ ['xf13','Friday 13th','A run on Friday the 13th','f13'],
+ ['xhall','Halloween','A run on 31 October','hall']];
+const STK_SECRET_ART={cake:['card',{it:'Birthday run.',small:'ANOTHER YEAR · SAME LEGS',c:SK.pink,s:40}],pi:['pill',{big:'3.14 KM',small:'IRRATIONAL BEHAVIOUR',c:SK.lime}],leap:['cal',{top:'FEBRUARY',big:'29',sub:'ONCE IN FOUR YEARS',foot:'LEAP DAY'}],
+ mid:['moon',{word:'witching hour',s:28,ring:'00:00 · MIDNIGHT · NOBODY ELSE OUT · ',c:SK.blk}],f13:['card',{it:'Friday 13th.',small:'RAN ANYWAY',c:SK.ice,s:44}],hall:['grad',{l1:'OCT',l2:'31',small:'HALLOWEEN',c1:SK.org,c2:'#8a3ffc',c3:SK.blk}]};
+function stkSecretTest(F,key){const A=F.acts,md=d=>d.slice(5),bd=String(F.p.birthday||'');
+  return {cake:!!bd&&A.some(a=>md(a.date)===md(bd)&&a.date>bd),pi:A.some(a=>Math.abs(+a.distanceKm-3.14)<0.005),leap:A.some(a=>md(a.date)==='02-29'),mid:A.some(a=>{const h=F.hr(a);return h===0}),
+   f13:A.some(a=>a.date.slice(8)==='13'&&new Date(a.date+'T12:00').getDay()===5),hall:A.some(a=>md(a.date)==='10-31')}[key]}
+/* any sticker, core or dated, as [id, category, name, how, template, words] */
+function stkDef(id){if(STK_BY[id])return STK_BY[id];let m=/^m(\d{4})-(\d{2})$/.exec(id);
+  if(m){const y=+m[1],M=STK_MON[+m[2]-1];return M?[id,'monthly',M[0],M[1],M[2],M[3](y),y,+m[2]]:null}
+  m=/^y(\d{4})-(\w+)$/.exec(id);if(m){const y=+m[1],Y=STK_YEAR.find(x=>x[0]===m[2]);return Y?[id,'yearly',Y[1](y).replace(/ in \d{4}$/,'')+' · '+y,Y[1](y),Y[2],Y[3](y),y]:null}
+  const X=STK_SECRET.find(x=>x[0]===id);if(X){const a=STK_SECRET_ART[X[3]];return [id,'secret',X[1],X[2],a[0],a[1]]}
+  return null}
+function stkProgM(F,y,mi){const ym=`${y}-${String(mi+1).padStart(2,'0')}`,r=STK_MON[mi][4](F,ym,y);return {have:Math.min(r[0],r[1]),need:r[1],ym}}
+/* which dated stickers can still be earned today: this month and this year, and last month or year for a week */
+function stkOpenDated(t){const y=+t.slice(0,4),mi=+t.slice(5,7)-1,out=[[y,mi]];const pm=mi?[y,mi-1]:[y-1,11],end=stkLastDay(pm[0],pm[1]);if(diffDays(end,t)<=STK_GRACE)out.push(pm);
+  const ys=[y];if(diffDays(`${y-1}-12-31`,t)<=STK_GRACE)ys.push(y-1);return {months:out,years:ys}}
+const stkLastDay=(y,mi)=>new Date(Date.UTC(y,mi+1,0)).toISOString().slice(0,10);
+function stkDatedEarned(F,t){const o=stkOpenDated(t),ids=[];
+  for(const [y,mi] of o.months){const p=stkProgM(F,y,mi);if(p.have>=p.need)ids.push(`m${y}-${String(mi+1).padStart(2,'0')}`)}
+  for(const y of o.years)for(const Y of STK_YEAR){const r=Y[4](F,y);if(r[0]>=r[1])ids.push(`y${y}-${Y[0]}`)}
+  for(const X of STK_SECRET)if(stkSecretTest(F,X[3]))ids.push(X[0]);
+  return ids}
 /* ---------- what has been earned ---------- */
 function stkFacts(){
   const R=S.reviews.filter(r=>isDate(r.date)&&(r.completion?doneish(r.completion):true)), runs=R.filter(r=>isRun(r.type||'run')&&+r.distanceKm>0).sort((a,b)=>a.date.localeCompare(b.date));
@@ -7901,7 +7967,7 @@ function stkFacts(){
   const byWeek={},byMonth={},perDay={};for(const r of runs){const w=mondayOf(r.date);byWeek[w]=(byWeek[w]||0)+(+r.distanceKm||0);byMonth[r.date.slice(0,7)]=(byMonth[r.date.slice(0,7)]||0)+(+r.distanceKm||0);perDay[r.date]=(perDay[r.date]||0)+1}
   const days=[...new Set(R.map(r=>r.date))].sort();let st=0,best=0,prev='';for(const d of days){st=prev&&addDays(prev,1)===d?st+1:1;best=Math.max(best,st);prev=d}
   const eff=pbEffortsRaw().filter(e=>!e.profile&&e.d>=1000).sort((a,b)=>String(a.date).localeCompare(String(b.date))), bestAt={};let pbs=0;
-  for(const e of eff){const b=bestAt[e.d];if(b!=null&&e.sec<b)pbs++;if(b==null||e.sec<b)bestAt[e.d]=e.sec}
+  const pbDates=[];for(const e of eff){const b=bestAt[e.d];if(b!=null&&e.sec<b){pbs++;pbDates.push(e.date)}if(b==null||e.sec<b)bestAt[e.d]=e.sec}
   const sess=Object.values(S.weeks).flatMap(W=>(W.sessions||[]).map(s=>Object.assign({wk:W.week},s))), done=s=>{const r=reviewFor(s.id);return !!(r&&doneish(r.completion))};
   const dn=sess.filter(s=>s.type!=='rest'&&done(s)), hr=r=>{const m=/^(\d{1,2}):/.exec(String(r.startTime||''));return m?+m[1]:null};
   const weeksFull=Object.values(S.weeks).sort((a,b)=>a.week-b.week).map(W=>{const ss=(W.sessions||[]).filter(s=>s.type!=='rest'&&isDate(s.date));return ss.length>0&&ss.every(done)&&ss.every(s=>s.date<=today())});
@@ -7910,7 +7976,8 @@ function stkFacts(){
   const gym=R.filter(r=>['strength','gym'].includes(r.type)||r.gym).length, plyo=R.filter(r=>r.type==='plyo'||r.plyo).length;
   const first=runs[0]?.date||'';
   const p=S.profile||{};
-  return {R,runs,km,climb,byWeek,byMonth,perDay,best,bestAt,pbs,sess,dn,hr,full4,restKept,gym,plyo,first,p};
+  const kmIn=y=>runs.filter(r=>r.date.startsWith(y+'-')).reduce((a,r)=>a+(+r.distanceKm||0),0);
+  return {R,runs,acts:runs,km,climb,byWeek,byMonth,perDay,best,bestAt,pbs,pbDates,sess,dn,hr,full4,restKept,gym,plyo,first,p,kmIn,hard:dn.filter(s=>isKeySess(s)).map(s=>s.date),race:dn.filter(s=>s.event?.kind==='race').map(s=>s.date)};
 }
 function stkTests(F){const T=t=>!!t, maxRun=Math.max(0,...F.runs.map(r=>+r.distanceKm||0)), maxClimb=Math.max(0,...F.runs.map(r=>+r.elevation||0)), B=F.bestAt;
   const sub=(D,s)=>B[D]!=null&&B[D]<s;
@@ -7930,38 +7997,56 @@ const stkSaved=()=>Object.assign({},S.profile?.stickers||{});
 let STK_BUSY=false;
 async function stkTick(){if(!STK_ON||STK_BUSY||S.readonly||!S.profile)return;
   const t=today(),have=stkSaved(),p=S.profile,ch={};let F;try{F=stkFacts()}catch(e){return}
-  const ok=stkTests(F),fresh=STK.map(x=>x[0]).filter(id=>ok[id]&&!have[id]);
+  const ok=stkTests(F),fresh=STK.map(x=>x[0]).filter(id=>ok[id]&&!have[id]).concat(stkDatedEarned(F,t).filter(id=>!have[id]));
   if(p.lastOpen!==t){ch.lastOpen=t;ch.openDays=Math.max((+p.openDays||0)+1,new Set(F.R.map(r=>r.date)).size)}
   if(!fresh.length&&!ch.lastOpen)return;
   for(const id of fresh)have[id]=t;
   STK_BUSY=true;try{await save(S.refs.profile,Object.assign(clone(S.profile),ch,fresh.length?{stickers:have}:{},{updatedAt:new Date().toISOString()}));if(fresh.length){S.stkNew=fresh;setTimeout(stkToast,600)}}catch(e){}finally{STK_BUSY=false}
 }
 /* a quiet note that never covers what you are doing; tap it for the sticker itself */
-function stkToast(){const L=(S.stkNew||[]).filter(id=>STK_BY[id]);if(!L.length)return;const t=$('#toast');if(!t)return;
-  toast(L.length===1?`${tr('New sticker')}: ${tr(STK_BY[L[0]][2])}`:`${L.length} ${tr('new stickers')}`);const b=document.createElement('button');b.className='tundo';b.textContent=tr('See');b.onclick=()=>{t.hidden=true;openStkNew()};t.appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6500)}
-function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>STK_BY[id]).sort((a,b)=>String(h[b]).localeCompare(String(h[a]))||(a==='tag')-(b==='tag')||STK.findIndex(x=>x[0]===a)-STK.findIndex(x=>x[0]===b))}
+function stkToast(){const L=(S.stkNew||[]).filter(id=>stkDef(id));if(!L.length)return;const t=$('#toast');if(!t)return;
+  toast(L.length===1?`${tr('New sticker')}: ${tr(stkDef(L[0])[2])}`:`${L.length} ${tr('new stickers')}`);const b=document.createElement('button');b.className='tundo';b.textContent=tr('See');b.onclick=()=>{t.hidden=true;openStkNew()};t.appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6500)}
+function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>stkDef(id)).sort((a,b)=>String(h[b]).localeCompare(String(h[a]))||(a==='tag')-(b==='tag')||STK.findIndex(x=>x[0]===a)-STK.findIndex(x=>x[0]===b))}
 /* stuck on at angles, overlapping, like stickers on a laptop lid; the same sticker always lands in the same place */
 function stkLid(ids,w){const n=ids.length,cols=n>8?6:Math.max(3,Math.min(5,n)),cw=(w-20)/cols;
   return ids.map((id,i)=>{const R=skRand(id),x=Math.round(i%cols*cw-6+R()*10),y=Math.round(Math.floor(i/cols)*84+R()*14),r=Math.round(R()*30-15),sz=Math.round(cw*1.45+R()*10);return `<span style="left:${x}px;top:${y}px;width:${sz}px;transform:rotate(${r}deg);z-index:${1+Math.floor(R()*20)}">${stickerSVG(id)}</span>`}).join('')}
-function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&STK_BY[ids[0]];
-  return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('of')+' '+STK.length)}"><span class="bdghd"><b>${tr('Stickers')}</b><span class="mut">${n} ${tr('of')} ${STK.length} ›</span></span>
-   <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span>${last?`<span class="small mut stklast">${tr('Latest')}: <b>${esc(tr(last[2]))}</b> · ${esc(tr(last[3]).toLowerCase())}</span>`:''}</button>`}
+function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&stkDef(ids[0]),t=today(),mi=+t.slice(5,7)-1,y=+t.slice(0,4),mid=`m${y}-${t.slice(5,7)}`;
+  let drop='';try{const pr=stkProgM(stkFacts(),y,mi);drop=stkSaved()[mid]?`${tr(STK_MON[mi][0])} ✓`:`${tr(STK_MON[mi][0])} · ${pr.have} ${tr('of')} ${pr.need}`}catch(e){}
+  return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('collected'))}"><span class="bdghd"><b>${tr('Stickers')}</b><span class="mut">${n} ${tr('collected')} ›</span></span>
+   <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span>${drop?`<span class="small mut stklast">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')}: <b>${esc(drop)}</b></span>`:''}${last?`<span class="small mut stklast">${tr('Latest')}: <b>${esc(tr(last[2]))}</b> · ${esc(tr(last[3]).toLowerCase())}</span>`:''}</button>`}
 function stkCell(x,h){const got=!!h[x[0]];return `<${got?`button type="button" data-act="stkOne" data-id="${x[0]}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(x[0],!got)}<b>${esc(got?tr(x[2]):tr('Locked'))}</b><small>${esc(got?fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}):tr(x[3]))}</small></${got?'button':'div'}>`}
-function openStickers(cat){stkDefs();const h=stkSaved(),n=STK.filter(x=>h[x[0]]).length,c=cat||S.stkCat||'all';S.stkCat=c;S.sheetKind='stickers';
+function stkCellX(id,got,name,sub){return `<${got?`button type="button" data-act="stkOne" data-id="${esc(id)}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(id,!got)}<b>${esc(name)}</b><small>${esc(sub)}</small></${got?'button':'div'}>`}
+function stkMonthCell(F,h,y,mi,t){const id=`m${y}-${String(mi+1).padStart(2,'0')}`,M=STK_MON[mi],ym=id.slice(1),got=!!h[id],end=stkLastDay(y,mi),mon=fmtDate(ym+'-01',{month:'short'});
+  if(got)return stkCellX(id,true,tr(M[0]),`${mon} ${y}`);
+  if(t<ym+'-01')return stkCellX(id,false,tr(M[0]),`${tr('From')} 1 ${mon}`);
+  if(diffDays(end,t)<=STK_GRACE){const p=stkProgM(F,y,mi);return stkCellX(id,false,tr(M[0]),`${tr('Earnable now')} · ${p.have}/${p.need}`)}
+  return stkCellX(id,false,tr('Missed'),`${mon} ${y} · ${tr('gone for good')}`)}
+function openStickers(cat){stkDefs();const h=stkSaved(),c=cat||S.stkCat||'core',t=today(),y=+t.slice(0,4),mi=+t.slice(5,7)-1;S.stkCat=c;S.sheetKind='stickers';
+  const pack=['monthly','yearly','secret'].includes(c)?c:'core',n=STK.filter(x=>h[x[0]]).length,F=stkFacts();
+  const packs=[['core',`${tr('Core')} ${n}/${STK.length}`],['monthly',tr('Monthly')],['yearly',`${y} ${tr('pack')}`],['secret',tr('Secret')]];
+  let body='';
+  if(pack==='core'){body=`<div class="stkchips">${[['core','All'],...STK_CATS].map(([k,l])=>`<button type="button" class="${c===k?'on':''}" data-act="stkCat" data-v="${k}">${tr(l)}</button>`).join('')}</div>`+
+    STK_CATS.filter(([k])=>c==='core'||c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}
+  else if(pack==='monthly'){const M=STK_MON[mi],id=`m${y}-${t.slice(5,7)}`,p=stkProgM(F,y,mi),left=diffDays(t,stkLastDay(y,mi));
+    body=`<div class="panel stkdrop"><div class="stkdropart">${stickerSVG(id,!h[id])}</div><div><p class="lbl">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')} · ${h[id]?tr('collected'):left?`${left} ${tr(left===1?'day left':'days left')}`:tr('last day')}</p><b class="stkdropname">${esc(tr(M[0]))}</b><p class="small mut">${esc(tr(M[1]))}. ${tr('Only earnable this month.')}</p><span class="stkbar"><i style="width:${Math.round(100*p.have/p.need)}%"></i></span><p class="small mut">${p.have} ${tr('of')} ${p.need}</p></div></div>`;
+    const yrs=[y,...[...new Set(Object.keys(h).filter(k=>/^m\d{4}-/.test(k)).map(k=>+k.slice(1,5)))].filter(v=>v<y).sort((a,b)=>b-a)];
+    body+=yrs.map(Y=>{const got=Object.keys(h).filter(k=>k.startsWith('m'+Y+'-')).length;return `<div class="stkcat"><b>${Y} ${tr('monthly')}</b><span class="mut">${got} ${tr('of')} 12</span></div><div class="stkgrid">${STK_MON.map((x,i)=>stkMonthCell(F,h,Y,i,t)).join('')}</div>`}).join('')}
+  else if(pack==='yearly'){const yrs=[y,...[...new Set(Object.keys(h).filter(k=>/^y\d{4}-/.test(k)).map(k=>+k.slice(1,5)))].filter(v=>v<y).sort((a,b)=>b-a)];
+    body=`<p class="small mut" style="margin:2px 0 0">${tr('A new pack opens every January, with the year on every sticker. Earlier packs stay in your book.')}</p>`+yrs.map(Y=>{const open=stkOpenDated(t).years.includes(Y),got=STK_YEAR.filter(x=>h[`y${Y}-${x[0]}`]).length;
+     return `<div class="stkcat"><b>${Y} ${tr('pack')}</b><span class="mut">${got} ${tr('of')} ${STK_YEAR.length}${Y===y?` · ${diffDays(t,Y+'-12-31')} ${tr('days left')}`:''}</span></div><div class="stkgrid">${STK_YEAR.map(x=>{const id=`y${Y}-${x[0]}`,g=!!h[id];if(g)return stkCellX(id,true,tr(x[1](Y)),fmtDate(h[id],{day:'numeric',month:'short'}));const r=x[4](F,Y);return stkCellX(id,false,open?tr('Locked'):tr('Missed'),open?`${tr(x[1](Y))}${r[1]>1?` · ${Math.min(r[0],r[1])}/${r[1]}`:''}`:tr(x[1](Y)))}).join('')}</div>`}).join('')}
+  else{const found=STK_SECRET.filter(x=>h[x[0]]);body=`<div class="stkcat"><b>${tr('Secret')}</b><span class="mut">${found.length} ${tr('of')} ${STK_SECRET.length} ${tr('found')}</span></div><div class="stkgrid">${found.map(x=>stkCellX(x[0],true,tr(x[1]),fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}))).join('')}${STK_SECRET.slice(found.length).map(()=>`<div class="stkcell lk"><svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true"><g filter="url(#sklock)"><circle cx="120" cy="120" r="96" fill="#000"/></g>${skT(120,138,46,'?','a','var(--sklq)')}</svg><b>${tr('Secret')}</b><small>${tr('Not shown until earned')}</small></div>`).join('')}</div>`}
   showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
-   <h2>${tr('Your stickers')}</h2><p class="mut" style="margin:4px 0 10px">${n} ${tr('of')} ${STK.length} ${tr('collected')}. ${tr('Locked ones show how to get them.')}</p>
-   <div class="stkchips">${[['all','All'],...STK_CATS].map(([k,l])=>`<button type="button" class="${c===k?'on':''}" data-act="stkCat" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-   ${STK_CATS.filter(([k])=>c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}`)}
-function openStkOne(id,fresh){stkDefs();const x=STK_BY[id],h=stkSaved();if(!x)return;S.sheetKind='stkone';
+   <h2>${tr('Your stickers')}</h2><div class="stkchips stkpacks">${packs.map(([k,l])=>`<button type="button" class="${pack===k?'on':''}" data-act="stkCat" data-v="${k}">${esc(l)}</button>`).join('')}</div>${body}`)}
+function openStkOne(id,fresh){stkDefs();const x=stkDef(id),h=stkSaved();if(!x)return;S.sheetKind='stkone';
   showSheet(`<div class="bar"><span class="lbl">${tr(fresh?'New sticker':'Sticker')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <div class="stkbig">${stickerSVG(id)}</div><h2 style="text-align:center">${esc(tr(x[2]))}</h2>
    <p class="mut" style="text-align:center;margin:6px auto 18px">${esc(tr(x[3]))}.${h[id]?' '+esc(fmtDate(h[id],{day:'numeric',month:'short',year:'numeric'}))+'.':''}</p>
    <button class="btn block" data-act="stickers">${tr('See all your stickers')}</button>`)}
-function openStkNew(){const L=(S.stkNew||[]).filter(id=>STK_BY[id]);S.stkNew=null;if(!L.length)return;if(L.length===1)return openStkOne(L[0],true);stkDefs();S.sheetKind='stknew';
+function openStkNew(){const L=(S.stkNew||[]).filter(id=>stkDef(id));S.stkNew=null;if(!L.length)return;if(L.length===1)return openStkOne(L[0],true);stkDefs();S.sheetKind='stknew';
   const show=L.slice(0,6);
   showSheet(`<div class="bar"><span class="lbl">${tr('New stickers')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <div class="stklid stknewlid" style="height:${show.length>3?250:150}px">${stkLid(show,330)}</div>
-   <h2 style="text-align:center">${L.length} ${tr('new stickers')}</h2><p class="mut" style="text-align:center;margin:6px 0 16px">${L.slice(0,4).map(id=>esc(tr(STK_BY[id][2]))).join(' · ')}${L.length>4?' …':''}</p>
+   <h2 style="text-align:center">${L.length} ${tr('new stickers')}</h2><p class="mut" style="text-align:center;margin:6px 0 16px">${L.slice(0,4).map(id=>esc(tr(stkDef(id)[2]))).join(' · ')}${L.length>4?' …':''}</p>
    <button class="btn primary block" data-act="stickers">${tr('See them in your book')}</button>`)}
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
@@ -12514,8 +12599,137 @@ badgeKind=function(g){g=String(g||'').toLowerCase();return BDG[g]?g:'fitness'};
 badgeRib=function(){return ''};
 npTiles=function(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini">${badgeSVG(K,false)}</div>`:npFanHTML(K)};
 
-/* stickers are drawn for running; Tarmo will get its own cycling set, so they stay off here for now */
-STK_ON=false;
+/* ---------- Tarmo's own sticker pack: 60 for riding, drawn with the same templates as Passo's ---------- */
+STK_ON=true;
+SKT.cog=p=>{let t='';const n=32;for(let i=0;i<n;i++){const a=i*2*Math.PI/n,a2=(i+.5)*2*Math.PI/n;t+=`${i?'L':'M'}${(120+104*Math.cos(a)).toFixed(1)},${(120+104*Math.sin(a)).toFixed(1)} L${(120+104*Math.cos(a2)).toFixed(1)},${(120+104*Math.sin(a2)).toFixed(1)} L${(120+92*Math.cos(a2)).toFixed(1)},${(120+92*Math.sin(a2)).toFixed(1)} L${(120+92*Math.cos(a2+Math.PI/n)).toFixed(1)},${(120+92*Math.sin(a2+Math.PI/n)).toFixed(1)} `}
+  let holes='';for(let i=0;i<5;i++){const a=i*2*Math.PI/5-Math.PI/2;holes+=`<circle cx="${(120+64*Math.cos(a)).toFixed(1)}" cy="${(120+64*Math.sin(a)).toFixed(1)}" r="6" fill="${p.bg||SK.blk}"/>`}
+  return `<path d="${t}Z" fill="${p.c||SK.gry}" stroke="${SK.blk}" stroke-width="3"/><circle cx="120" cy="120" r="78" fill="${p.bg||SK.blk}"/>${holes}`+skT(120,134,p.s||46,p.big,'a',SK.off,'','',1)+skT(120,158,10,p.sub||'','mo',p.c||SK.gry,'','',3)};
+SKT.wheel=p=>{let sp='';for(let i=0;i<16;i++){const a=i*Math.PI/8;sp+=`<line x1="120" y1="120" x2="${(120+84*Math.cos(a)).toFixed(1)}" y2="${(120+84*Math.sin(a)).toFixed(1)}" stroke="${SK.blk}" stroke-width="1.5"/>`}
+  return `<circle cx="120" cy="120" r="104" fill="${SK.blk}"/><circle cx="120" cy="120" r="90" fill="${p.c||SK.off}"/>${sp}<circle cx="120" cy="120" r="14" fill="${SK.blk}"/><rect x="26" y="98" width="188" height="44" fill="${SK.blk}"/>`+skT(120,132,p.s||30,p.big,'a',p.c||SK.off,'','',2)+skRing(120,120,97,p.ring,9,SK.gry)};
+SKT.tagT=()=>`<rect x="10" y="64" width="220" height="112" fill="${SK.blk}"/>`+skT(98,138,54,'tarmo','fi',SK.off,'','',-2)+`<path d="M204,104 a14,14 0 1,1 -12,-7" fill="none" stroke="#F2A007" stroke-width="7" stroke-linecap="round"/>`+skT(214,166,8,'RIDE CLUB','mo',SK.gry,'end','',2);
+STK_CATS.splice(0,STK_CATS.length,['firsts','Firsts'],['distance','Distance'],['power','Power'],['climbing','Climbing'],['streaks','Streaks and habits'],['time','Time and date'],['training','Training'],['odd','Oddities']);
+STK.splice(0,STK.length,
+ ['tag','firsts','Tarmo','Free with the app','tagT',{}],
+ ['dayone','firsts','First Ride','Log your first ride','card',{it:'First ride.',small:'EVERYONE STARTS SOMEWHERE',no:'Nº 001',s:46}],
+ ['plan1','firsts','Committed','Build your first plan','band',{word:'COMMITTED',small:'FIRST PLAN BUILT',c:SK.cob}],
+ ['checkin','firsts','Checked In','Do a check-in before a session','card',{it:'Checked in.',small:'HOW ARE THE LEGS?',c:SK.ice}],
+ ['notes','firsts','Field Notes','Write a note about a ride','card',{it:'Field notes.',small:'WROTE IT DOWN',c:SK.sand,s:46}],
+ ['powered','firsts','Powered Up','Log a ride with power','pill',{big:'POWERED UP',small:'WATTS DON’T LIE',c:SK.lime,s:44}],
+ ['sync','firsts','Plugged In','Connect your device','pill',{big:'PLUGGED IN',small:'RIDES ARRIVE ON THEIR OWN',c:SK.ice,s:46}],
+ ['ftpset','firsts','FTP on File','Set your FTP','box',{t:'FTP',s:86,top:'ON · FILE',bot:'ZONES SET FROM YOUR WATTS',c:SK.yel}],
+ ['d50','distance','Fifty','One ride of 50 km or more','box',{t:'50K',top:'ONE · RIDE',bot:'50 KM OR MORE',c:SK.lime}],
+ ['d100','distance','Metric Century','One ride of 100 km or more','seal',{big:'100K',ring:'METRIC CENTURY · ONE RIDE · NO SHORTCUTS ·',top:'DISTANCE',sub:'IN ONE GO'}],
+ ['d160','distance','Hundred Mile Society','One ride of 100 miles','crest',{top:'EST. MILE 100',l1:'Hundred Mile',l2:'Society'}],
+ ['d200','distance','Double Metric','One ride of 200 km or more','pass',{top:'BOARDING · 200',big:'200',sub:'KM · ONE RIDE · ALL DAY',bg:SK.yel}],
+ ['w200','distance','Big Week','200 km in one week','bars',{n:'200',s:38,unit:'KM · WEEK',l1:'BIG WEEK',l2:'200 KM IN SEVEN DAYS'}],
+ ['m1000','distance','Thousand Month','1,000 km in one calendar month','stamp',{word:'1000 KM',ring:'ONE CALENDAR MONTH · ONE THOUSAND · ',c:SK.cob,s:28}],
+ ['lejog','distance','LEJOG','1,407 km in total, Land’s End to John o’ Groats','sq',{top:'LEJOG',it:'end to end.',m:'ring',mid:'1407 KM',c:SK.sand}],
+ ['grand','distance','Grand Tour','3,400 km in total, a Tour’s worth','pass',{top:'STAGE 21 · PARIS',big:'3400',s:52,sub:'KM · ALL TIME · NO TEAM CAR',bg:SK.ice}],
+ ['t1000','distance','1000 KM','1,000 km in total','odo',{d:'001000',cap:'KILOMETRES · ALL TIME'}],
+ ['t5000','distance','5000 KM','5,000 km in total','odo',{d:'005000',cap:'KILOMETRES · ALL TIME',c:SK.lime}],
+ ['t10000','distance','10000 KM','10,000 km in total','odo',{d:'010000',cap:'KILOMETRES · ALL TIME',c:SK.ice}],
+ ['ftp200','power','200 Watts','An FTP of 200 W','cog',{big:'200W',sub:'FTP',c:SK.gry}],
+ ['ftp250','power','250 Watts','An FTP of 250 W','cog',{big:'250W',sub:'FTP',c:SK.sand}],
+ ['ftp300','power','300 Watts','An FTP of 300 W','cog',{big:'300W',sub:'FTP',c:'#F2A007'}],
+ ['wkg3','power','Three a Kilo','FTP of 3 W/kg','seal',{big:'3.0',ring:'WATTS PER KILO · CLIMBS FASTER · ',top:'W/KG',sub:'FTP ÷ WEIGHT'}],
+ ['wkg4','power','Four a Kilo','FTP of 4 W/kg','seal',{big:'4.0',ring:'WATTS PER KILO · VERY FEW MEMBERS · ',top:'W/KG',sub:'SERIOUSLY STRONG',bg:SK.blk,ink:SK.off,core:SK.cob,acc:SK.yel}],
+ ['kw','power','Kilowatt','1,000 W for 5 seconds','grad',{l1:'1000',l2:'WATTS',small:'FIVE SECONDS · FLAT OUT',s:66}],
+ ['diesel','power','Diesel','200 W average for 2 hours or more','caution',{l1:'WARNING',l2:'DIESEL ENGINE',l3:'200 W · 2 HOURS +',c:SK.yel}],
+ ['tested','power','Tested','Finish an FTP test','stamp',{word:'TESTED',ring:'20 MINUTES · ALL OUT · NUMBERS IN · ',c:SK.red}],
+ ['ppb','power','Power PB','Beat your best 20-minute power','box',{t:'PB',top:'20 MIN · POWER',bot:'MORE WATTS THAN EVER',c:SK.org}],
+ ['c500','climbing','Uphill Only','500 m of climb in one ride','topo',{big:'UPHILL ONLY',small:'+500 M · ONE RIDE',c:SK.lime}],
+ ['c1000','climbing','Mountain Stage','1,000 m of climb in one ride','topo',{big:'MOUNTAIN STAGE',small:'+1000 M · ONE RIDE',c:SK.org,s:32}],
+ ['c1609','climbing','Vertical Mile','1,609 m of climb in one ride','peak',{num:'1609',top:'VERTICAL MILE · ONE RIDE',bg:SK.ice}],
+ ['c2000','climbing','Queen Stage','2,000 m of climb in one ride','crest',{top:'+2000 M',l1:'Queen',l2:'Stage',bg:SK.sand,c:SK.blk}],
+ ['ceverest','climbing','Everesting','8,849 m of climb in one ride','band',{word:'EVERESTING',small:'8849 M · ONE RIDE · RESPECT',c:SK.blk,s:36}],
+ ['ct8849','climbing','Summit Club','8,849 m of climb in total','peak',{num:'8849',top:'SUMMIT CLUB · ONE PEDAL AT A TIME'}],
+ ['ct25k','climbing','Cruising Altitude','25,000 m of climb in total','pill',{big:'25,000 M',small:'CRUISING ALTITUDE',c:SK.ice}],
+ ['s7','streaks','Seven Straight','Something logged 7 days in a row','bars',{n:'7',unit:'DAYS',l1:'SEVEN STRAIGHT',l2:'SOMETHING LOGGED DAILY'}],
+ ['s30','streaks','30 Days Straight','Something logged 30 days in a row','bars',{n:'30',unit:'DAYS',l1:'NO DAYS OFF*',l2:'*REST DAYS STILL COUNT',bg:SK.yel}],
+ ['open30','streaks','30 Days In','Open Tarmo on 30 different days','tally',{n:6,word:'30 DAYS IN',c:SK.lime}],
+ ['open100','streaks','100 Days In','Open Tarmo on 100 different days','tally',{n:8,word:'100 DAYS IN',c:'#F2A007'}],
+ ['year','streaks','One Year In','Still riding a year after your first ride','cal',{top:'ONE YEAR',big:'365',sub:'DAYS SINCE DAY ONE',foot:'STILL HERE',c:SK.olv,s:64}],
+ ['rested','streaks','Officially Rested','A plan week done with every rest day kept','stamp',{word:'RESTED',ring:'RECOVERY DEPARTMENT · APPROVED ·',c:SK.olv}],
+ ['fullhouse','streaks','Full House','Every session done for 4 weeks in a row','band',{word:'FULL HOUSE',small:'4 WEEKS · EVERY SESSION',c:SK.grn}],
+ ['rides100','streaks','Ton Up','100 rides logged','wheel',{big:'TON UP',ring:'100 RIDES LOGGED · 100 RIDES LOGGED · ',c:SK.off}],
+ ['double','streaks','Twice Daily','Two rides in one day','rx',{l1:'TAKE TWICE',l2:'DAILY',m1:'2 RIDES · 1 DAY',m2:'SIDE EFFECTS: HUNGER'}],
+ ['early','time','Dawn Raid','A ride that starts before 6am','sun',{big:'05:30',word:'DAWN RAID'}],
+ ['night','time','Night Shift','A ride that starts after 9pm','moon',{word:'night shift',ring:'AFTER HOURS · LIGHTS ON · AFTER 9PM ·'}],
+ ['sunday','time','Sunday Club Run','A ride of 60 km or more on a Sunday','cal',{top:'SUNDAY',big:'60+',sub:'KM · CLUB RUN',foot:'CAFE STOP MANDATORY'}],
+ ['allday','time','All Day','A ride of 5 hours or more','cal',{top:'HOURS',big:'5+',sub:'IN THE SADDLE',foot:'PACK A SANDWICH',c:SK.olv}],
+ ['xmas','time','Christmas Day','A ride on Christmas Day','card',{it:'25 December.',small:'RODE BEFORE THE ROAST',c:SK.red,s:40}],
+ ['nyd','time','New Year','A ride on New Year’s Day','card',{it:'1 January.',small:'NEW YEAR · SAME LEGS',c:SK.ice,s:44}],
+ ['ss10','training','Sweet Spot','10 sweet spot sessions done','sq',{top:'SWEET SPOT',it:'not easy, not hard.',m:'flat',c:SK.pink,s:28}],
+ ['vo2','training','Lungs Out','10 VO2 sessions done','caution',{l1:'CAUTION',l2:'LUNGS OUT',l3:'10 VO2 SESSIONS DONE',c:SK.org}],
+ ['indoor10','training','Going Nowhere Fast','10 indoor sessions done','caution',{l1:'CAUTION',l2:'GOING NOWHERE FAST',l3:'10 TRAINER SESSIONS DONE',s:22}],
+ ['z2','training','Zone 2 Club','10 endurance rides done','moon',{word:'zone two',ring:'ENDURANCE · CONVERSATIONAL · ALL DAY ·',c:SK.olv}],
+ ['plandone','training','Plan Complete','Finish a whole plan','band',{word:'COMPLETE',small:'EVERY WEEK. NO SHORTCUTS.'}],
+ ['easier','training','Listened','Take the easier option after a check-in','stamp',{word:'LISTENED',ring:'TOOK THE EASIER OPTION · SMART · ',c:SK.cob,s:26}],
+ ['bangon','odd','Bang On','A ride of exactly 50.0 or 100.0 km','pill',{big:'BANG ON',small:'NOT A METRE MORE',c:SK.yel}],
+ ['samesame','odd','Same Same','A ride time like 1:11:11','cal',{top:'SAME SAME',big:'1:11',sub:'HOURS · MINUTES · SECONDS',foot:'NOBODY PLANS THIS',c:SK.cob,s:56}],
+ ['fuel','odd','Take With Carbs','Log fuel on a ride','rx',{l1:'TAKE WITH',l2:'CARBS',m1:'FUEL LOGGED ON A RIDE',m2:'SIDE EFFECTS: NONE',c:SK.org}],
+ ['thirty','odd','Thirty Club','30 km/h average for 40 km or more','wheel',{big:'30 KM/H',s:26,ring:'AVERAGE SPEED · 40 KM OR MORE · ',c:SK.lime}]
+);
+Object.keys(STK_BY).forEach(k=>delete STK_BY[k]);STK.forEach(x=>STK_BY[x[0]]=x);
+stkFacts=function(){
+  const R=S.reviews.filter(r=>isDate(r.date)&&r.completion!=='rest'&&(r.completion?doneish(r.completion):true)),rides=R.filter(r=>r.type==='ride').sort((a,b)=>a.date.localeCompare(b.date));
+  const km=rides.reduce((a,r)=>a+(+r.distanceKm||0),0),climb=rides.reduce((a,r)=>a+(+r.elevation||0),0),byWeek={},byMonth={},perDay={};
+  for(const r of rides){const w=mondayOf(r.date);byWeek[w]=(byWeek[w]||0)+(+r.distanceKm||0);byMonth[r.date.slice(0,7)]=(byMonth[r.date.slice(0,7)]||0)+(+r.distanceKm||0);perDay[r.date]=(perDay[r.date]||0)+1}
+  const days=[...new Set(R.map(r=>r.date))].sort();let st=0,best=0,prev='';for(const d of days){st=prev&&addDays(prev,1)===d?st+1:1;best=Math.max(best,st);prev=d}
+  let b20=null,ppb=0;const pbDates=[];for(const r of rides){const v=+(r.bestW&&r.bestW[1200])||0;if(!v)continue;if(b20!=null&&v>b20){ppb++;pbDates.push(r.date)}if(b20==null||v>b20)b20=v}
+  const sess=Object.values(S.weeks).flatMap(W=>W.sessions||[]),done=s=>{const r=reviewFor(s.id);return !!(r&&doneish(r.completion))},dn=sess.filter(s=>s.type!=='rest'&&done(s));
+  const hr=r=>{const m=/^(\d{1,2}):/.exec(String(r.startTime||''));return m?+m[1]:null};
+  const weeksFull=Object.values(S.weeks).sort((a,b)=>a.week-b.week).map(W=>{const ss=(W.sessions||[]).filter(s=>s.type!=='rest'&&isDate(s.date));return ss.length>0&&ss.every(done)&&ss.every(s=>s.date<=today())});
+  let run4=0,full4=false;for(const f of weeksFull){run4=f?run4+1:0;if(run4>=4)full4=true}
+  const restKept=Object.values(S.weeks).some(W=>{const ss=W.sessions||[],rd=ss.filter(s=>s.type==='rest'&&isDate(s.date)).map(s=>s.date),wk=ss.filter(s=>s.type!=='rest'&&isDate(s.date));return rd.length>0&&wk.length>0&&wk.every(done)&&rd.every(d=>d<today()&&!rides.some(r=>r.date===d))});
+  const HARD=['threshold','vo2long','vo2short','anaerobic','sprints','racesim','test'],kmIn=y=>rides.filter(r=>r.date.startsWith(y+'-')).reduce((x,r)=>x+(+r.distanceKm||0),0);
+  return {R,rides,runs:rides,acts:rides,km,climb,byWeek,byMonth,perDay,best,ppb,pbDates,dn,hr,full4,restKept,first:rides[0]?.date||'',p:S.profile||{},kmIn,
+   hard:dn.filter(s=>HARD.includes(s.kind)).map(s=>s.date),race:dn.filter(s=>s.event?.kind==='race'||s.kind==='event').map(s=>s.date),indoor:dn.filter(s=>s.indoor).map(s=>s.date)};
+};
+stkTests=function(F){const maxD=Math.max(0,...F.rides.map(r=>+r.distanceKm||0)),maxC=Math.max(0,...F.rides.map(r=>+r.elevation||0)),Rd=rider(),wkg=Rd.ftp&&Rd.kg?Rd.ftp/Rd.kg:0,kind=k=>F.dn.filter(s=>s.kind===k).length;
+  return {tag:true,dayone:F.rides.length>0,plan1:plansBuilt()>0,checkin:(S.checkins||[]).length>0,notes:F.R.some(r=>String(r.notes||r.reflection||'').trim().length>3),powered:F.rides.some(r=>+r.avgW>0),sync:!!S.sync?.apiKey,ftpset:Rd.ftp>0,
+   d50:maxD>=50,d100:maxD>=100*0.99,d160:maxD>=160.9*0.99,d200:maxD>=200*0.99,w200:Object.values(F.byWeek).some(v=>v>=200),m1000:Object.values(F.byMonth).some(v=>v>=1000),lejog:F.km>=1407,grand:F.km>=3400,t1000:F.km>=1000,t5000:F.km>=5000,t10000:F.km>=10000,
+   ftp200:Rd.ftp>=200,ftp250:Rd.ftp>=250,ftp300:Rd.ftp>=300,wkg3:wkg>=3,wkg4:wkg>=4,kw:F.rides.some(r=>+(r.bestW&&r.bestW[5])>=1000),diesel:F.rides.some(r=>+r.avgW>=200&&+r.durationSec>=7200),tested:F.dn.some(s=>s.kind==='test'),ppb:F.ppb>=1,
+   c500:maxC>=500,c1000:maxC>=1000,c1609:maxC>=1609,c2000:maxC>=2000,ceverest:maxC>=8849,ct8849:F.climb>=8849,ct25k:F.climb>=25000,
+   s7:F.best>=7,s30:F.best>=30,open30:(+F.p.openDays||0)>=30,open100:(+F.p.openDays||0)>=100,year:!!F.first&&diffDays(F.first,today())>=365&&F.rides.some(r=>r.date>=addDays(today(),-30)),
+   rested:F.restKept,fullhouse:F.full4,rides100:F.rides.length>=100,double:Object.values(F.perDay).some(n=>n>=2),
+   early:F.rides.some(r=>{const h=F.hr(r);return h!=null&&h>=3&&h<6}),night:F.rides.some(r=>{const h=F.hr(r);return h!=null&&h>=21}),sunday:F.rides.some(r=>new Date(r.date+'T12:00').getDay()===0&&+r.distanceKm>=60),allday:F.rides.some(r=>+r.durationSec>=5*3600),xmas:F.rides.some(r=>r.date.slice(5)==='12-25'),nyd:F.rides.some(r=>r.date.slice(5)==='01-01'),
+   ss10:kind('sweetspot')>=10,vo2:kind('vo2long')+kind('vo2short')>=10,indoor10:F.dn.filter(s=>s.indoor).length>=10,z2:kind('endurance')>=10,plandone:badgesSaved().length>0,easier:(S.checkins||[]).some(c=>c.decision==='modify'),
+   bangon:F.rides.some(r=>[50,100].some(k=>Math.abs(+r.distanceKm-k)<0.01)),samesame:F.rides.some(r=>{const s=Math.round(+r.durationSec||0),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>=1&&h<=9&&m===s%60&&m===h*11}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length)),
+   thirty:F.rides.some(r=>+r.distanceKm>=40&&+r.durationSec>0&&r.distanceKm/(r.durationSec/3600)>=30)};
+};
+
+/* ---------- Tarmo's monthly drops, yearly packs and secrets ---------- */
+{const kmM=(F,ym)=>Math.floor(stkIn(F.acts,ym).reduce((a,x)=>a+(+x.distanceKm||0),0));
+STK_MON=[
+ ['Cold Start','8 rides in January','stamp',y=>({word:'COLD START',ring:`JANUARY ${y} · 8 RIDES · `,c:SK.cob,s:24}),(F,ym)=>[stkIn(F.acts,ym).length,8]],
+ ['Short Month','300 km in February','cal',y=>({top:`FEB ${y}`,big:'300',sub:'KM · ONE MONTH',foot:'SHORT MONTH',c:SK.pink,s:64}),(F,ym)=>[kmM(F,ym),300]],
+ ['March On','A ride in each week of March (1–7, 8–14, 15–21, 22–28)','band',y=>({word:'MARCH ON',small:`MARCH ${y} · EVERY WEEK`,c:SK.grn}),(F,ym)=>[stkBlocks(ym).filter(([a,b])=>stkDays(F.acts,a,b)>0).length,4]],
+ ['Spring Classic','A ride of 80 km or more in April','sq',y=>({top:'CLASSICS',it:`April ${y}. Cobbles optional.`,m:'flat',c:SK.yel,s:28}),(F,ym)=>[Math.min(1,stkIn(F.acts,ym).filter(a=>+a.distanceKm>=80).length),1]],
+ ['Mayday','4 hard sessions in May','caution',y=>({l1:'MAYDAY',l2:'FOUR HARD SESSIONS',l3:`MAY ${y}`,s:22}),(F,ym)=>[F.hard.filter(d=>d.startsWith(ym)).length,4]],
+ ['Longest Day','A ride between 20 and 22 June','cal',y=>({top:`JUNE ${y}`,big:'21',sub:'THE LONGEST DAY',foot:'A RIDE 20–22 JUNE',c:SK.org}),(F,ym)=>[Math.min(1,stkDays(F.acts,ym+'-20',ym+'-22')),1]],
+ ['Tour Month','600 km in July','pass',y=>({top:`JULY ${y} · TOUR MONTH`,big:'600',sub:'KM · ONE MONTH · NO TEAM CAR',bg:SK.yel}),(F,ym)=>[kmM(F,ym),600]],
+ ['Bank Holiday','A ride on the August bank holiday','card',y=>({it:'Bank holiday.',small:`AUGUST ${y} · STILL RODE`,c:SK.sand,s:40}),(F,ym,y)=>{const d=stkLastMon(y,8);return [Math.min(1,stkDays(F.acts,d,d)),1]}],
+ ['Hill Month','3,000 m of climb in September','topo',y=>({big:'HILL MONTH',small:`+3000 M · SEPTEMBER ${y}`,c:SK.lime}),(F,ym)=>[Math.floor(stkIn(F.acts,ym).reduce((a,x)=>a+(+x.elevation||0),0)),3000]],
+ ['Clocks Back','A ride in the last week of October','moon',y=>({word:'clocks back',ring:`OCTOBER ${y} · CLOCKS GO BACK · `,s:28}),(F,ym)=>[Math.min(1,stkDays(F.acts,ym+'-25',ym+'-31')),1]],
+ ['Turbo Season','4 indoor sessions in November','caution',y=>({l1:'TURBO SEASON',l2:'FOUR INDOOR SESSIONS',l3:`NOVEMBER ${y}`,c:SK.ice,s:22}),(F,ym)=>[F.indoor.filter(d=>d.startsWith(ym)).length,4]],
+ ['Advent','Rides on 12 different days from 1 to 24 December','tally',y=>({n:3,word:`ADVENT ${y}`,c:SK.red}),(F,ym)=>[stkDays(F.acts,ym+'-01',ym+'-24'),12]]];
+STK_YEAR=[
+ ['y2000',y=>`2,000 km in ${y}`,'odo',y=>({d:'002000',cap:`KILOMETRES · ${y}`,c:SK.lime}),(F,y)=>[Math.floor(F.kmIn(y)),2000]],
+ ['y5000',y=>`5,000 km in ${y}`,'odo',y=>({d:'005000',cap:`KILOMETRES · ${y}`,c:SK.cob}),(F,y)=>[Math.floor(F.kmIn(y)),5000]],
+ ['y8000',y=>`8,000 km in ${y}`,'odo',y=>({d:'008000',cap:`KILOMETRES · ${y}`,c:'#F2A007'}),(F,y)=>[Math.floor(F.kmIn(y)),8000]],
+ ['y10000',y=>`10,000 km in ${y}`,'odo',y=>({d:'010000',cap:`KILOMETRES · ${y}`,c:SK.red}),(F,y)=>[Math.floor(F.kmIn(y)),10000]],
+ ['y12',y=>`A ride in every month of ${y}`,'cal',y=>({top:String(y),big:'12/12',sub:'MONTHS RIDDEN',foot:'ALL YEAR',s:52,c:SK.red}),(F,y)=>[new Set(F.acts.filter(a=>a.date.startsWith(y+'-')).map(a=>a.date.slice(5,7))).size,12]],
+ ['y40w',y=>`A ride in 40 different weeks of ${y}`,'tally',y=>({n:8,word:`40 WEEKS · ${y}`,c:SK.lime}),(F,y)=>[new Set(F.acts.filter(a=>a.date.startsWith(y+'-')).map(a=>mondayOf(a.date))).size,40]],
+ ['ypb',y=>`A 20-minute power PB in ${y}`,'box',y=>({t:'PB '+stkYY(y),s:70,top:'20 MIN · POWER',bot:`SET IN ${y}`,c:SK.org}),(F,y)=>[Math.min(1,F.pbDates.filter(d=>d.startsWith(y+'-')).length),1]],
+ ['yrace',y=>`An event or race in ${y}`,'pass',y=>({top:`EVENT · ${y}`,big:String(y),s:52,sub:'NUMBER PINNED · AT LEAST ONCE',bg:SK.yel}),(F,y)=>[Math.min(1,F.race.filter(d=>d.startsWith(y+'-')).length),1]],
+ ['yclimb',y=>`25,000 m of climb in ${y}`,'peak',y=>({num:'25000',top:`CLIMBED IN ${y}`,bg:SK.ice}),(F,y)=>[Math.floor(F.acts.filter(a=>a.date.startsWith(y+'-')).reduce((s,a)=>s+(+a.elevation||0),0)),25000]],
+ ['y100',y=>`100 rides in ${y}`,'wheel',y=>({big:'100 RIDES',s:24,ring:`${y} · ONE HUNDRED RIDES · `}),(F,y)=>[F.acts.filter(a=>a.date.startsWith(y+'-')).length,100]],
+ ['ylong',y=>`A ride of 100 km or more in ${y}`,'crest',y=>({top:`100 KM · ${y}`,l1:'Century',l2:'Season'}),(F,y)=>[Math.min(1,F.acts.filter(a=>a.date.startsWith(y+'-')&&+a.distanceKm>=99).length),1]],
+ ['ydrops',y=>`6 monthly stickers in ${y}`,'seal',y=>({big:'6/12',ring:`${y} · MONTHLY DROPS · COLLECTOR ·`,top:'COLLECTOR',sub:'MONTHLY DROPS',core:SK.cob}),(F,y)=>[Object.keys(stkSaved()).filter(k=>k.startsWith('m'+y+'-')).length,6]]];
+STK_SECRET=[['xbday','Birthday Ride','A ride on your birthday','cake'],['xpi','Pi','A ride of 31.4 km','pi'],['xleap','Leap Day','A ride on 29 February','leap'],['xmid','Witching Hour','A ride that starts between midnight and 1am','mid'],['xf13','Friday 13th','A ride on Friday the 13th','f13'],['xhall','Halloween','A ride on 31 October','hall']];
+STK_SECRET_ART.cake=['card',{it:'Birthday ride.',small:'ANOTHER YEAR · SAME LEGS',c:SK.pink,s:40}];STK_SECRET_ART.pi=['pill',{big:'31.4 KM',small:'IRRATIONAL BEHAVIOUR',c:SK.lime}];STK_SECRET_ART.f13=['card',{it:'Friday 13th.',small:'RODE ANYWAY',c:SK.ice,s:44}];
+const st0=stkSecretTest;stkSecretTest=function(F,key){return key==='pi'?F.acts.some(a=>Math.abs(+a.distanceKm-31.4)<0.05):st0(F,key)}}
 
 /* ================= Tarmo: how it works, for cyclists ================= */
 METHODS.length=0;
