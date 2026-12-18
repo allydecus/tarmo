@@ -8422,10 +8422,10 @@ function calRow(d,items,t){const di=dowIdx(d),head=`<div class="cald${d===t?' to
     const nm=esc(String((s&&s.title)||r?.title||tr('Run')).split(' · ')[0]);
     const meta=done&&r?[+r.distanceKm>0?fmtKm(r.distanceKm)+' km':'',calPace(r)||(r.durationSec?fmtClock(r.durationSec):''),+r.elevation>=40?'+'+Math.round(r.elevation)+' m':''].filter(Boolean).join(' · ')
       :s?[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${esc(s.paceMin)}–${esc(s.paceMax)}`:''].filter(Boolean).join(' · '):'';
-    const col=sessionColour(s||{type:r?.type==='ride'?'ride':'easy',title:r?.title||''});
-    const mark=done?`<span class="ptick done" aria-label="${esc(tr('Complete'))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span>`:miss?`<span class="calmiss" aria-label="${esc(tr('Missed'))}"></span>`:x.cur&&!past?`<span class="calgo" aria-hidden="true">›</span>`:'';
-    const act=x.cur&&s?` data-act="detail" data-id="${esc(s.id)}"`:r?` data-act="hist" data-id="${esc(r.id)}"`:'';
-    return `<${act?'button type="button"':'div'} class="calr${miss?' miss':''}${done?' done':''}"${act}>${h}<div class="cals"><i class="dot" style="background:${col}"></i><span class="t">${nm}</span><span class="m">${meta}</span></div>${mark}</${act?'button':'div'}>`}).join('')}
+    
+    const mark=done?`<span class="ptick done" aria-label="${esc(tr('Complete'))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span>`:miss?`<span class="ptick miss" aria-label="${esc(tr('Missed'))}"></span>`:'';
+    const act=x.cur&&s?` data-act="detail" data-id="${esc(s.id)}"`:r?` data-act="hist" data-id="${esc(r.id)}"`:'';const end=`<span class="calend2">${mark}${act?'<span class="calgo" aria-hidden="true">›</span>':''}</span>`;
+    return `<${act?'button type="button"':'div'} class="calr${miss?' miss':''}${done?' done':''}"${act}>${h}<div class="cals"><i class="pdot ${dotCls(s||revSess(r))}" aria-hidden="true"></i><span class="t">${nm}</span><span class="m">${meta}</span></div>${end}</${act?'button':'div'}>`}).join('')}
 function calWeekHTML(mon,ctx){const t=today(),days=Array.from({length:7},(_,i)=>addDays(mon,i)),P=ctx.past,cs=S.profile?.startDate,ce=planEndDate(),inCur=d=>hasPlan()&&isDate(cs)&&d>=cs&&d<=ce;
   const used=new Set(),rows=[],isAct=ty=>isRun(ty||'run')||ty==='ride';let km=0,plannedKm=0,sec=0,plannedMin=0,wkNo=null,label='',planned=false;
   for(const d of days){const it=[];let ss=[];
@@ -8443,9 +8443,9 @@ function calWeekHTML(mon,ctx){const t=today(),days=Array.from({length:7},(_,i)=>
   return `<section class="calw${mon===mondayOf(t)?' now':''}" data-wk="${mon}"><div class="calwh"><b>${esc(title)}</b><span>${dates}${sum?' · '+sum:''}</span></div>${rows.join('')||`<p class="small mut calnone">${tr('Nothing logged')}</p>`}</section>`}
 /* cards where a plan starts or ends, or a queued plan begins */
 function calMarks(mon,ctx){const end=addDays(mon,6),out=[];
-  for(const p of ctx.past.plans)if(p.a>=mon&&p.a<=end){const b=(S.profile?.badges||[]).some(x=>x.planId===p.id);out.push(`<div class="calplan"><div><b>${esc(p.label)}</b><span>${p.weeks.size} ${tr('weeks')} · ${fmtDate(p.a,{day:'numeric',month:'short',year:'numeric'})} – ${fmtDate(p.b,{day:'numeric',month:'short'})}</span></div><span>${b?tr('Badge earned'):''}</span></div>`)}
-  const cs=S.profile?.startDate;if(hasPlan()&&isDate(cs)&&cs>=mon&&cs<=end)out.push(`<button type="button" class="calplan" data-act="planOv"><div><b>${esc(planMeta().label)}</b><span>${planLen()} ${tr('weeks')} · ${tr('from')} ${fmtDate(cs,{day:'numeric',month:'short',year:'numeric'})}</span></div><span>${tr('Plan overview')} ›</span></button>`);
-  for(const q of planQueue())if(q.startDate>=mon&&q.startDate<=end)out.push(`<div class="calplan next"><div><b>${tr('Next')}: ${esc(q.label||'')}</b><span>${tr('Queued')} · ${tr('starts')} ${fmtDate(q.startDate,{day:'numeric',month:'short'})} · ${+q.weeks||''} ${tr('weeks')}</span></div><span></span></div>`);
+  for(const p of ctx.past.plans)if(p.a>=mon&&p.a<=end){const b=(S.profile?.badges||[]).some(x=>x.planId===p.id);out.push(`<div class="calplan"><div><b>${esc(p.label)}</b><span>${p.weeks.size} ${tr(p.weeks.size===1?'week':'weeks')} · ${fmtDate(p.a,{day:'numeric',month:'short',year:'numeric'})} – ${fmtDate(p.b,{day:'numeric',month:'short'})}</span></div><span>${b?tr('Badge earned'):''}</span></div>`)}
+  const cs=S.profile?.startDate;if(hasPlan()&&isDate(cs)&&cs>=mon&&cs<=end)out.push(`<button type="button" class="calplan" data-act="planOv"><div><b>${esc(planMeta().label)}</b><span>${planLen()} ${tr(planLen()===1?'week':'weeks')} · ${tr('from')} ${fmtDate(cs,{day:'numeric',month:'short',year:'numeric'})}</span></div><span>${tr('Plan overview')} ›</span></button>`);
+  for(const q of planQueue())if(q.startDate>=mon&&q.startDate<=end)out.push(`<div class="calplan next"><div><b>${tr('Next')}: ${esc(q.label||'')}</b><span>${tr('Queued')} · ${tr('starts')} ${fmtDate(q.startDate,{day:'numeric',month:'short'})} · ${+q.weeks||''} ${tr(+q.weeks===1?'week':'weeks')}</span></div><span></span></div>`);
   return out.join('')}
 function calHTML(){if(!S.calArch)calLoadArchive();const t=today(),tw=mondayOf(t),B=calBounds();
   if(!S.calFrom)S.calFrom=addDays(tw,-CAL_STEP*7);if(!S.calTo)S.calTo=addDays(tw,CAL_STEP*7);if(S.calFrom<B.first)S.calFrom=B.first;if(S.calTo>B.last)S.calTo=B.last<tw?tw:B.last;
@@ -11318,7 +11318,7 @@ function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(b
 const ACT={
   close:()=>closeSheet(),
   detail:el=>openDetail(el.dataset.id),
-  brief:el=>{const s=sessionById(el.dataset.id);closeSheet();S.briefId=s.date===today()?null:s.id;S.todayPick=s.id;if(route()==='today'){render();window.scrollTo(0,0)}else{S.keepBrief=true;location.hash='#today'}},
+  brief:el=>{const s=sessionById(el.dataset.id);if(!s)return;closeSheet();S.briefId=s.id;S.todayPick=s.id;if(route()==='today'){render();window.scrollTo(0,0)}else{S.keepBrief=true;location.hash='#today'}},
   backToday:()=>{S.briefId=null;S.todayPick=null;render()},
   edit:el=>openEditor(el.dataset.id),
   checkin:el=>openCheckin(el.dataset.id),
