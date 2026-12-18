@@ -31,6 +31,9 @@ function trOne(t){
     const tp=IT_TPL.get(key); if(tp!=null)return tp.replace(/\{(\d)\}/g,(_,i)=>nums[+i]??'')}
   return null;
 }
+/* the streak flame: one enamel-pin flame whose finish turns from grey to bronze, silver and gold as the streak lasts; a glint after a year */
+function streakFlame(n){const T=n>=26?['#d6a93f','#f4d98a','#8e6a1c']:n>=12?['#c9ccd2','#ffffff','#8d9097']:n>=4?['#b8753f','#e0a06a','#7a4a24']:['#8d8f95','#b9bcc2','#5f6168'],[c,hi,lo]=n>=52?['#e8c25a','#fff1b8','#a07a1e']:T;
+  return `<svg class="sflame" viewBox="2 0 20 21" aria-hidden="true"><path d="M12 1.5c1.8 4 6.4 6.3 6.4 11.8A6.4 6.4 0 0 1 12 19.8a6.4 6.4 0 0 1-6.4-6.5c0-3.2 1.9-4.6 2.9-7.1 1 2.1 1.8 2.6 2.5 2.6.4-2.6-.3-5.1 1-7.3z" fill="${c}" stroke="${lo}" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 10c.9 2 3.1 3.1 3.1 5.8A3.1 3.1 0 0 1 12 19a3.1 3.1 0 0 1-3.1-3.2c0-1.6.9-2.2 1.5-3.4.5 1 .9 1.3 1.2 1.3.2-1.3-.1-2.5.4-3.7z" fill="${lo}" opacity=".55"/><path d="M9 7.5c-1 1.4-1.6 2.6-1.6 4.3" stroke="${hi}" stroke-width="1.2" fill="none" stroke-linecap="round"/>${n>=52?'<path d="M16.5 4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="#fff"/>':''}</svg>`}
 /* the translator under another name, for code where a local variable is called tr */
 const trG=t=>tr(t);
 function tr(t){
@@ -3326,7 +3329,7 @@ function lastWeekSummary(a0){
 function weekSummaryHTML(){
   const w=lastWeekSummary(), streak=weekStreak(); if(!w&&!streak)return '';
   const show=w&&dowIdx(today())>=1&&dowIdx(today())<=2;
-  return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${show?'Last week':'Consistency'}</p>${streak?`<span class="streak" title="${esc(tr('Weeks in a row with at least two runs'))}"><i></i>${streak} ${streak===1?'week':'weeks'} in a row</span>`:''}</div>
+  return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${show?'Last week':'Consistency'}</p>${streak?`<span class="streak" title="${esc(tr('Weeks in a row with at least two runs'))}">${streakFlame(streak)}${streak}-${tr('week streak')}</span>`:''}</div>
     ${show?`<div class="row" style="gap:22px"><div class="stat"><p class="lbl">Runs</p><div class="num" style="font-size:28px">${w.n}</div></div><div class="stat"><p class="lbl">Distance</p><div class="num" style="font-size:28px">${fmtKm(Math.round(w.km*10)/10)}<small>km</small></div></div><div class="stat"><p class="lbl">Time</p><div class="num" style="font-size:28px">${fmtClock(w.sec)}</div></div><div class="stat"><p class="lbl">Longest</p><div class="num" style="font-size:28px">${fmtKm(Math.round(w.long*10)/10)}<small>km</small></div></div></div>
       ${w.planned?`<p>${w.done} of ${w.planned} planned sessions done.</p>`:''}${w.pbs.length?`<p><strong class="acc">New PB${w.pbs.length>1?'s':''}:</strong> ${esc(w.pbs.map(x=>tr(x)).join(', '))}</p>`:''}
       <button class="btn sm" style="align-self:flex-start" data-act="shareWeek">Share my week</button>`
@@ -5018,7 +5021,7 @@ function homeWeek(){
       const m=ss.find(x=>isRun(x.type))||ss[0]; let c='rest'; if(ss.length){const sts=ss.map(effStatus); c=sts.every(x=>x==='done')?'done':sts.some(x=>doneish(x))?'done':sts.some(x=>x==='missed')?'missed':'todo'}
       return `<div class="${d===t?'today':''}" title="${esc(ss.map(s=>s.title).join(', ')||'Rest')}">${DOWS[i]}<i class="${c}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i></div>`}).join('')}</div>`;
   const stk=weekStreak();
-  return `<div class="stack card2" style="gap:10px"><div class="row" style="justify-content:space-between;align-items:center"><p class="h17w">${tr('This week')}</p>${stk?`<p class="streak"><i></i>${stk}-${tr('week streak')}</p>`:''}</div>
+  return `<div class="stack card2" style="gap:10px"><div class="row" style="justify-content:space-between;align-items:center"><p class="h17w">${tr('This week')}</p>${stk?`<p class="streak">${streakFlame(stk)}${stk}-${tr('week streak')}</p>`:''}</div>
      <p class="wkbig">${st.plannedMin!=null?`<span class="num">${fmtMin(st.doneMin)}</span><span class="mut"> ${tr('of')} ${fmtMin(st.plannedMin)}</span>`:`<span class="num">${fmtKm(st.doneKm)}</span><span class="mut"> ${tr('of')} ${fmtKm(st.plannedKm)} km</span>`}</p><div class="wkprog"><i style="width:${Math.min(100,Math.round(st.plannedKm?st.doneKm/st.plannedKm*100:0))}%"></i></div>${weekDotsHTML(Array.from({length:7},(_,i)=>addDays(st.rg[0],i)),t)}
      ${hasToday&&nx?`<button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="pdot ${dotCls(nx)}"></i>${esc(nextMeta(nx))}</div></div><span class="mut">›</span></button>`:''}
      <div class="row" style="gap:8px"><button class="btn sm" data-act="weekOv" data-m="${st.rg[0]}">${tr('Weekly review')}</button><a class="btn sm ghost" href="#plan">${tr('Full week')}</a></div></div>`;
@@ -8471,12 +8474,16 @@ function calHTML(){if(!S.calArch)calLoadArchive();const t=today(),tw=mondayOf(t)
 function calRedraw(keep){const c=$('#cal');if(!c)return render();const y0=scrollY,h0=document.documentElement.scrollHeight;render();if(keep==='top'){const h1=document.documentElement.scrollHeight;scrollTo(0,y0+h1-h0)}}
 /* load more at either end as it comes into view, and offer a way back to today */
 function calWire(){const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wired=1;
-  try{const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const B=calBounds();
-    if(e.target.id==='calTop'&&S.calFrom>B.first){S.calFrom=addDays(S.calFrom,-CAL_STEP*7);io.disconnect();calRedraw('top')}
-    else if(e.target.id==='calBot'&&S.calTo<B.last){S.calTo=addDays(S.calTo,CAL_STEP*7);io.disconnect();calRedraw()}}},{rootMargin:'400px 0px'});
-    ['calTop','calBot'].forEach(id=>{const el=$('#'+id);if(el)setTimeout(()=>io.observe(el),300)})}catch(e){}
-  const btn=$('.caltoday'),now=c.querySelector('.calw.now');CAL_CHK=btn&&now?()=>{if(!btn.isConnected){CAL_CHK=null;return}const r=now.getBoundingClientRect();btn.hidden=r.top<innerHeight&&r.bottom>0}:null;if(CAL_CHK)CAL_CHK()
-  if(!S.calScrolled&&now){S.calScrolled=true;requestAnimationFrame(()=>{const r=now.getBoundingClientRect();scrollTo(0,scrollY+r.top-130)})}}
+  const btn=$('.caltoday'),now=c.querySelector('.calw.now');CAL_CHK=btn&&now?()=>{if(!btn.isConnected){CAL_CHK=null;return}const r=now.getBoundingClientRect();btn.hidden=r.top<innerHeight&&r.bottom>0}:null;
+  /* open on this week straight away, with no animation, before anything else can move the page */
+  if(!S.calScrolled&&now){S.calScrolled=true;const y=scrollY+now.getBoundingClientRect().top-130;scrollTo({top:Math.max(0,y),behavior:'instant'})}
+  if(CAL_CHK)CAL_CHK();
+  /* more weeks load only once you scroll yourself, one batch at a time */
+  const arm=()=>{if(!c.isConnected)return;try{const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const B=calBounds();
+    if(e.target.id==='calTop'&&S.calFrom>B.first){S.calFrom=addDays(S.calFrom,-CAL_STEP*7);io.disconnect();calRedraw('top');return}
+    if(e.target.id==='calBot'&&S.calTo<B.last){S.calTo=addDays(S.calTo,CAL_STEP*7);io.disconnect();calRedraw();return}}},{rootMargin:'200px 0px'});
+    ['calTop','calBot'].forEach(id=>{const el=$('#'+id);if(el)io.observe(el)})}catch(e){}};
+  setTimeout(()=>addEventListener('scroll',arm,{once:true,passive:true}),350)}
 const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button></div>`;
 function vPlan(){if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack">${calSegHTML()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
