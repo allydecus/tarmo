@@ -31,6 +31,8 @@ function trOne(t){
     const tp=IT_TPL.get(key); if(tp!=null)return tp.replace(/\{(\d)\}/g,(_,i)=>nums[+i]??'')}
   return null;
 }
+/* the translator under another name, for code where a local variable is called tr */
+const trG=t=>tr(t);
 function tr(t){
   if(LANG!=='it')return t; i18nPrep(); if(!IT_EXACT)return t;
   const s=t.replace(/\s+/g,' ').trim(); if(!s||!/[A-Za-z]/.test(s))return t;
@@ -3553,12 +3555,12 @@ function shoeAlertHTML(){
 function heatPct(tC,dpC){const s=(tC*9/5+32)+(dpC*9/5+32);
   const T=[[100,0],[110,0.5],[120,1],[130,2],[140,3],[150,4.5],[160,6],[170,8],[180,10]];
   if(s<=100)return 0; for(let i=1;i<T.length;i++)if(s<=T[i][0]){const [a,pa]=T[i-1],[b,pb]=T[i];return pa+(pb-pa)*(s-a)/(b-a)} return null}
-function heatHTML(s){
+function heatHTML(s,wrap){
   if(!isRun(s.type)||!s.paceMin)return '';
   const h=S.heat||{};
   const pct=h.t!=null&&h.dp!=null?heatPct(h.t,h.dp):undefined;
   const adj=p=>fmtClock(Math.round(paceSec(p)*(1+(pct||0)/100)));
-  return det('bHeat','Hot or humid? Adjust your paces',`<div class="stack small">
+  return (wrap||det)('bHeat','Hot or humid? Adjust your paces',`<div class="stack small">
     <p class="mut">Heat and humidity make the same pace harder. Enter the temperature and dew point from your weather app (most show both).</p>
     <form id="heatForm" class="fg2" novalidate><div class="fld"><label for="ht_t">Temperature °C</label><input id="ht_t" name="t" inputmode="decimal" value="${h.t??''}"></div><div class="fld"><label for="ht_d">Dew point °C</label><input id="ht_d" name="dp" inputmode="decimal" value="${h.dp??''}"></div>
      <div class="row" style="gap:8px;grid-column:1/-1"><button class="btn sm" type="submit">Adjust paces</button></div></form>
@@ -4559,10 +4561,10 @@ function openCycle(){
    ${S.cycSel?cycDayHTML(C,S.cycSel):''}
    <div class="panel cystats">${cycPredicts(C)?`<div><p class="lbl">${tr('Next period')}</p><div class="num">${nx?esc(fmtDate(nx,{day:'numeric',month:'short'})):'–'}</div><p class="small mut">${tr('give or take')} ${stx.spread} ${stx.spread===1?tr('day'):tr('days')}</p></div><div><p class="lbl">${tr('Cycle')}</p><div class="num">${stx.len}<small>${tr('days')}</small></div></div>`:''}<div><p class="lbl">${tr('Period')}</p><div class="num">${stx.per}<small>${tr('days')}</small></div></div></div>
    <div class="row" style="gap:8px">${p&&p.open?`<button class="btn primary" data-act="cycEnd" data-d="${t}">${tr('Period ended today')}</button>`:`<button class="btn primary" data-act="cycStart" data-d="${t}">${tr('Period started today')}</button>`}</div>
-   ${det('cycList',tr('Your periods'),cycListHTML(C),!!S.cycAdd)}
-   ${det('cycHow',tr('How Tarmo works out dates'),cycHowHTML(),false)}
-   ${det('cycPat',tr('Your pattern'),cycPatternHTML(),false)}
-   ${det('cycSet',tr('Settings'),settings,false)}`}`,true);
+   <div class="morelist">${mrow('cycList',tr('Your periods'),cycListHTML(C),!!S.cycAdd,'','cal')}
+   ${mrow('cycHow',tr('How Tarmo works out dates'),cycHowHTML(),false,'','bWhy')}
+   ${mrow('cycPat',tr('Your pattern'),cycPatternHTML(),false,'','bEv')}
+   ${mrow('cycSet',tr('Settings'),settings,false,'','gear')}</div>`}`,true);
 }
 async function saveCycle(C,quiet){try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{cycle:C}));S.profile=Object.assign({},S.profile,{cycle:C});if(S.sheetKind==='cycle')openCycle();render()}catch(e){toast(errMsg(e),true)}}
 const cycEdit=fn=>{const C=clone(cyc());fn(C);return saveCycle(C)};
@@ -4650,10 +4652,10 @@ function raceWeekHTML(){
     ${raceWordHTML(d,T)}
     ${T?`<p>Target ${esc(fmtClock(T))}: about <strong>${esc(fmtClock(Math.round(T/km)))} /km</strong>. Run the first kilometre no quicker than that; most runners who go off fast pay for it later.</p>`:''}
     <div class="morelist">
-      ${det('rwTrain','This week',`<p>${esc(train)}</p>`,false)}
-      ${det('rwFood','Food and drink',`<p class="lbl">The day before</p><p>${esc(before)}</p><p class="lbl" style="margin-top:12px">Race morning</p><p>${esc(morning)}</p><p class="lbl" style="margin-top:12px">During</p><p>${esc(during)}</p><p class="small mut" style="margin-top:10px">Based on the ACSM and IOC sports nutrition guidance (Thomas et al. 2016; Burke et al. 2011). Amounts use your body weight of ${kg} kg.</p>`,false)}
-      ${det('rwTime','Race-morning timeline',`<ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">${raceTimeline(km).map(([a,b])=>`<li><strong>${esc(a)}</strong>: ${esc(b)}</li>`).join('')}</ol>`,false)}
-      ${det('rwKit','Kit list',`<div class="opts">${kit.map((k,i)=>`<label><input type="checkbox" data-kit="${i}" ${kitDone(s.id).includes(i)?'checked':''}> ${esc(k)}</label>`).join('')}</div>`,false)}
+      ${mrow('rwTrain','This week',`<p>${esc(train)}</p>`,false,mPrev(train),'bSteps')}
+      ${mrow('rwFood','Food and drink',`<p class="lbl">The day before</p><p>${esc(before)}</p><p class="lbl" style="margin-top:12px">Race morning</p><p>${esc(morning)}</p><p class="lbl" style="margin-top:12px">During</p><p>${esc(during)}</p><p class="small mut" style="margin-top:10px">Based on the ACSM and IOC sports nutrition guidance (Thomas et al. 2016; Burke et al. 2011). Amounts use your body weight of ${kg} kg.</p>`,false,tr('the day before and race morning'),'bFuel')}
+      ${mrow('rwTime','Race-morning timeline',`<ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">${raceTimeline(km).map(([a,b])=>`<li><strong>${esc(a)}</strong>: ${esc(b)}</li>`).join('')}</ol>`,false,raceTimeline(km).length+' '+tr('steps'),'clock')}
+      ${mrow('rwKit','Kit list',`<div class="opts">${kit.map((k,i)=>`<label><input type="checkbox" data-kit="${i}" ${kitDone(s.id).includes(i)?'checked':''}> ${esc(k)}</label>`).join('')}</div>`,false,`${kitDone(s.id).length} ${tr('of')} ${kit.length} ${tr('packed')}`,'bag')}
     </div>
     <div class="row"><button class="btn" data-act="detail" data-id="${esc(s.id)}">Pacing and splits</button><button class="btn ghost" data-act="aiChip" data-t="${esc('Help me plan my race on '+fmtDate(s.date,{weekday:'long'}))}">Ask Tarmo</button></div></div>`;
 }
@@ -4897,8 +4899,8 @@ function vCoach(){
        <p class="small mut" style="margin-top:2px">${esc(A.label)}${A.week&&A.week<=A.weeks?` · ${tr('week')} ${A.week}`:''} · ${A.gap==null?tr('no runs yet'):A.gap===0?tr('ran today'):`${tr('last run')} ${A.gap} ${A.gap===1?tr('day'):tr('days')} ${tr('ago')}`}</p>
        ${A.R.length?`<p class="small" style="margin-top:6px">${esc(A.R[0].text)}</p>`:''}
        ${det('cc_'+a.t,tr('More'),`<p class="mono small">${fmtKm(Math.round(A.k7*10)/10)} km ${tr('in 7 days')} · ${A.done}/${A.planned} ${tr('sessions this week')}</p>${A.R.length>1?`<ul class="creasons">${A.R.slice(1).map(x=>`<li class="${x.k}">${esc(x.text)}</li>`).join('')}</ul>`:''}<div class="row" style="gap:8px"><a class="btn sm" href="${esc(shareUrl(a.t))}" target="_blank" rel="noopener">${tr('Open their training')}</a><button class="btn sm ghost" data-act="coachRemove" data-t="${esc(a.t)}">${tr('Remove')}</button></div>`,false)}</div>`).join('')}</div>
-   ${det('coachAdd',tr('Add an athlete'),addForm,false)}`}
-   ${det('coachHow',tr('How athletes are ranked'),`<p class="small">${tr('Pain or a niggle in the last 10 days counts most, then sessions not logged this week, easy runs logged at RPE 7 or more, a jump of more than 30% in running on the previous three weeks, and nothing logged for five days or more. Upcoming key sessions and races are listed for context.')}</p>`,false)}</div>`;
+   <div class="morelist">${mrow('coachAdd',tr('Add an athlete'),addForm,false,'','plus')}`}${L.length?'':'<div class="morelist">'}
+   ${mrow('coachHow',tr('How athletes are ranked'),`<p class="small">${tr('Pain or a niggle in the last 10 days counts most, then sessions not logged this week, easy runs logged at RPE 7 or more, a jump of more than 30% in running on the previous three weeks, and nothing logged for five days or more. Upcoming key sessions and races are listed for context.')}</p>`,false,tr('pain counts most'),'bWhy')}</div></div>`;
 }
 function coachEntryHTML(){
   if(!shareCan())return '';
@@ -8054,6 +8056,16 @@ function det(k,summary,body,def,id){
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
     return `<button type="button" class="ginfo" data-act="guideGo" data-g="${g}" aria-label="${esc(tr('Guide')+': '+tr(GUIDE_T[g]))}"><span aria-hidden="true">i</span></button>`}
   const o=S.open[k]??def;return `<details data-k="${k}" ${id?`id="${id}"`:''} ${o?'open':''}><summary>${summary}</summary><div>${body}</div></details>`}
+/* "More about this session": one card of rows, each with an icon, a short title and a one-line preview */
+const MICON={bSteps:'<path d="M4 6h12M4 10h12M4 14h8"/>',bWarm:'<path d="M10 3c2 3-2 4 0 7s-2 4 0 7"/>',bWhy:'<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v.5"/>',bEv:'<path d="M4 16V9M8 16V5M12 16v-4M16 16V7"/>',
+  bFeel:'<path d="M10 16s-6-3.6-6-8a3.2 3.2 0 0 1 6-1.5A3.2 3.2 0 0 1 16 8c0 4.4-6 8-6 8z"/>',bNotes:'<path d="M5 15l1-4 7-7 3 3-7 7-4 1z"/>',bAlt:'<path d="M4 14l4-4 3 3 5-6"/>',bHeat:'<path d="M10 3v9"/><circle cx="10" cy="14" r="3"/>',bFuel:'<path d="M6 4h6v12H6zM12 8h2v6"/>',bCoros:'<rect x="6" y="5" width="8" height="10" rx="2"/><path d="M8 5V3h4v2M8 15v2h4v-2"/>',
+  cal:'<rect x="3.5" y="5" width="13" height="11" rx="2"/><path d="M3.5 9h13M7 3v4M13 3v4"/>',gear:'<circle cx="10" cy="10" r="2.6"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6L15 15M5 15l1.4-1.4M13.6 6.4L15 5"/>',
+  plus:'<path d="M10 4v12M4 10h12"/>',clock:'<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',bag:'<path d="M5 7h10l-1 9H6z"/><path d="M8 7a2 2 0 0 1 4 0"/>',
+  hist:'<path d="M4 10a6 6 0 1 0 2-4.5M4 4v3h3"/><path d="M10 7v3l2 1.5"/>',adj:'<path d="M4 6h8M15 6h1M4 14h2M9 14h7"/><circle cx="13.5" cy="6" r="1.5"/><circle cx="7.5" cy="14" r="1.5"/>',
+  meal:'<path d="M6 3v6a2 2 0 0 0 4 0V3M8 9v8M14 3c-2 2-2 6 0 7v7"/>',pen:'<path d="M5 15l1-4 7-7 3 3-7 7-4 1z"/>'};
+function mPrev(t){t=String(t||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim();const f=(t.match(/^[^.!?]*[.!?]?/)||[''])[0].replace(/[.!?]$/,'');const x=f.length<=46?f:f.slice(0,44).replace(/\s+\S*$/,'')+'…';return x.charAt(0).toLowerCase()+x.slice(1)}
+function mrowHead(k,title,prev,ic){const o=S.open[k];return `<details class="mrow" data-k="${k}" ${o?'open':''}><summary><span class="mi" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${MICON[ic||k]||''}</svg></span><span class="mt"><b>${title}</b>${prev?`<small>${esc(prev)}</small>`:''}</span></summary>`}
+function mrow(k,title,body,def,prev,ic){const o=S.open[k]??def;return `<details class="mrow" data-k="${k}" ${o?'open':''}><summary><span class="mi" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${MICON[ic||k]||''}</svg></span><span class="mt"><b>${title}</b>${prev?`<small>${esc(prev)}</small>`:''}</span></summary><div>${body}</div></details>`}
 /* ================= render ================= */
 let rq=false;
 function render(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;doRender()})}
@@ -9083,12 +9095,12 @@ function openDetail_P(id,refresh){
       ${det('capWhy','Why, and when it’s OK to override',capRiskHTML(),false)}
       <button class="btn" data-act="capOverride" data-id="${esc(s.id)}" style="align-self:flex-start">Run the full ${fmtKm(s.capped.from)} km anyway</button></div>`:''}
     ${s.capOverridden?`<p class="small" style="color:var(--x-mod)">You chose to run the full distance, above the 10% guide.</p>`:''}
-    ${s.type!=='rest'?(()=>{const w=warmupPlan(s);return det('dWarm',`Warm-up · ${w.title.toLowerCase()} · about ${w.min} min`,warmupHTML(s),false)})():''}
     ${s.coachNotes?`<div class="prose"><p class="lbl">Coaching notes</p><p>${esc(s.coachNotes)}</p></div>`:''}
     ${s.notes?`<div class="prose"><p class="lbl">Your notes</p><p>${esc(s.notes)}</p></div>`:''}
-    ${isRun(s.type)?`<details><summary>Structured workout for your watch</summary><div class="stack" style="gap:10px">${S.sync?.apiKey?`<div class="row"><button class="btn primary sm" data-act="pushNow">Send to my watch now</button><span class="small mut">${S.sync?.push?.sent?.['tarmo-'+s.id]?'Already on your intervals.icu calendar.':'Goes to intervals.icu, then COROS or Garmin.'}</span></div>`:`<p class="small mut">Connect intervals.icu in Settings → Automatic sync to send runs to your watch automatically.</p>`}<pre class="coros" id="corosTxt">${esc(corosText(s))}</pre><p class="small mut">Recreate these steps as a structured workout: COROS Training Hub → Workouts, Garmin Connect → Training &amp; Planning → Workouts, or the TrainingPeaks workout builder. Tarmo can’t send workouts to your watch directly.</p><button class="btn sm" data-act="copy" data-src="corosTxt">Copy steps</button></div></details>`:''}
-    ${det('adjS',tr('Adjust this session'),adjListHTML(s,wkSess,changed),false)}<div id="adjBox"></div>
-    ${det('chist',tr('Change history'),`<div id="auditBox" class="small mut">${tr('Loading…')}</div>`,false)}
+    <div class="morelist">${s.type!=='rest'?(()=>{const w=warmupPlan(s);return mrow('dWarm',tr('Warm-up'),warmupHTML(s),false,`${w.title.toLowerCase()} · ${tr('about')} ${w.min} min`,'bWarm')})():''}
+    ${isRun(s.type)?`${mrowHead('dWatch',tr('Structured workout for your watch'),S.sync?.apiKey?tr('copy or send to your watch'):tr('copy into your watch app'),'bCoros')}<div class="stack" style="gap:10px">${S.sync?.apiKey?`<div class="row"><button class="btn primary sm" data-act="pushNow">Send to my watch now</button><span class="small mut">${S.sync?.push?.sent?.['tarmo-'+s.id]?'Already on your intervals.icu calendar.':'Goes to intervals.icu, then COROS or Garmin.'}</span></div>`:`<p class="small mut">Connect intervals.icu in Settings → Automatic sync to send runs to your watch automatically.</p>`}<pre class="coros" id="corosTxt">${esc(corosText(s))}</pre><p class="small mut">Recreate these steps as a structured workout: COROS Training Hub → Workouts, Garmin Connect → Training &amp; Planning → Workouts, or the TrainingPeaks workout builder. Tarmo can’t send workouts to your watch directly.</p><button class="btn sm" data-act="copy" data-src="corosTxt">Copy steps</button></div></details>`:''}
+    ${mrow('adjS',tr('Adjust this session'),adjListHTML(s,wkSess,changed),false,tr('move, swap or make it easier'),'adj')}
+    ${mrow('chist',tr('Change history'),`<div id="auditBox" class="small mut">${tr('Loading…')}</div>`,false,tr('every change to this session'),'hist')}</div><div id="adjBox"></div>
    </div>`;
   showSheet(html,refresh);
   loadAudit(id);
@@ -9170,17 +9182,18 @@ function vToday(){
   }
   const wp=s.type!=='rest'?warmupPlan(s):null;
   const hrN=isRun(s.type)&&hrRangeFor(s);
+  const ev0=evidenceFor(s),stepPrev=[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${s.paceMin}–${s.paceMax}`:''].filter(Boolean).join(' · ');
   const more=[
-    isRun(s.type)?det('bSteps','The session, step by step',structureHTML(s,{noChart:true,noTm:true}),false):'',
-    wp?det('bWarm',`Warm-up · ${wp.title.toLowerCase()} · about ${wp.min} min`,warmupHTML(s),false):'',
-    s.why?det('bWhy','Why this session',`<p>${esc(s.why)}</p>`,false):'',
-    (()=>{const ev=evidenceFor(s);return ev?det('bEv','Evidence and progression',`${ev.e?`<p>${esc(ev.e)}</p>`:''}<p class="lbl" style="margin-top:12px">How it progresses</p><p>${esc(ev.p)}</p>`,false):''})(),
-    (s.feel||s.mistakes||hrN)?det('bFeel',hrN&&(hrN.lo||hrN.note)?'Heart rate and how it should feel':'How it should feel',`${hrN&&(hrN.lo||hrN.note)?`<p>${hrN.lo?`<strong>${hrN.lo}–${hrN.hi} bpm</strong>${hrN.note?' · ':''}`:''}${hrN.note?esc(hrN.note):''}</p>`:''}${s.feel?`<p>${esc(s.feel)}</p>`:''}${s.mistakes?`<p class="lbl" style="margin-top:12px">Mistakes to avoid</p><p>${esc(s.mistakes)}</p>`:''}`,false):'',
-    s.coachNotes?det('bNotes','Coaching notes',`<p>${esc(s.coachNotes)}</p>`,false):'',
-    s.alternative?det('bAlt','Not feeling 100%? Easier option',`<p>${esc(s.alternative)}</p>`,false):'',
-    heatHTML(s),
-    det('bFuel',`Fuelling and hydration · ${CLS[classifyDay(s.date).cls].label.toLowerCase()} day`,fuelBlockHTML(s,true),false),
-    isRun(s.type)?det('bCoros','Steps for your watch',`<pre class="coros" id="corosT">${esc(corosText(s))}</pre><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="copy" data-src="corosT">Copy steps</button>${S.sync?.apiKey?`<button class="btn sm" data-act="pushNow" ${pushing?'disabled':''}>Send to my watch</button>`:''}</div>`,false):''
+    isRun(s.type)?mrow('bSteps',tr('The session, step by step'),structureHTML(s,{noChart:true,noTm:true}),false,stepPrev):'',
+    wp?mrow('bWarm',tr('Warm-up'),warmupHTML(s),false,`${wp.title.toLowerCase()} · ${tr('about')} ${wp.min} min`):'',
+    s.why?mrow('bWhy',tr('Why this session'),`<p>${esc(s.why)}</p>`,false,mPrev(s.why)):'',
+    ev0?mrow('bEv',tr('Evidence and progression'),`${ev0.e?`<p>${esc(ev0.e)}</p>`:''}<p class="lbl" style="margin-top:12px">How it progresses</p><p>${esc(ev0.p)}</p>`,false,mPrev(ev0.p)):'',
+    (s.feel||s.mistakes||hrN)?mrow('bFeel',hrN&&(hrN.lo||hrN.note)?tr('Heart rate and how it should feel'):tr('How it should feel'),`${hrN&&(hrN.lo||hrN.note)?`<p>${hrN.lo?`<strong>${hrN.lo}–${hrN.hi} bpm</strong>${hrN.note?' · ':''}`:''}${hrN.note?esc(hrN.note):''}</p>`:''}${s.feel?`<p>${esc(s.feel)}</p>`:''}${s.mistakes?`<p class="lbl" style="margin-top:12px">Mistakes to avoid</p><p>${esc(s.mistakes)}</p>`:''}`,false,[hrN&&hrN.lo?`${hrN.lo}–${hrN.hi} bpm`:'',s.feel?mPrev(s.feel):''].filter(Boolean).join(' · ')):'',
+    s.coachNotes?mrow('bNotes',tr('Coaching notes'),`<p>${esc(s.coachNotes)}</p>`,false,mPrev(s.coachNotes)):'',
+    s.alternative?mrow('bAlt',tr('Not feeling 100%?'),`<p>${esc(s.alternative)}</p>`,false,tr('an easier option')):'',
+    heatHTML(s,(k,t,b,d)=>mrow(k,tr('Hot or humid?'),b,d,tr('adjust your paces'))),
+    mrow('bFuel',tr('Fuelling and hydration'),fuelBlockHTML(s,true),false,`${CLS[classifyDay(s.date).cls].label.toLowerCase()} ${tr('day')}`),
+    isRun(s.type)?mrow('bCoros',tr('Steps for your watch'),`<pre class="coros" id="corosT">${esc(corosText(s))}</pre><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="copy" data-src="corosT">Copy steps</button>${S.sync?.apiKey?`<button class="btn sm" data-act="pushNow" ${pushing?'disabled':''}>Send to my watch</button>`:''}</div>`,false,S.sync?.apiKey?tr('copy or send to your watch'):tr('copy into your watch app')):''
   ].filter(Boolean).join('');
   return `<div class="stack ${S.briefId?'':'scard'}">
     ${S.briefId?`<button class="btn sm ghost" style="align-self:flex-start" data-act="backToday">← Back to today</button>`:''}
@@ -10627,21 +10640,21 @@ function vFuel(){
     <div class="row" style="gap:6px"><button class="btn sm" data-act="fuelNav" data-n="-1" aria-label="Previous day">‹</button><label class="sr" for="fuel_d">Date</label><input type="date" id="fuel_d" data-fueldate value="${esc(d)}" style="width:auto;flex:1;max-width:220px;min-height:40px"><button class="btn sm" data-act="fuelNav" data-n="1" aria-label="Next day">›</button>${d!==t?`<button class="btn sm ghost" data-act="fuelNav" data-n="0">Today</button>`:''}</div>
     <p class="small mut">${esc(day.overridden?`You set this day to ${CLS[day.cls].label.toLowerCase()} (suggested: ${CLS[day.auto].label.toLowerCase()}, ${day.why}).`:day.why)} ${plan.t.gkg[0]}–${plan.t.gkg[1]} g/kg carbohydrate × ${WKG()} kg; protein 1.4–1.8 g/kg, about 20–30 g per main meal.</p>${(()=>{const c=cycleNow(d);return c&&(c.phase==='luteal'||c.phase==='pre')?`<p class="small">${tr('Second half of your cycle: you may be hungrier and warmer than usual. A little extra carbohydrate and fluid can help.')}</p>`:''})()}
     <div class="fld"><label for="fuel_ov" class="small">Training-day level</label><select id="fuel_ov" data-fuelov>${[['','Automatic ('+CLS[day.auto].label+')'],['low','Low'],['moderate','Moderate'],['high','High']].map(([v,l])=>`<option value="${v}" ${(plan.nd.override||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
-   ${det('fMeals','Example meal plan',`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
+   <div class="morelist">${mrow('fMeals',tr('Example meal plan'),`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
     <p class="small mut">Training time: ${esc(NP().trainingTime)}. Values are estimates and vary with brand, recipe and portion size. Swap anything; nothing here is compulsory.</p>
-    <div class="grid g2">${plan.slots.map(slot).join('')}</div></div>`,false)}
-   ${det('fLog','Log what you ate (optional)',`   <div class="section"><div class="hd"><h3>Log (optional)</h3><span class="small mut">Skip it any time</span></div>
+    <div class="grid g2">${plan.slots.map(slot).join('')}</div></div>`,false,`≈ ${plan.carb} g ${tr('carbs')} · ${plan.pro} g ${tr('protein')}`,'meal')}
+   ${mrow('fLog',tr('Log what you ate'),`   <div class="section"><div class="hd"><h3>Log (optional)</h3><span class="small mut">Skip it any time</span></div>
     <form id="nutLog" class="panel" novalidate><div class="fg2 fg3">
       <div class="fld"><label for="nl_c">Carbohydrate (g)</label><input id="nl_c" name="carbs" type="number" inputmode="numeric" min="0" max="1500" value="${log.carbs??''}"></div>
       <div class="fld"><label for="nl_p">Protein (g)</label><input id="nl_p" name="protein" type="number" inputmode="numeric" min="0" max="500" value="${log.protein??''}"></div>
       <div class="fld"><label for="nl_f">Fluid (litres)</label><input id="nl_f" name="fluidL" type="number" inputmode="decimal" step="0.1" min="0" max="12" value="${log.fluidL??''}"></div></div>
      <div class="fld"><label for="nl_n">Notes</label><input id="nl_n" name="notes" value="${esc(log.notes||'')}" placeholder="Appetite, digestion, timing"></div>
      <p class="err" id="nlErr" hidden></p><button class="btn" type="submit" id="nlBtn" style="align-self:flex-start">Save log</button>
-     <p class="small mut">Logged amounts are rough estimates and are shown separately from the guidance.</p></form></div>`,false)}
-   ${det('fPat','Patterns from your logs',`   <div class="section"><div class="hd"><h3>Patterns</h3><span class="small mut">Last 14 days</span></div>
+     <p class="small mut">Logged amounts are rough estimates and are shown separately from the guidance.</p></form></div>`,false,tr('optional'),'pen')}
+   ${mrow('fPat',tr('Patterns from your logs'),`   <div class="section"><div class="hd"><h3>Patterns</h3><span class="small mut">Last 14 days</span></div>
     ${anyLog?`<div class="panel"><div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>Logged carbohydrate (g)</span><span><i style="background:#4a4a4a"></i>Guidance range</span></div><div class="chart" data-chart="fcarb"></div></div>`:''}
     ${pats.length?`<div class="panel prose" style="max-width:none"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${pats.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><p class="small mut">Possible patterns from limited data, not a diagnosis. Make small changes and see how training responds.</p></div>`
-      :`<div class="empty small"><p>No patterns to report. They appear once there are enough check-ins, reviews or nutrition logs to compare.</p></div>`}</div>`,false)}
+      :`<div class="empty small"><p>No patterns to report. They appear once there are enough check-ins, reviews or nutrition logs to compare.</p></div>`}</div>`,false,tr('last 14 days'),'bEv')}</div>
    ${fuelHistHTML()}</div>`,false)}
    <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true">›</span></button>
   </div>`;
@@ -11219,12 +11232,12 @@ function pmcHTML(compact){
     <div class="chart pmc" data-chart="${key}"></div>
     ${det('pmcNote','About this chart',`<p class="small">Tap or hover on the chart to see any day.${fc.length?(onlyTrend?' Dashed lines show where your current training is heading.':' Dashed lines show the forecast from your planned sessions.'):''}${!days?' No sessions logged yet, so this is only the forecast from your plan.':days<42?` Based on ${days} day${days===1?'':'s'} of data: fitness builds over about six weeks, so early values read low.`:''}</p>`,false)}</div>`;
   return `${tiles}${chart}${compact?'':proj}
-   ${det(compact?'pmcWhatD':'pmcWhat','What do these numbers mean?',pmcExplain(all.length?st:null),false)}
-   ${compact?'':det('pmcHow','How they’re worked out',`<div class="prose small" style="max-width:none">
+   <div class="morelist">${mrow(compact?'pmcWhatD':'pmcWhat',trG('What do these numbers mean?'),pmcExplain(all.length?st:null),false,trG('fitness, fatigue and freshness'),'bWhy')}
+   ${compact?'':mrow('pmcHow',trG('How they’re worked out'),`<div class="prose small" style="max-width:none">
      <p>Each session’s load = hours × intensity² × 100. Runs use your average pace against your threshold pace${thr?` (${fmtClock(thr.sec)}/km, from ${esc(thr.src)})`:''}; interval sessions also use your RPE so recoveries don’t hide the effort; gym sessions and runs without pace use RPE.</p>
      <p>Fitness is the 42-day exponentially weighted average of daily load, fatigue the 7-day version, and freshness is fitness minus fatigue (the chart plots it at the start of each day, from the previous day’s values), the same approach as TrainingPeaks’ Performance Management Chart.</p>
      <p>The forecast gives each planned session an estimated load from its prescribed duration, paces and RPE and runs the same averages forward to the end of the plan. Without a plan, or before a plan starts, it uses your last four weeks: average weekly load, its trend (capped at ±10% a week) and your usual pattern across the week, projected six weeks ahead.</p>
-     <p>Set your own threshold pace in Settings for more accurate scores.</p></div>`,false)}`;
+     <p>Set your own threshold pace in Settings for more accurate scores.</p></div>`,false,trG('the sums behind the chart'),'bEv')}</div>`;
 }
 
 /* ================= charts ================= */
