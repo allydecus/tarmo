@@ -8583,11 +8583,11 @@ function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,
 const DM={t:32,h:16.5,th:21,sh:22,ft:9.5,ua:16,fa:13,FL:118,CX:100};
 const dmR=d=>d*Math.PI/180,dmV=(a,L)=>[L*Math.sin(dmR(a)),L*Math.cos(dmR(a))],dmA=(p,v)=>[p[0]+v[0],p[1]+v[1]];
 const DM0={T:0,rot:0,hn:0,na:0,nk:0,nf:0,fa:0,fk:0,ff:0,nu:0,ne:12,fu:0,fe:12,air:0,dx:0,
-  la:4,lk:0,ra:4,rk:0,lu:8,le:6,ru:8,re:6};
+  la:4,lk:0,ra:4,rk:0,lu:8,le:6,ru:8,re:6,lh:0,lkb:0,rh:0,rkb:0,bf:0,bx:0,by:0,hy:0};
 function dmSolve(P,v){const J={},rot=dmR(P.rot||0),c=Math.cos(rot),s=Math.sin(rot),R=p=>[p[0]*c-p[1]*s,p[0]*s+p[1]*c];
   if(v==='f'){const hp=[0,0],sh=dmA(hp,dmV(180-(P.T||0),DM.t)),side=(o,a,L,sg)=>[o[0]+sg*L*Math.sin(dmR(a)),o[1]+L*Math.cos(dmR(a))];
     const hL=[-4.5,0],hR=[4.5,0],sL=dmA(sh,[-7,2]),sR=dmA(sh,[7,2]);
-    const kL=side(hL,P.la,DM.th,-1),aL=side(kL,P.la-P.lk,DM.sh,-1),kR=side(hR,P.ra,DM.th,1),aR=side(kR,P.ra-P.rk,DM.sh,1);
+    const cz=a=>Math.cos(dmR(a||0)),kL=side(hL,P.la,DM.th*cz(P.lh),-1),aL=side(kL,P.la-P.lk,DM.sh*cz((P.lh||0)-(P.lkb||0)),-1),kR=side(hR,P.ra,DM.th*cz(P.rh),1),aR=side(kR,P.ra-P.rk,DM.sh*cz((P.rh||0)-(P.rkb||0)),1);
     const eL=side(sL,P.lu,DM.ua,-1),wL=side(eL,P.lu+P.le,DM.fa,-1),eR=side(sR,P.ru,DM.ua,1),wR=side(eR,P.ru+P.re,DM.fa,1);
     Object.assign(J,{hp,sh,hd:dmA(sh,dmV(180-(P.T||0)-(P.hn||0),DM.h)),hL,hR,sL,sR,nk:kR,na:aR,nt:dmA(aR,[5,2]),fk:kL,fa:aL,ft:dmA(aL,[-5,2]),ne:eR,nh:wR,fe:eL,fh:wL})}
   else{const hp=[0,0],sh=dmV(180-(P.T||0),DM.t),leg=(a,k,f)=>{const kn=dmV(a,DM.th),an=dmA(kn,dmV(a-k,DM.sh));return [kn,an,dmA(an,[DM.ft*Math.cos(dmR(f)),-DM.ft*Math.sin(dmR(f))])]};
@@ -8607,7 +8607,7 @@ function dmPose(M,t){const K=dmKeys(M),tot=K.reduce((a,k)=>a+k.d,0);let x=((t%1)
   const A=K[i],B=K[(i+1)%K.length],f0=x/A.d,f=f0*f0*(3-2*f0),P={};for(const k in A.P)P[k]=typeof A.P[k]==='number'?A.P[k]+(B.P[k]-A.P[k])*f:A.P[k];
   /* place every frame, not just the keyframes, so a planted foot stays planted while the joints move */
   const J=dmSolve(P,M.v),PA=Object.assign({},P,{an:A.P.an,ay:A.P.ay,ax:A.P.ax}),PB=Object.assign({},P,{an:B.P.an,ay:B.P.ay,ax:B.P.ax}),oa=dmPlace(J,PA),ob=dmPlace(J,PB),o=[oa[0]+(ob[0]-oa[0])*f,oa[1]+(ob[1]-oa[1])*f];for(const k in J)J[k]=[J[k][0]+o[0],J[k][1]+o[1]];
-  for(const g of M.ik||[])dmIK(J,g);return J}
+  for(const g of M.ik||[])g.arm?dmIKa(J,g,P):dmIK(J,g);Object.defineProperty(J,'_P',{value:P,enumerable:false});return J}
 /* a planted foot: the leg reaches from the hip to a fixed ankle position (x from the centre, height above the floor) */
 function dmIK(J,g){const H=g.leg==='f'?(J.hL||J.hp):(J.hR||J.hp),A=[DM.CX+g.x,DM.FL-g.y],d0=Math.hypot(A[0]-H[0],A[1]-H[1]),a=DM.th,b=DM.sh,d=Math.min(d0,a+b-0.01);
   const u=[(A[0]-H[0])/d0,(A[1]-H[1])/d0],ang=Math.acos(Math.max(-1,Math.min(1,(a*a+d*d-b*b)/(2*a*d))));
@@ -8615,6 +8615,10 @@ function dmIK(J,g){const H=g.leg==='f'?(J.hL||J.hp):(J.hR||J.hp),A=[DM.CX+g.x,DM
     K1=[H[0]+k1[0]*a,H[1]+k1[1]*a],K2=[H[0]+k2[0]*a,H[1]+k2[1]*a],K=(g.out?Math.abs(K1[0]-DM.CX)>Math.abs(K2[0]-DM.CX):g.up?K1[1]<K2[1]:g.back?(K1[1]-K1[0]>K2[1]-K2[0]):(K1[0]+K1[1]>K2[0]+K2[1]))?K1:K2;
   const An=[K[0]+(A[0]-K[0])*b/Math.hypot(A[0]-K[0],A[1]-K[1]),K[1]+(A[1]-K[1])*b/Math.hypot(A[0]-K[0],A[1]-K[1])];
   const s=g.leg==='f'?'f':'n';J[s+'k']=K;J[s+'a']=An;J[s+'t']=J.hL?[An[0]+(s==='n'?5:-5),An[1]+2]:[An[0]+DM.ft*Math.cos(dmR(g.f||0)),An[1]-DM.ft*Math.sin(dmR(g.f||0))]}
+function dmIKa(J,g,P){const S=J.sh,A=[DM.CX+g.x,DM.FL-g.y-(P.hy||0)],d0=Math.hypot(A[0]-S[0],A[1]-S[1]),a=DM.ua,b=DM.fa,d=Math.min(d0,a+b-0.01);
+  const u=[(A[0]-S[0])/d0,(A[1]-S[1])/d0],ang=Math.acos(Math.max(-1,Math.min(1,(a*a+d*d-b*b)/(2*a*d)))),rot=t=>[u[0]*Math.cos(t)-u[1]*Math.sin(t),u[0]*Math.sin(t)+u[1]*Math.cos(t)];
+  const e1=rot(ang),e2=rot(-ang),E1=[S[0]+e1[0]*a,S[1]+e1[1]*a],E2=[S[0]+e2[0]*a,S[1]+e2[1]*a],E=(g.elbow==='back'?E1[0]<E2[0]:E1[1]<E2[1])?E1:E2;
+  const L=Math.hypot(A[0]-E[0],A[1]-E[1])||1,H=[E[0]+(A[0]-E[0])*b/L,E[1]+(A[1]-E[1])*b/L];for(const s of g.both?['n','f']:[g.arm]){J[s+'e']=E;J[s+'h']=H}}
 function dmFig(J,v){const ARM=[4.4,3.6,3.3],LEG=[6.6,4.4,3.1,2.4];
   if(v==='f')return chain(J.sL,[J.fe,J.fh],ARM,0)+chain(J.hL,[J.fk,J.fa,J.ft],LEG,0)+chain(J.hR,[J.nk,J.na,J.nt],LEG,0)+cap(J.sh,9.2,J.hp,8)+chain(J.sR,[J.ne,J.nh],ARM,0)+`<circle cx="${J.hd[0].toFixed(1)}" cy="${J.hd[1].toFixed(1)}" r="7.8"/>`;
   return chain(J.sh,[J.fe,J.fh],ARM,0)+chain(J.hp,[J.fk,J.fa,J.ft],LEG,0)+cap(J.sh,7.4,J.hp,6.6)+chain(J.hp,[J.nk,J.na,J.nt],LEG,0)+chain(J.sh,[J.ne,J.nh],ARM,0)+`<circle cx="${J.hd[0].toFixed(1)}" cy="${J.hd[1].toFixed(1)}" r="7.8"/>`}
@@ -8628,7 +8632,7 @@ function dmProps(M,J,front){const f=n=>n.toFixed(1),out=[];
     if(!front&&p.t==='line')out.push(`<rect x="${f(DM.CX+p.x)}" y="${DM.FL-1}" width="${p.w||3}" height="4" class="dmsh"/>`);
     if(front&&p.t==='db')for(const h of p.one?[J.nh]:[J.nh,J.fh])out.push(`<rect x="${f(h[0]-6)}" y="${f(h[1]-2.2)}" width="12" height="4.4" rx="1.5" class="dmw"/><rect x="${f(h[0]-7)}" y="${f(h[1]-4)}" width="3.4" height="8" rx="1" class="dmw"/><rect x="${f(h[0]+3.6)}" y="${f(h[1]-4)}" width="3.4" height="8" rx="1" class="dmw"/>`);
     if(front&&p.t==='kb'){const h=[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1]+5)}" r="6.5" class="dmw"/>`)}
-    if(front&&p.t==='ball'){const h=[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1]+(p.dy||0))}" r="7.5" class="dmw"/>`)}
+    if(front&&p.t==='ball'){const h0=[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2+(p.dy||0)],P=J._P||{},bf=P.bf||0,tg=[DM.CX+(P.bx||0),DM.FL-7.5-(P.by||0)],h=[h0[0]+(tg[0]-h0[0])*bf,h0[1]+(tg[1]-h0[1])*bf];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1])}" r="7.5" class="dmw"/>`)}
     if(front&&p.t==='plate'){const h=J[p.at||'nh'];out.push(`<circle cx="${f(h[0]+(p.ox||0))}" cy="${f(h[1]+(p.oy||0))}" r="10" class="dmw"/><circle cx="${f(h[0]+(p.ox||0))}" cy="${f(h[1]+(p.oy||0))}" r="2.2" class="dmhole"/>`)}
     if(front&&p.t==='roll'&&p.x!=null)out.push(`<circle cx="${f(DM.CX+p.x)}" cy="${f(DM.FL-5.5)}" r="5.5" class="dmsh"/>`);if(front&&p.t==='roll'&&p.x==null){const h=J[p.at||'nk'];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1]+(p.oy||0))}" r="5.5" class="dmsh"/>`)}
     if(front&&p.t==='band'){const a=J[p.a],b=p.b?J[p.b]:[DM.CX+p.x,a[1]];out.push(`<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke-width="2" class="dmst dmband"/>`)}
@@ -8636,8 +8640,8 @@ function dmProps(M,J,front){const f=n=>n.toFixed(1),out=[];
 function dmSVG(M,t){const J=dmPose(M,t),body=`${dmProps(M,J,false)}<g class="dmfig">${dmFig(J,M.v)}</g>${dmProps(M,J,true)}`;
   return `<line x1="-200" y1="${DM.FL+0.5}" x2="400" y2="${DM.FL+0.5}" class="dmfl"/>${M.flip?`<g transform="translate(${2*DM.CX} 0) scale(-1 1)">${body}</g>`:body}`}
 /* swap near and far limbs, so a cycle can be written for one side and mirrored */
-const dmSw=k=>{const o={};for(const [a,b] of [['na','fa'],['nk','fk'],['nf','ff'],['nu','fu'],['ne','fe'],['la','ra'],['lk','rk'],['lu','ru'],['le','re']]){if(a in k)o[b]=k[a];if(b in k)o[a]=k[b]}
-  for(const x in k)if(!(x in o)&&!['na','fa','nk','fk','nf','ff','nu','fu','ne','fe','la','ra','lk','rk','lu','ru','le','re'].includes(x))o[x]=k[x];return o};
+const dmSw=k=>{const o={};for(const [a,b] of [['na','fa'],['nk','fk'],['nf','ff'],['nu','fu'],['ne','fe'],['la','ra'],['lk','rk'],['lu','ru'],['le','re'],['lh','rh'],['lkb','rkb']]){if(a in k)o[b]=k[a];if(b in k)o[a]=k[b]}
+  for(const x in k)if(!(x in o)&&!['na','fa','nk','fk','nf','ff','nu','fu','ne','fe','la','ra','lk','rk','lu','ru','le','re','lh','rh','lkb','rkb'].includes(x))o[x]=k[x];return o};
 const DRA={nu:-35,ne:85,fu:35,fe:80};                       /* running arms, near arm back */
 const DST={na:0,nk:2,fa:0,fk:2,nu:0,ne:12,fu:0,fe:12};     /* standing tall */
 const DHANG={nu:0,ne:4,fu:0,fe:4};
@@ -8679,7 +8683,7 @@ const DMOT={
  revlunge:{per:3.2,K:[{...DST,...DHANG,ax:'na'},{na:84,nk:84,fa:-4,fk:96,ff:-60,...DHANG,ax:'na'},{...DST,...DHANG,ax:'na'},{...DST,...DHANG,ax:'fa',d:.02},{fa:84,fk:84,na:-4,nk:96,nf:-60,...DHANG,ax:'fa'},{...DST,...DHANG,ax:'fa'},{...DST,...DHANG,ax:'na',d:.02}]},
  stepup:{per:2.8,props:[{t:'box',x:6,w:40,h:22}],K:[{na:72,nk:100,nf:0,fa:-4,fk:2,...DHANG,ax:'na',dx:20,an:'ft'},{na:0,nk:2,fa:62,fk:95,ff:10,...DHANG,ax:'na',dx:20,an:'nt',ay:22}]},
  stepdown:{per:3.2,props:[{t:'box',x:-10,w:40,h:22}],K:[{na:0,nk:2,fa:20,fk:10,ff:-10,...DHANG,ax:'na',dx:0,an:'nt',ay:22},{na:45,nk:70,fa:28,fk:4,ff:20,T:14,...DHANG,ax:'na',dx:0,an:'nt',ay:22}]},
- rdl:{per:2.8,props:[{t:'db'}],ik:[{leg:'n',x:-4,y:3.1},{leg:'f',x:-4,y:3.1}],K:[{...DST,nk:8,fk:8,...DHANG,ax:'nh'},{T:72,na:22,nk:24,fa:22,fk:24,...DHANG,ax:'nh'}]},
+ rdl:{per:2.8,props:[{t:'db'}],K:[{...DST,na:3,nk:10,fa:3,fk:10,...DHANG},{T:80,na:17,nk:26,fa:17,fk:26,...DHANG,d:1.1},{T:80,na:17,nk:26,fa:17,fk:26,...DHANG,d:.25},{...DST,na:3,nk:10,fa:3,fk:10,...DHANG,d:1}]},
  slrdl:{per:3,props:[{t:'db',one:1}],K:[{...DST,nk:8,fa:-8,fk:30,ff:-20,...DHANG,ax:'na',an:'nt'},{T:78,na:20,nk:20,fa:-72,fk:4,ff:-80,...DHANG,ax:'na',an:'nt'}]},
  deadlift:{per:2.8,props:[{t:'plate',at:'nh',oy:0}],ik:[{leg:'n',x:-3,y:3.1},{leg:'f',x:-3,y:3.1}],K:[{T:52,na:62,nk:98,fa:62,fk:98,...DHANG,ax:'nh'},{...DST,...DHANG,ax:'nh'}]},
  swing:{per:1.4,props:[{t:'kb'}],K:[{T:72,na:28,nk:34,fa:28,fk:34,nu:-25,ne:0,fu:-25,fe:0},{...DST,nu:92,ne:0,fu:92,fe:0}]},
@@ -8692,8 +8696,8 @@ const DMOT={
  tibraise:{per:1.6,props:[{t:'wall',x:-38,h:96}],K:[{T:-6,na:16,nk:2,fa:16,fk:2,...DHANG,an:'na',ax:'na',dx:-6},{T:-6,na:16,nk:2,fa:16,fk:2,...DHANG,nf:34,ff:34,an:'na',ax:'na',dx:-6}]},
  nordic:{per:3.2,K:[{...DKNEEL,T:0,nu:30,ne:60,fu:30,fe:60,an:'nk',ax:'nk',dx:-30},{...DKNEEL,na:-55,nk:35,fa:-55,fk:35,T:55,nu:95,ne:15,fu:95,fe:15,an:'nk',ax:'nk',dx:-30,d:1.3}]},
  plank:{per:3,K:[{rot:75,nu:75,ne:90,fu:75,fe:90,nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34},{rot:74,nu:74,ne:90,fu:74,fe:90,nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34}]},
- pushup:{per:2.2,K:[{rot:64,nu:64,ne:0,fu:64,fe:0,nf:-55,ff:-55,an:'nt',ax:'nt',dx:-34},{rot:80,nu:28,ne:52,fu:28,fe:52,nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34}]},
- plyopush:{per:1.6,K:[{rot:80,nu:28,ne:52,fu:28,fe:52,nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34},{rot:58,nu:58,ne:0,fu:58,fe:0,nf:-50,ff:-50,an:'nt',ax:'nt',dx:-34,air:0,d:.8}]},
+ pushup:{per:2.4,ik:[{arm:'n',both:1,x:44,y:3.3,elbow:'back'}],base:{nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34},K:[{rot:73},{rot:73,d:.2},{rot:86,d:1},{rot:86,d:.15},{rot:73,d:.9}]},
+ plyopush:{per:1.7,ik:[{arm:'n',both:1,x:44,y:3.3,elbow:'back'}],base:{nf:-60,ff:-60,an:'nt',ax:'nt',dx:-34},K:[{rot:74},{rot:86,d:.9},{rot:67,hy:8,d:.3},{rot:73,hy:0,d:.25},{rot:74,d:.4}]},
  deadbug:{per:3,K:[{rot:-90,na:90,nk:90,fa:90,fk:90,nu:90,ne:0,fu:90,fe:0,ax:'hp',dx:0},{rot:-90,na:8,nk:4,fa:90,fk:90,nu:90,ne:0,fu:178,fe:0,ax:'hp',dx:0},{rot:-90,na:90,nk:90,fa:90,fk:90,nu:90,ne:0,fu:90,fe:0,ax:'hp',dx:0},{rot:-90,fa:8,fk:4,na:90,nk:90,fu:90,fe:0,nu:178,ne:0,ax:'hp',dx:0}]},
  birddog:{per:3,K:[{rot:90,na:90,nk:90,nf:90,fa:90,fk:90,ff:90,nu:90,ne:0,fu:90,fe:0,ax:'hp',dx:-6},{rot:90,na:2,nk:2,nf:-10,fa:90,fk:90,ff:90,nu:90,ne:0,fu:178,fe:0,ax:'hp',dx:-6},{rot:90,na:90,nk:90,nf:90,fa:90,fk:90,ff:90,nu:90,ne:0,fu:90,fe:0,ax:'hp',dx:-6},{rot:90,fa:2,fk:2,ff:-10,na:90,nk:90,nf:90,fu:90,fe:0,nu:178,ne:0,ax:'hp',dx:-6}]},
  row:{per:2.2,props:[{t:'db'}],K:[{T:58,na:16,nk:22,fa:16,fk:22,...DHANG},{T:58,na:16,nk:22,fa:16,fk:22,nu:-62,ne:62,fu:-62,fe:62}]},
@@ -8719,16 +8723,16 @@ const DMOT={
  jumpsquat:{per:1.9,K:[{...DSQB,T:34,na:85,nk:102,fa:85,fk:102,nu:40,ne:100,fu:40,fe:100},{...DST,nk:2,fk:2,nf:-35,ff:-35,nu:-20,ne:20,fu:-20,fe:20,air:24,d:.8},{T:24,na:45,nk:66,fa:45,fk:66,nu:40,ne:100,fu:40,fe:100,d:.7}]},
  tuck:{per:1.6,K:[{T:24,na:45,nk:66,fa:45,fk:66,nu:-40,ne:10,fu:-40,fe:10},{T:6,na:95,nk:115,fa:95,fk:115,nf:-10,ff:-10,nu:60,ne:60,fu:60,fe:60,air:30,d:.8},{T:24,na:45,nk:66,fa:45,fk:66,nu:30,ne:40,fu:30,fe:40,d:.6}]},
  boxjump:{per:2.6,props:[{t:'box',x:6,w:42,h:26}],K:[{...DST,...DHANG,dx:-26,d:.6},{T:30,na:50,nk:76,fa:50,fk:76,nu:-60,ne:0,fu:-60,fe:0,dx:-26,d:.5},{T:10,na:70,nk:100,fa:70,fk:100,nf:-10,ff:-10,nu:120,ne:20,fu:120,fe:20,dx:4,air:40,d:.7},{T:26,na:50,nk:74,fa:50,fk:74,nu:50,ne:30,fu:50,fe:30,dx:26,ay:26,d:.7},{...DST,...DHANG,dx:26,ay:26,d:.8},{...DST,...DHANG,dx:-26,d:.08}]},
- broadjump:{per:2.4,K:[{T:30,na:50,nk:76,fa:50,fk:76,nu:-60,ne:0,fu:-60,fe:0,dx:-44},{T:24,na:60,nk:80,fa:60,fk:80,nf:-10,ff:-10,nu:120,ne:10,fu:120,fe:10,dx:-4,air:22,d:.8},{T:34,na:70,nk:96,fa:70,fk:96,nu:70,ne:20,fu:70,fe:20,dx:36,d:.8},{...DST,...DHANG,dx:36,d:.7},{T:30,na:50,nk:76,fa:50,fk:76,nu:-60,ne:0,fu:-60,fe:0,dx:-44,d:.08}]},
+ broadjump:{per:3.2,K:[{...DST,nu:150,ne:10,fu:150,fe:10,dx:-44},{T:42,na:72,nk:104,fa:72,fk:104,nu:-55,ne:5,fu:-55,fe:5,dx:-44,d:.8},{T:38,na:-22,nk:4,fa:-22,fk:4,nf:-55,ff:-55,nu:150,ne:10,fu:150,fe:10,dx:-36,air:3,d:.35},{T:22,na:88,nk:96,fa:88,fk:96,nf:10,ff:10,nu:110,ne:15,fu:110,fe:15,dx:-4,air:20,d:.45},{T:44,na:84,nk:112,fa:84,fk:112,nu:70,ne:15,fu:70,fe:15,dx:34,d:.4},{T:44,na:84,nk:112,fa:84,fk:112,nu:60,ne:15,fu:60,fe:15,dx:34,d:.55},{...DST,...DHANG,dx:34,d:.6},{...DST,...DHANG,dx:-44,d:.3}]},
  droplanding:{per:2.6,props:[{t:'box',x:-62,w:40,h:26}],K:[{...DST,...DHANG,dx:-42,ay:26,d:.7},{na:40,nk:20,nf:5,fa:0,fk:4,nu:20,ne:10,fu:20,fe:10,dx:-20,ay:26,d:.5},{...DST,nk:4,fk:4,nf:-20,ff:-20,nu:30,ne:10,fu:30,fe:10,dx:-4,air:6,d:.4},{T:30,na:58,nk:84,fa:58,fk:84,nu:60,ne:30,fu:60,fe:30,dx:6,d:.9},{...DST,...DHANG,dx:-42,ay:26,d:.08}]},
  depthjump:{per:2.6,props:[{t:'box',x:-62,w:40,h:26}],K:[{...DST,...DHANG,dx:-42,ay:26,d:.6},{...DST,nk:4,fk:4,nf:-20,ff:-20,nu:30,ne:10,fu:30,fe:10,dx:-10,air:6,d:.4},{T:24,na:44,nk:64,fa:44,fk:64,nu:-50,ne:0,fu:-50,fe:0,dx:6,d:.25},{...DST,nk:2,fk:2,nf:-35,ff:-35,nu:170,ne:0,fu:170,fe:0,dx:10,air:26,d:.7},{T:20,na:36,nk:54,fa:36,fk:54,nu:30,ne:30,fu:30,fe:30,dx:12,d:.6},{...DST,...DHANG,dx:-42,ay:26,d:.08}]},
- slhop:{per:2,K:[{...DST,fa:-6,fk:80,ff:-30,nu:-20,ne:80,fu:20,fe:80,dx:-30,an:'nt'},{T:20,na:34,nk:50,fa:-6,fk:80,ff:-30,nu:-40,ne:60,fu:30,fe:80,dx:-30,an:'nt',d:.5},{T:10,na:20,nk:20,nf:-20,fa:-10,fk:90,ff:-30,nu:40,ne:60,fu:-20,fe:60,dx:0,air:14,an:'nt',d:.6},{T:24,na:40,nk:60,fa:-6,fk:80,ff:-30,nu:30,ne:60,fu:30,fe:60,dx:30,an:'nt',d:.9},{...DST,fa:-6,fk:80,ff:-30,nu:-20,ne:80,fu:20,fe:80,dx:-30,an:'nt',d:.08}]},
+ slhop:{per:2,K:[{...DST,fa:15,fk:105,ff:-20,nu:-20,ne:80,fu:20,fe:80,dx:-30,an:'nt'},{T:20,na:34,nk:50,fa:15,fk:105,ff:-20,nu:-40,ne:60,fu:30,fe:80,dx:-30,an:'nt',d:.5},{T:10,na:20,nk:20,nf:-20,fa:10,fk:105,ff:-20,nu:40,ne:60,fu:-20,fe:60,dx:0,air:14,an:'nt',d:.6},{T:24,na:40,nk:60,fa:15,fk:105,ff:-20,nu:30,ne:60,fu:30,fe:60,dx:30,an:'nt',d:.9},{...DST,fa:15,fk:105,ff:-20,nu:-20,ne:80,fu:20,fe:80,dx:-30,an:'nt',d:.08}]},
  splitjump:{per:1.6,K:[{na:84,nk:84,fa:-4,fk:96,ff:-60,nu:-30,ne:80,fu:30,fe:80},{na:20,nk:10,fa:-10,fk:10,nf:-20,ff:-20,air:18,nu:0,ne:80,fu:0,fe:80,d:.6},{fa:84,fk:84,na:-4,nk:96,nf:-60,fu:-30,fe:80,nu:30,ne:80},{fa:20,fk:10,na:-10,nk:10,ff:-20,nf:-20,air:18,nu:0,ne:80,fu:0,fe:80,d:.6}]},
  hurdlehop:{per:1.6,props:[{t:'hurdle',x:-7,h:22}],K:[{T:24,na:45,nk:66,fa:45,fk:66,nu:-40,ne:10,fu:-40,fe:10,dx:-32},{T:6,na:95,nk:115,fa:95,fk:115,nf:-10,ff:-10,nu:60,ne:60,fu:60,fe:60,air:28,dx:0,d:.8},{T:24,na:45,nk:66,fa:45,fk:66,nu:30,ne:40,fu:30,fe:40,dx:32,d:.7},{T:24,na:45,nk:66,fa:45,fk:66,nu:-40,ne:10,fu:-40,fe:10,dx:-32,d:.08}]},
- skater:{v:'f',per:1.8,K:[{la:12,lk:46,ra:-22,rk:50,T:-8,lu:40,le:30,ru:80,re:30,dx:-26},{la:8,ra:8,air:12,dx:0,lu:30,le:40,ru:30,re:40,d:.6},{ra:12,rk:46,la:-22,lk:50,T:8,ru:40,re:30,lu:80,le:30,dx:26},{la:8,ra:8,air:12,dx:0,lu:30,le:40,ru:30,re:40,d:.6}]},
+ skater:{v:'f',per:2.4,K:[{...{la:2,lh:40,lkb:62,lk:2,ra:-6,rh:-8,rkb:85,rk:0,T:-4,lu:20,le:30,ru:55,re:40},dx:-30},{...{la:2,lh:40,lkb:62,lk:2,ra:-6,rh:-8,rkb:85,rk:0,T:-4,lu:20,le:30,ru:55,re:40},dx:-30,d:.45},{la:30,lh:0,lkb:6,lk:0,ra:22,rh:28,rkb:40,rk:0,T:6,lu:40,le:30,ru:40,re:30,dx:-14,air:6,d:.3},{la:12,lh:10,lkb:30,ra:12,rh:30,rkb:36,T:0,lu:40,le:30,ru:40,re:30,dx:0,air:13,d:.3},{...{ra:2,rh:40,rkb:62,rk:2,la:-6,lh:-8,lkb:85,lk:0,T:4,ru:20,re:30,lu:55,le:40},dx:30,d:.35},{...{ra:2,rh:40,rkb:62,rk:2,la:-6,lh:-8,lkb:85,lk:0,T:4,ru:20,re:30,lu:55,le:40},dx:30,d:.45},{ra:30,rh:0,rkb:6,rk:0,la:22,lh:28,lkb:40,lk:0,T:-6,lu:40,le:30,ru:40,re:30,dx:14,air:6,d:.3},{la:12,lh:30,lkb:36,ra:12,rh:10,rkb:30,T:0,lu:40,le:30,ru:40,re:30,dx:0,air:13,d:.3}]},
  starjump:{v:'f',per:0.9,K:[{la:3,ra:3,lu:6,le:4,ru:6,re:4},{la:22,ra:22,lu:160,le:0,ru:160,re:0,air:8}]},
  snapdown:{per:1.6,K:[{...DST,nf:-35,ff:-35,nu:175,ne:0,fu:175,fe:0,d:1},{T:38,na:50,nk:80,fa:50,fk:80,nu:-40,ne:10,fu:-40,fe:10,d:.8},{T:38,na:50,nk:80,fa:50,fk:80,nu:-40,ne:10,fu:-40,fe:10,d:.6}]},
- slam:{per:1.6,props:[{t:'ball',dy:-6}],K:[{...DST,nf:-30,ff:-30,nu:172,ne:0,fu:172,fe:0},{T:66,na:62,nk:92,fa:62,fk:92,nu:22,ne:0,fu:22,fe:0,d:.7}]},
+ slam:{per:2.2,props:[{t:'ball',dy:-6}],K:[{...DST,nf:-30,ff:-30,nu:172,ne:0,fu:172,fe:0},{T:30,na:30,nk:40,fa:30,fk:40,nu:110,ne:0,fu:110,fe:0,d:.25},{T:60,na:55,nk:80,fa:55,fk:80,nu:40,ne:0,fu:40,fe:0,bf:1,bx:24,by:0,d:.18},{T:62,na:58,nk:84,fa:58,fk:84,nu:30,ne:0,fu:30,fe:0,bf:1,bx:24,by:9,d:.25},{T:62,na:58,nk:84,fa:58,fk:84,nu:30,ne:0,fu:30,fe:0,bf:1,bx:24,by:0,d:.2},{T:50,na:95,nk:125,fa:95,fk:125,nu:50,ne:0,fu:50,fe:0,bf:0,d:.4},{T:6,na:8,nk:12,fa:8,fk:12,nu:20,ne:120,fu:20,fe:120,d:.4},{...DST,nf:-30,ff:-30,nu:172,ne:0,fu:172,fe:0,d:.4}]},
 };
 DMOT.dribble={per:0.42,base:{T:4},K:dmAlt({na:36,nk:62,nf:-4,fa:-4,fk:6,nu:-25,ne:85,fu:25,fe:85,air:2})};
 DMOT.dribbleknee={per:0.48,base:{T:4},K:dmAlt({na:58,nk:88,nf:5,fa:-4,fk:6,...DRA,air:2})};
@@ -8757,7 +8761,7 @@ Object.assign(DMOT,{
  bear:{per:1.2,K:dmAlt({rot:90,T:0,na:70,nk:80,nf:70,fa:95,fk:95,ff:90,nu:95,ne:0,fu:80,fe:0,air:0,ax:'hp',dx:-4})},
  inclinepush:{per:2.2,props:[{t:'box',x:-2,w:44,h:33}],ik:[{leg:'n',x:-46,y:3.1,f:-40,back:1},{leg:'f',x:-46,y:3.1,f:-40,back:1}],K:[{rot:45,nu:45,ne:0,fu:45,fe:0,an:'nh',ay:33,ax:'nh',dx:10},{rot:79,nu:6,ne:134,fu:6,fe:134,an:'nh',ay:33,ax:'nh',dx:10}]},
  slathop:{v:'f',per:1,props:[{t:'line',x:-2}],base:{lu:20,le:60,ru:20,re:60},K:[{la:4,ra:24,rk:80,lk:10,dx:-11},{la:3,ra:24,rk:80,dx:0,air:9,d:.6},{la:4,ra:24,rk:80,lk:10,dx:11},{la:3,ra:24,rk:80,dx:0,air:9,d:.6}]},
- chestpass:{per:1.6,props:[{t:'ball',dy:0}],K:[{T:6,na:16,nk:20,fa:-10,fk:16,nu:20,ne:130,fu:20,fe:130},{T:14,na:24,nk:16,fa:-14,fk:10,nu:90,ne:0,fu:90,fe:0,d:.5},{T:6,na:16,nk:20,fa:-10,fk:16,nu:20,ne:130,fu:20,fe:130,d:.8}]},
+ chestpass:{per:2,props:[{t:'wall',x:44,h:100},{t:'ball',dy:0}],K:[{T:6,na:16,nk:20,fa:-10,fk:16,nu:20,ne:130,fu:20,fe:130,dx:-6},{T:14,na:24,nk:16,fa:-14,fk:10,nu:90,ne:0,fu:90,fe:0,dx:-6,d:.3},{T:14,na:24,nk:16,fa:-14,fk:10,nu:90,ne:0,fu:90,fe:0,dx:-6,bf:1,bx:36,by:70,d:.25},{T:8,na:20,nk:18,fa:-12,fk:14,nu:80,ne:10,fu:80,fe:10,dx:-6,bf:0,d:.3},{T:6,na:16,nk:20,fa:-10,fk:16,nu:20,ne:130,fu:20,fe:130,dx:-6,d:.6}]},
 });
 DMOT.slcalfdb=Object.assign({},DMOT.slcalf,{props:[{t:'wall',x:30,h:90},{t:'db',one:1}],_k:null,_vb:null});
 DMOT.calfhold={per:3,props:[{t:'wall',x:30,h:90}],K:[{...DST,nu:72,ne:6,nf:-34,ff:-34,an:'nt',ax:'nt'},{...DST,nu:72,ne:6,nf:-36,ff:-36,an:'nt',ax:'nt'}]};
