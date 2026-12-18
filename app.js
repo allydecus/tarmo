@@ -8473,7 +8473,8 @@ function calHTML(){if(!S.calArch)calLoadArchive();const t=today(),tw=mondayOf(t)
   return `<div class="cal" id="cal">${S.calFrom>B.first?`<div class="calmore" id="calTop">${tr('Loading earlier weeks…')}</div>`:`<p class="small mut calend">${tr('This is where your training starts.')}</p>`}${body}${S.calTo<B.last?`<div class="calmore" id="calBot">${tr('Loading later weeks…')}</div>`:`<div class="calend"><p class="small mut">${tr('Nothing planned after this.')}</p><button class="btn sm" data-act="queueNew">${tr('Add a plan after this')}</button></div>`}</div><button type="button" class="caltoday" data-act="calToday" hidden>↓ ${tr('Today')}</button>`}
 function calRedraw(keep){const c=$('#cal');if(!c)return render();const y0=scrollY,h0=document.documentElement.scrollHeight;render();if(keep==='top'){const h1=document.documentElement.scrollHeight;scrollTo(0,y0+h1-h0)}}
 /* load more at either end as it comes into view, and offer a way back to today */
-function calWire(){const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wired=1;
+function calHdr(){const h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--hdrh',Math.round(h.getBoundingClientRect().height)+'px')}
+function calWire(){calHdr();const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wired=1;
   const btn=$('.caltoday'),now=c.querySelector('.calw.now');CAL_CHK=btn&&now?()=>{if(!btn.isConnected){CAL_CHK=null;return}const r=now.getBoundingClientRect();btn.hidden=r.top<innerHeight&&r.bottom>0}:null;
   /* open on this week straight away, with no animation, before anything else can move the page */
   if(!S.calScrolled&&now){S.calScrolled=true;const y=scrollY+now.getBoundingClientRect().top-130;scrollTo({top:Math.max(0,y),behavior:'instant'})}
@@ -8485,7 +8486,7 @@ function calWire(){const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wir
     ['calTop','calBot'].forEach(id=>{const el=$('#'+id);if(el)io.observe(el)})}catch(e){}};
   setTimeout(()=>addEventListener('scroll',arm,{once:true,passive:true}),350)}
 const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button></div>`;
-function vPlan(){if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack">${calSegHTML()}${calHTML()}</div>`}
+function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack">${calSegHTML()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
   const w=S.planWeek, W=S.weeks[w], st=weekStats(w), t=today();
   const days=Array.from({length:7},(_,i)=>addDays(st.rg[0],i));
