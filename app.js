@@ -7785,7 +7785,7 @@ let STK_ON=true;
 const SK={blk:'#121212',off:'#efe9dc',org:'#ff5a1f',lime:'#c8f53c',cob:'#2340d8',pink:'#f2a7b8',red:'#F2A007',sand:'#d9c9a3',olv:'#5b6b3a',ice:'#b9e3f2',gry:'#8d8f95',yel:'#ffcf1a',grn:'#2fb36b'};
 const SKF={a:'font-family:Anton',ab:"font-family:'Archivo Black'",fi:"font-family:'Fira Sans';font-weight:900;font-style:italic",mo:"font-family:'Anonymous Pro',ui-monospace,monospace;font-weight:700",si:"font-family:'Crimson Text',Georgia,serif;font-weight:700;font-style:italic",sr:"font-family:'Crimson Text',Georgia,serif;font-weight:700"};
 let STK_N=0;
-function skT(x,y,s,t,f,fill,anchor,extra,ls){return `<text x="${x}" y="${y}" font-size="${s}" style="${SKF[f]};letter-spacing:${ls||0}px" fill="${fill}" text-anchor="${anchor||'middle'}" ${extra||''}>${esc(t)}</text>`}
+function skT(x,y,s,t,f,fill,anchor,extra,ls){const w=anchor==='start'?218-x:anchor==='end'?x-22:Math.round(2*Math.min(x-32,208-x));return `<text data-w="${w}" x="${x}" y="${y}" font-size="${s}" style="${SKF[f]};letter-spacing:${ls||0}px" fill="${fill}" text-anchor="${anchor||'middle'}" ${extra||''}>${esc(t)}</text>`}
 function skRing(cx,cy,r,t,s,fill){const id='skr'+(++STK_N);return `<path id="${id}" d="M${cx-r},${cy} a${r},${r} 0 1,1 ${2*r},0 a${r},${r} 0 1,1 ${-2*r},0" fill="none"/><text font-size="${s}" style="${SKF.mo};letter-spacing:2px" fill="${fill}"><textPath href="#${id}" textLength="${Math.round(2*Math.PI*r-4)}" lengthAdjust="spacing">${esc(t)}</textPath></text>`}
 function skRand(seed){let h=0;for(const c of String(seed))h=(h*31+c.charCodeAt(0))>>>0;return()=>{h=(h*1103515245+12345)>>>0;return (h>>>8)/16777216}}
 function skBars(x,y,w,h,col,seed){const R=skRand(seed);let o='',cx=x;while(cx<x+w-3){const bw=[1.5,2,3,4.5][Math.floor(R()*4)];o+=`<rect x="${cx.toFixed(1)}" y="${y}" width="${bw}" height="${h}" fill="${col}"/>`;cx+=bw+[1.5,2,3][Math.floor(R()*3)]}return o}
@@ -7793,7 +7793,7 @@ function skTopo(cx,cy,n,col){let o='';for(let i=0;i<n;i++){const r=14+i*13,p=[];
 function skLaurel(cx,cy,r,col,side){let o='';for(let i=0;i<7;i++){const a=(side<0?200-i*16:-20+i*16)*Math.PI/180,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a),g=a*180/Math.PI+(side<0?90:-90);o+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="5" ry="11" fill="${col}" transform="rotate(${g.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}return o}
 /* one drawing per template; p holds the words and colours */
 const SKT={
- box:p=>`<rect x="14" y="54" width="212" height="132" fill="${SK.blk}"/><rect x="22" y="62" width="196" height="116" fill="none" stroke="${p.c}" stroke-width="2"/>`+skT(120,150,p.s||92,p.t,'ab','none',`stroke="${p.c}" stroke-width="3"`,4)+skT(120,92,15,p.top,'mo',SK.off,'','',4)+skT(120,168,9,p.bot,'mo',SK.gry,'','',1),
+ box:p=>`<rect x="14" y="54" width="212" height="132" fill="${SK.blk}"/><rect x="22" y="62" width="196" height="116" fill="none" stroke="${p.c}" stroke-width="2"/>`+skT(120,150,p.s||92,p.t,'ab','none','',`stroke="${p.c}" stroke-width="3"`,4)+skT(120,92,15,p.top,'mo',SK.off,'','',4)+skT(120,168,9,p.bot,'mo',SK.gry,'','',1),
  seal:p=>{const bg=p.bg||SK.off,ink=p.ink||SK.blk,core=p.core||SK.blk;let t='';for(let a=0;a<360;a+=6){const q=a*Math.PI/180,o=a%30?82:88;t+=`<line x1="${(120+76*Math.cos(q)).toFixed(1)}" y1="${(120+76*Math.sin(q)).toFixed(1)}" x2="${(120+o*Math.cos(q)).toFixed(1)}" y2="${(120+o*Math.sin(q)).toFixed(1)}" stroke="${ink}" stroke-width="${a%30?1:2.5}"/>`}
   return `<circle cx="120" cy="120" r="104" fill="${bg}" stroke="${ink}" stroke-width="3"/><circle cx="120" cy="120" r="74" fill="${core}"/>${t}`+skRing(120,120,94,p.ring,12,ink)+skT(120,138,p.s||58,p.big,'a',SK.off,'','',1)+skT(120,160,11,p.sub,'mo',p.acc||SK.lime,'','',3)+skT(120,90,12,p.top,'mo',SK.gry,'','',4)},
  topo:p=>{const id='skc'+(++STK_N);return `<clipPath id="${id}"><rect x="18" y="26" width="204" height="188" rx="12"/></clipPath><rect x="18" y="26" width="204" height="188" rx="12" fill="${SK.blk}"/><g clip-path="url(#${id})">${skTopo(150,96,9,p.c)}</g><rect x="18" y="148" width="204" height="66" fill="${p.c}"/>`+skT(120,190,p.s||40,p.big,'a',SK.blk,'','',1)+skT(120,206,10,p.small,'mo',SK.blk,'','',2)+skT(30,46,10,p.corner||'ELEV. GAIN','mo',p.c,'start','',2)},
@@ -7993,6 +7993,7 @@ function stkTests(F){const T=t=>!!t, maxRun=Math.max(0,...F.runs.map(r=>+r.dista
    plyo5:F.plyo>=5,gym10:F.gym>=10,plandone:badgesSaved().length>0,q10:F.dn.filter(s=>isKeySess(s)).length>=10,easy10:F.dn.filter(s=>s.type==='easy').length>=10,race:F.dn.some(s=>s.event?.kind==='race'),easier:(S.checkins||[]).some(c=>c.decision==='modify'),
    retired:shoes().some(sh=>shoeKm(sh)>=500),bangon:F.runs.some(r=>[5,10].some(k=>Math.abs(+r.distanceKm-k)<0.005)),samesame:F.runs.some(r=>{const s=Math.round(+r.durationSec||0),m=Math.floor(s/60);return s>=600&&s<3600&&m===s%60}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length))};
 }
+function stkFit(root){const go=()=>{(root||document).querySelectorAll('svg.stk text[data-w]').forEach(el=>{try{el.removeAttribute('textLength');const w=+el.dataset.w,l=el.getComputedTextLength();if(l>w){el.setAttribute('textLength',w);el.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}})};requestAnimationFrame(go);try{document.fonts&&document.fonts.ready.then(()=>requestAnimationFrame(go))}catch(e){}}
 const stkSaved=()=>Object.assign({},S.profile?.stickers||{});
 let STK_BUSY=false;
 async function stkTick(){if(!STK_ON||STK_BUSY||S.readonly||!S.profile)return;
@@ -8010,7 +8011,7 @@ function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>stkDef(i
 /* stuck on at angles, overlapping, like stickers on a laptop lid; the same sticker always lands in the same place */
 function stkLid(ids,w){const n=ids.length,cols=n>8?6:Math.max(3,Math.min(5,n)),cw=(w-20)/cols;
   return ids.map((id,i)=>{const R=skRand(id),x=Math.round(i%cols*cw-6+R()*10),y=Math.round(Math.floor(i/cols)*84+R()*14),r=Math.round(R()*30-15),sz=Math.round(cw*1.45+R()*10);return `<span style="left:${x}px;top:${y}px;width:${sz}px;transform:rotate(${r}deg);z-index:${1+Math.floor(R()*20)}">${stickerSVG(id)}</span>`}).join('')}
-function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&stkDef(ids[0]),t=today(),mi=+t.slice(5,7)-1,y=+t.slice(0,4),mid=`m${y}-${t.slice(5,7)}`;
+function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();setTimeout(()=>stkFit($('.stkshelf')),0);const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&stkDef(ids[0]),t=today(),mi=+t.slice(5,7)-1,y=+t.slice(0,4),mid=`m${y}-${t.slice(5,7)}`;
   let drop='';try{const pr=stkProgM(stkFacts(),y,mi);drop=stkSaved()[mid]?`${tr(STK_MON[mi][0])} ✓`:`${tr(STK_MON[mi][0])} · ${pr.have} ${tr('of')} ${pr.need}`}catch(e){}
   return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('collected'))}"><span class="bdghd"><b>${tr('Stickers')}</b><span class="mut">${n} ${tr('collected')} ›</span></span>
    <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span>${drop?`<span class="small mut stklast">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')}: <b>${esc(drop)}</b></span>`:''}${last?`<span class="small mut stklast">${tr('Latest')}: <b>${esc(tr(last[2]))}</b> · ${esc(tr(last[3]).toLowerCase())}</span>`:''}</button>`}
@@ -8025,7 +8026,7 @@ function openStickers(cat){stkDefs();const h=stkSaved(),c=cat||S.stkCat||'core',
   const pack=['monthly','yearly','secret'].includes(c)?c:'core',n=STK.filter(x=>h[x[0]]).length,F=stkFacts();
   const packs=[['core',`${tr('Core')} ${n}/${STK.length}`],['monthly',tr('Monthly')],['yearly',`${y} ${tr('pack')}`],['secret',tr('Secret')]];
   let body='';
-  if(pack==='core'){body=`<div class="stkchips">${[['core','All'],...STK_CATS].map(([k,l])=>`<button type="button" class="${c===k?'on':''}" data-act="stkCat" data-v="${k}">${tr(l)}</button>`).join('')}</div>`+
+  if(pack==='core'){body=`<label class="stksel"><span class="sr-only">${tr('Show')}</span><select id="stkSel">${[['core','All categories'],...STK_CATS].map(([k,l])=>`<option value="${k}"${(c===k||c==='all'&&k==='core')?' selected':''}>${tr(l)}</option>`).join('')}</select></label>`+
     STK_CATS.filter(([k])=>c==='core'||c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}
   else if(pack==='monthly'){const M=STK_MON[mi],id=`m${y}-${t.slice(5,7)}`,p=stkProgM(F,y,mi),left=diffDays(t,stkLastDay(y,mi));
     body=`<div class="panel stkdrop"><div class="stkdropart">${stickerSVG(id,!h[id])}</div><div><p class="lbl">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')} · ${h[id]?tr('collected'):left?`${left} ${tr(left===1?'day left':'days left')}`:tr('last day')}</p><b class="stkdropname">${esc(tr(M[0]))}</b><p class="small mut">${esc(tr(M[1]))}. ${tr('Only earnable this month.')}</p><span class="stkbar"><i style="width:${Math.round(100*p.have/p.need)}%"></i></span><p class="small mut">${p.have} ${tr('of')} ${p.need}</p></div></div>`;
@@ -8036,18 +8037,18 @@ function openStickers(cat){stkDefs();const h=stkSaved(),c=cat||S.stkCat||'core',
      return `<div class="stkcat"><b>${Y} ${tr('pack')}</b><span class="mut">${got} ${tr('of')} ${STK_YEAR.length}${Y===y?` · ${diffDays(t,Y+'-12-31')} ${tr('days left')}`:''}</span></div><div class="stkgrid">${STK_YEAR.map(x=>{const id=`y${Y}-${x[0]}`,g=!!h[id];if(g)return stkCellX(id,true,tr(x[1](Y)),fmtDate(h[id],{day:'numeric',month:'short'}));const r=x[4](F,Y);return stkCellX(id,false,open?tr('Locked'):tr('Missed'),open?`${tr(x[1](Y))}${r[1]>1?` · ${Math.min(r[0],r[1])}/${r[1]}`:''}`:tr(x[1](Y)))}).join('')}</div>`}).join('')}
   else{const found=STK_SECRET.filter(x=>h[x[0]]);body=`<div class="stkcat"><b>${tr('Secret')}</b><span class="mut">${found.length} ${tr('of')} ${STK_SECRET.length} ${tr('found')}</span></div><div class="stkgrid">${found.map(x=>stkCellX(x[0],true,tr(x[1]),fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}))).join('')}${STK_SECRET.slice(found.length).map(()=>`<div class="stkcell lk"><svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true"><g filter="url(#sklock)"><circle cx="120" cy="120" r="96" fill="#000"/></g>${skT(120,138,46,'?','a','var(--sklq)')}</svg><b>${tr('Secret')}</b><small>${tr('Not shown until earned')}</small></div>`).join('')}</div>`}
   showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
-   <h2>${tr('Your stickers')}</h2><div class="stkchips stkpacks">${packs.map(([k,l])=>`<button type="button" class="${pack===k?'on':''}" data-act="stkCat" data-v="${k}">${esc(l)}</button>`).join('')}</div>${body}`)}
+   <h2>${tr('Your stickers')}</h2><div class="stkchips stkpacks">${packs.map(([k,l])=>`<button type="button" class="${pack===k?'on':''}" data-act="stkCat" data-v="${k}">${esc(l)}</button>`).join('')}</div>${body}`);stkFit($('#sheet'))}
 function openStkOne(id,fresh){stkDefs();const x=stkDef(id),h=stkSaved();if(!x)return;S.sheetKind='stkone';
   showSheet(`<div class="bar"><span class="lbl">${tr(fresh?'New sticker':'Sticker')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <div class="stkbig">${stickerSVG(id)}</div><h2 style="text-align:center">${esc(tr(x[2]))}</h2>
    <p class="mut" style="text-align:center;margin:6px auto 18px">${esc(tr(x[3]))}.${h[id]?' '+esc(fmtDate(h[id],{day:'numeric',month:'short',year:'numeric'}))+'.':''}</p>
-   <button class="btn block" data-act="stickers">${tr('See all your stickers')}</button>`)}
+   <button class="btn block" data-act="stickers">${tr('See all your stickers')}</button>`);stkFit($('#sheet'))}
 function openStkNew(){const L=(S.stkNew||[]).filter(id=>stkDef(id));S.stkNew=null;if(!L.length)return;if(L.length===1)return openStkOne(L[0],true);stkDefs();S.sheetKind='stknew';
   const show=L.slice(0,6);
   showSheet(`<div class="bar"><span class="lbl">${tr('New stickers')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <div class="stklid stknewlid" style="height:${show.length>3?250:150}px">${stkLid(show,330)}</div>
    <h2 style="text-align:center">${L.length} ${tr('new stickers')}</h2><p class="mut" style="text-align:center;margin:6px 0 16px">${L.slice(0,4).map(id=>esc(tr(stkDef(id)[2]))).join(' · ')}${L.length>4?' …':''}</p>
-   <button class="btn primary block" data-act="stickers">${tr('See them in your book')}</button>`)}
+   <button class="btn primary block" data-act="stickers">${tr('See them in your book')}</button>`);stkFit($('#sheet'))}
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
@@ -8398,11 +8399,78 @@ function wkBannerHTML(w,W,st,t,cw,N){
    ${weekDotsHTML(Array.from({length:7},(_,i)=>addDays(st.rg[0],i)),t)}
    ${S.readonly?'':`<div class="kbic"><button data-act="wkMenu" data-w="${w}">${WB_IC.amend}${tr(past?'Events':'Amend week')}</button><button data-act="planOv">${WB_IC.ov}${tr('Plan overview')}</button><button data-act="${shareAct}" data-a="${st.rg[0]}">${WB_IC.share}${tr(shareAct==='sharePlan'?'Share plan':'Share week')}</button></div>`}</div>`;
 }
-function vPlan(){
+/* ---------- Calendar: every week, past and future, in one long scroll ----------
+   Past weeks show what was done (this plan, earlier plans and runs between plans); future weeks show what is planned,
+   and any future session can be opened and changed. More weeks load as you reach either end. */
+const CAL_STEP=8;let CAL_CHK=null;addEventListener('scroll',()=>{if(CAL_CHK)CAL_CHK()},{passive:true});
+async function calLoadArchive(){if(S.calArch||S.calArchBusy||S.readonly)return;S.calArchBusy=true;
+  try{const sn=await S.refs.archive.get();S.calArch=sn.docs.map(d=>d.data()).filter(w=>w&&Array.isArray(w.sessions))}catch(e){S.calArch=[]}finally{S.calArchBusy=false}
+  if(route()==='plan'&&S.planView==='cal')calRedraw()}
+/* sessions from earlier plans, by date, and the first and last date of each earlier plan */
+function calPast(){const by={},plans={};for(const W of S.calArch||[]){for(const s of W.sessions||[]){if(!s||!isDate(s.date))continue;(by[s.date]=by[s.date]||[]).push(Object.assign({arch:W.planId,archLabel:W.planLabel,wk:W.week},s));
+    const P=plans[W.planId]=plans[W.planId]||{id:W.planId,label:W.planLabel||tr('Earlier plan'),a:s.date,b:s.date,weeks:new Set()};if(s.date<P.a)P.a=s.date;if(s.date>P.b)P.b=s.date;P.weeks.add(W.week)}}
+  return {by,plans:Object.values(plans)}}
+function calBounds(){const t=today(),P=calPast(),dates=[t];for(const r of S.reviews)if(isDate(r.date))dates.push(r.date);for(const p of P.plans)dates.push(p.a);const st=S.profile?.startDate;if(isDate(st))dates.push(st);
+  const first=mondayOf(dates.sort()[0]);let last=planEnd()||t;for(const q of planQueue()){const e=addDays(q.startDate,(+q.weeks||12)*7);if(e>last)last=e}
+  return {first,last:mondayOf(addDays(last,21))}}
+function calPace(r){const km=+r.distanceKm||0,sec=+r.durationSec||0;if(!(km>0&&sec>0)||!isRun(r.type||'run'))return '';const per=isMi()?sec/(km/1.609344):sec/km;return fmtClock(Math.round(per))+(isMi()?'/mi':'/km')}
+function calRow(d,items,t){const di=dowIdx(d),head=`<div class="cald${d===t?' today':''}"><b>${pd(d).getDate()}</b><small>${DOWS[di]}</small></div>`;
+  if(!items.length)return `<div class="calr">${head}<div class="cals rest">${tr(d===t?'Nothing planned':'Rest')}</div><div></div></div>`;
+  return items.map((x,i)=>{const h=i?'<div></div>':head;
+    if(x.kind==='rest')return `<div class="calr">${h}<div class="cals rest">${tr('Rest')}</div><div></div></div>`;
+    const s=x.s,r=x.r,done=r&&(r.completion?doneish(r.completion):true),past=d<t,miss=s&&!done&&past&&s.type!=='rest'&&(!x.cur||effStatus(s)==='missed'||!['done','modified','partial','replaced','stopped'].includes(effStatus(s)));
+    const nm=esc(String((s&&s.title)||r?.title||tr('Run')).split(' · ')[0]);
+    const meta=done&&r?[+r.distanceKm>0?fmtKm(r.distanceKm)+' km':'',calPace(r)||(r.durationSec?fmtClock(r.durationSec):''),+r.elevation>=40?'+'+Math.round(r.elevation)+' m':''].filter(Boolean).join(' · ')
+      :s?[isRun(s.type)&&s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?fmtMin(s.durationMin):'',isRun(s.type)&&s.paceMin?`${esc(s.paceMin)}–${esc(s.paceMax)}`:''].filter(Boolean).join(' · '):'';
+    const col=sessionColour(s||{type:r?.type==='ride'?'ride':'easy',title:r?.title||''});
+    const mark=done?`<span class="ptick done" aria-label="${esc(tr('Complete'))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></span>`:miss?`<span class="calmiss" aria-label="${esc(tr('Missed'))}"></span>`:x.cur&&!past?`<span class="calgo" aria-hidden="true">›</span>`:'';
+    const act=x.cur&&s?` data-act="detail" data-id="${esc(s.id)}"`:r?` data-act="hist" data-id="${esc(r.id)}"`:'';
+    return `<${act?'button type="button"':'div'} class="calr${miss?' miss':''}${done?' done':''}"${act}>${h}<div class="cals"><i class="dot" style="background:${col}"></i><span class="t">${nm}</span><span class="m">${meta}</span></div>${mark}</${act?'button':'div'}>`}).join('')}
+function calWeekHTML(mon,ctx){const t=today(),days=Array.from({length:7},(_,i)=>addDays(mon,i)),P=ctx.past,cs=S.profile?.startDate,ce=planEndDate(),inCur=d=>hasPlan()&&isDate(cs)&&d>=cs&&d<=ce;
+  const used=new Set(),rows=[],isAct=ty=>isRun(ty||'run')||ty==='ride';let km=0,plannedKm=0,sec=0,plannedMin=0,wkNo=null,label='',planned=false;
+  for(const d of days){const it=[];let ss=[];
+    if(inCur(d)){ss=sessionsOn(d);planned=true;wkNo=weekOfDate(d)||wkNo}else if(P.by[d]){ss=P.by[d];planned=true;wkNo=ss[0].wk||wkNo;label=ss[0].archLabel||label}
+    const cur=inCur(d);
+    for(const s of ss){if(s.type==='rest'){if(ss.length===1)it.push({kind:'rest'});continue}const r=reviewFor(s.id);if(r)used.add(r.id);if(isAct(s.type)){plannedKm+=+s.distanceKm||0;plannedMin+=+s.durationMin||0}it.push({s,r,cur})}
+    for(const r of S.reviews)if(r.date===d&&!used.has(r.id)&&!(r.completion&&!doneish(r.completion))&&(+r.distanceKm>0||+r.durationSec>0)&&!ss.some(s=>reviewFor(s.id)?.id===r.id)){used.add(r.id);it.push({r})}
+    for(const x of it)if(x.r&&(x.r.completion?doneish(x.r.completion):true)&&isAct(x.r.type)){km+=+x.r.distanceKm||0;sec+=+x.r.durationSec||0}
+    if(it.length||d===t)rows.push(calRow(d,it,t))}
+  const dates=`${fmtDate(mon,{day:'numeric',month:'short'})} – ${fmtDate(addDays(mon,6),{day:'numeric',month:'short'})}`;
+  const hm=m=>{m=Math.round(m);return m>=60?`${Math.floor(m/60)}h${m%60?' '+m%60+'m':''}`:`${m} min`};
+  const sum=plannedKm?(mon>t?`${tr('planned')} ${fmtKm(plannedKm)} km`:`${fmtKm(km)} ${tr('of')} ${fmtKm(plannedKm)} km${km>=plannedKm*0.95?' ✓':''}`):plannedMin?(mon>t?`${tr('planned')} ${hm(plannedMin)}`:`${hm(sec/60)} ${tr('of')} ${hm(plannedMin)}${sec/60>=plannedMin*0.95?' ✓':''}`):km?`${fmtKm(km)} km`:sec?hm(sec/60):'';
+  if(!planned&&!rows.length&&mon!==mondayOf(t))return null;
+  const title=planned&&wkNo?`${tr('Week')} ${wkNo}`:tr('No plan');
+  return `<section class="calw${mon===mondayOf(t)?' now':''}" data-wk="${mon}"><div class="calwh"><b>${esc(title)}</b><span>${dates}${sum?' · '+sum:''}</span></div>${rows.join('')||`<p class="small mut calnone">${tr('Nothing logged')}</p>`}</section>`}
+/* cards where a plan starts or ends, or a queued plan begins */
+function calMarks(mon,ctx){const end=addDays(mon,6),out=[];
+  for(const p of ctx.past.plans)if(p.a>=mon&&p.a<=end){const b=(S.profile?.badges||[]).some(x=>x.planId===p.id);out.push(`<div class="calplan"><div><b>${esc(p.label)}</b><span>${p.weeks.size} ${tr('weeks')} · ${fmtDate(p.a,{day:'numeric',month:'short',year:'numeric'})} – ${fmtDate(p.b,{day:'numeric',month:'short'})}</span></div><span>${b?tr('Badge earned'):''}</span></div>`)}
+  const cs=S.profile?.startDate;if(hasPlan()&&isDate(cs)&&cs>=mon&&cs<=end)out.push(`<button type="button" class="calplan" data-act="planOv"><div><b>${esc(planMeta().label)}</b><span>${planLen()} ${tr('weeks')} · ${tr('from')} ${fmtDate(cs,{day:'numeric',month:'short',year:'numeric'})}</span></div><span>${tr('Plan overview')} ›</span></button>`);
+  for(const q of planQueue())if(q.startDate>=mon&&q.startDate<=end)out.push(`<div class="calplan next"><div><b>${tr('Next')}: ${esc(q.label||'')}</b><span>${tr('Queued')} · ${tr('starts')} ${fmtDate(q.startDate,{day:'numeric',month:'short'})} · ${+q.weeks||''} ${tr('weeks')}</span></div><span></span></div>`);
+  return out.join('')}
+function calHTML(){if(!S.calArch)calLoadArchive();const t=today(),tw=mondayOf(t),B=calBounds();
+  if(!S.calFrom)S.calFrom=addDays(tw,-CAL_STEP*7);if(!S.calTo)S.calTo=addDays(tw,CAL_STEP*7);if(S.calFrom<B.first)S.calFrom=B.first;if(S.calTo>B.last)S.calTo=B.last<tw?tw:B.last;
+  const ctx={past:calPast()},weeks=[];for(let m=S.calFrom;m<=S.calTo;m=addDays(m,7))weeks.push(m);let lastMonth='';
+  /* weeks with no plan and nothing logged fold into one line */
+  let gap=null;const out=[],flush=()=>{if(gap){out.push(`<div class="calgap">${fmtDate(gap[0],{day:'numeric',month:'short'})} – ${fmtDate(addDays(gap[1],6),{day:'numeric',month:'short'})} · ${tr('no plan, nothing logged')}</div>`);gap=null}};
+  for(const m of weeks){const mo=fmtDate(m,{month:'long',year:'numeric'}),mk=calMarks(m,ctx),w=calWeekHTML(m,ctx);
+    if(w===null&&!mk){gap=gap?[gap[0],m]:[m,m];continue}flush();out.push((mo!==lastMonth?`<div class="calmon">${esc(mo)}</div>`:'')+mk+(w||''));lastMonth=mo}
+  flush();const body=out.join('');
+  return `<div class="cal" id="cal">${S.calFrom>B.first?`<div class="calmore" id="calTop">${tr('Loading earlier weeks…')}</div>`:`<p class="small mut calend">${tr('This is where your training starts.')}</p>`}${body}${S.calTo<B.last?`<div class="calmore" id="calBot">${tr('Loading later weeks…')}</div>`:`<div class="calend"><p class="small mut">${tr('Nothing planned after this.')}</p><button class="btn sm" data-act="queueNew">${tr('Add a plan after this')}</button></div>`}</div><button type="button" class="caltoday" data-act="calToday" hidden>↓ ${tr('Today')}</button>`}
+function calRedraw(keep){const c=$('#cal');if(!c)return render();const y0=scrollY,h0=document.documentElement.scrollHeight;render();if(keep==='top'){const h1=document.documentElement.scrollHeight;scrollTo(0,y0+h1-h0)}}
+/* load more at either end as it comes into view, and offer a way back to today */
+function calWire(){const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wired=1;
+  try{const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const B=calBounds();
+    if(e.target.id==='calTop'&&S.calFrom>B.first){S.calFrom=addDays(S.calFrom,-CAL_STEP*7);io.disconnect();calRedraw('top')}
+    else if(e.target.id==='calBot'&&S.calTo<B.last){S.calTo=addDays(S.calTo,CAL_STEP*7);io.disconnect();calRedraw()}}},{rootMargin:'400px 0px'});
+    ['calTop','calBot'].forEach(id=>{const el=$('#'+id);if(el)setTimeout(()=>io.observe(el),300)})}catch(e){}
+  const btn=$('.caltoday'),now=c.querySelector('.calw.now');CAL_CHK=btn&&now?()=>{if(!btn.isConnected){CAL_CHK=null;return}const r=now.getBoundingClientRect();btn.hidden=r.top<innerHeight&&r.bottom>0}:null;if(CAL_CHK)CAL_CHK()
+  if(!S.calScrolled&&now){S.calScrolled=true;requestAnimationFrame(()=>{const r=now.getBoundingClientRect();scrollTo(0,scrollY+r.top-130)})}}
+const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button></div>`;
+function vPlan(){if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack">${calSegHTML()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
   const w=S.planWeek, W=S.weeks[w], st=weekStats(w), t=today();
   const days=Array.from({length:7},(_,i)=>addDays(st.rg[0],i));
-  return `<div class="stack pstack">
+  return `<div class="stack pstack">${calSegHTML()}
    ${planMeta().source==='free'?'':planCardHTML(w)}
    ${wkBannerHTML(w,W,st,t,cw,N)}
    ${cycPlanFlagHTML(days)}
@@ -11261,7 +11329,7 @@ const ACT={
   decide:el=>decide(el.dataset.id,el.dataset.v),
   tpick:el=>{S.todayPick=el.dataset.id;render()},
   pweek:el=>{if(S.sheetKind==='planov')closeSheet();S.planWeek=+el.dataset.w;if(route()!=='plan')location.hash='#plan';render()},
-  planOv:()=>openPlanOverview(),
+  planOv:()=>openPlanOverview(),planView:el=>{S.planView=el.dataset.v==='cal'?'cal':'week';S.calFrom=S.calTo=null;S.calScrolled=false;render();if(S.planView!=='cal')scrollTo(0,0)},calToday:()=>{S.calFrom=S.calTo=null;S.calScrolled=false;render()},
   pgBar:el=>{S.pgSel=+el.dataset.i;render()},pgView:el=>{S.pgView=el.dataset.v;S.pgSel=null;render()},pgRun:el=>{S.rTabId=el.dataset.id;S.rTab='sum';openHist(el.dataset.id)},
   pgGo:el=>{if(el.dataset.run){S.rTabId=el.dataset.run;S.rTab='sum';openHist(el.dataset.run);return}if(el.dataset.hash){location.hash=el.dataset.hash;return}const t=el.dataset.to&&document.querySelector(el.dataset.to);if(t){const sec=t.closest('.section,.panel')||t;sec.scrollIntoView({block:'start'});scrollBy(0,-70)}},seasonDates:()=>openSeasonDates(),seasonDatesSave:()=>saveSeasonDates(),unqueue:()=>unqueuePlan(),
   queueNew:()=>{S.bp=null;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
@@ -11439,7 +11507,7 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   const f=d.length<=4?d.slice(0,-2)+':'+d.slice(-2):d.slice(0,-4)+':'+d.slice(-4,-2)+':'+d.slice(-2);
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
   if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
   if(t.dataset&&t.dataset.bplike&&S.bp){const L=new Set(S.bp.likes||[]);if(t.checked)L.add(t.dataset.bplike);else L.delete(t.dataset.bplike);S.bp.likes=[...L];S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML=''}
