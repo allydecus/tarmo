@@ -9116,7 +9116,7 @@ function openDetail_P(id,refresh){
   const changed=s.original&&JSON.stringify(stripMeta(s))!==JSON.stringify(stripMeta(s.original));
   const html=`<div class="bar"><span class="lbl">Week ${s.week} · ${esc(fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'}))}</span><button class="btn sm ghost" data-act="close" aria-label="Close">Close</button></div>
    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div class="stack">
-    <div><div class="bfrow"><span><span class="tag ${s.type}" style="--sc:${sessionColour(s)}">${kindLabel(s)}</span> <span class="pill ${effStatus(s)}" style="margin-left:8px">${STATUS_LABEL[effStatus(s)]}</span></span>${(()=>{const b=BF[bfOf(s)];return b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b.l).toLowerCase())}</span>`:''})()}</div><h2 style="margin-top:10px">${ttl(s.title)}</h2>${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}${s.coachNotes?`: ${esc(s.coachNotes)}`:''}</p>`:''}<p class="mut" style="margin-top:8px">${esc(s.objective)}</p></div>
+    <div><div class="bfrow"><span><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="pill ${effStatus(s)}" style="margin-left:4px">${STATUS_LABEL[effStatus(s)]}</span></span>${(()=>{const b=BF[bfOf(s)];return b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b.l).toLowerCase())}</span>`:''})()}</div><h2 style="margin-top:10px">${ttl(s.title)}</h2>${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}${s.coachNotes?`: ${esc(s.coachNotes)}`:''}</p>`:''}<p class="mut" style="margin-top:8px">${esc(s.objective)}</p></div>
     <div class="sesbtns"><button class="btn primary" data-act="brief" data-id="${esc(s.id)}">${tr('Full session')}</button><button class="btn" data-act="edit" data-id="${esc(s.id)}">${tr('Edit')}</button>${aiOn()&&s.type!=='rest'?`<button class="btn aiico" data-act="aiAbout" data-k="session" data-id="${esc(s.id)}" aria-label="${tr('Ask Tarmo')}" title="${tr('Ask Tarmo')}">${AI_ICON}</button>`:''}</div>
     ${isRun(s.type)?`<label class="tmswitch"><span class="tmi" aria-hidden="true">${TM_ICON}</span><span class="tmt"><b>${tr('Treadmill')}</b><small>${tr('Speed and incline for each step')}</small></span><input type="checkbox" class="swi" data-act="tmToggle" ${S.tmOn?'checked':''}></label>`:''}
     ${S.tmOn?tmHTML(s):''}
@@ -9196,9 +9196,10 @@ function vToday(){
   let action;
   if(rv){
     if(needsStreams(rv))ensureRoute(rv);
-    action=`<div class="panel stack"><p class="lbl">Session logged${imported?' · imported, add your ratings':''}</p>${rv.route?routeSVG(rv.route):''}
+    if(!S.readonly)ensureRunMeta(rv).then(ch=>{if(ch)render()});
+    action=`<div class="panel stack"><p class="lbl">Session logged${imported?' · imported, add your ratings':''}</p>${isRun(rv.type||s.type)?runMetaHTML(rv):''}${rv.route?(isRun(rv.type||s.type)?todayMapHTML(rv):routeSVG(rv.route)):''}
       <div class="row" style="gap:28px">${rv.rating?`<div class="stat"><p class="lbl">Rating</p><div class="num" style="font-size:30px">${rv.rating}<small>/5</small></div></div>`:''}${rv.rpe?`<div class="stat"><p class="lbl">RPE</p><div class="num" style="font-size:30px">${rv.rpe}<small>/10</small></div></div>`:''}${rv.distanceKm?`<div class="stat"><p class="lbl">Distance</p><div class="num" style="font-size:30px">${fmtKm(rv.distanceKm)}<small>km</small></div></div>`:''}${rv.paceSec?`<div class="stat"><p class="lbl">Pace</p><div class="num" style="font-size:30px">${fmtClock(rv.paceSec)}<small>/km</small></div></div>`:''}</div>
-      <p><span class="pill ${rv.completion}">${esc(STATUS_LABEL[rv.completion])}</span></p>
+      ${rv.completion&&rv.completion!=='done'?`<p><span class="pill ${rv.completion}">${esc(STATUS_LABEL[rv.completion])}</span></p>`:''}
       <div class="row" style="gap:8px"><button class="btn ${imported?'primary':''}" data-act="review" data-id="${esc(s.id)}">${imported?'Complete review':'Edit review'}</button>${isRun(s.type)&&rv.distanceKm?`<button class="btn" data-act="hist" data-id="${esc(rv.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(rv.id)}">Share</button>`:''}</div></div>`;
   }else if(ci){
     action=`<div class="status ${ci.status}"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">Check-in</p><span class="st" style="font-size:26px">${ci.status}</span></div>
@@ -9230,7 +9231,7 @@ function vToday(){
   return `<div class="stack ${S.briefId?'':'scard'}">
     ${S.briefId?`<button class="btn sm ghost" style="align-self:flex-start" data-act="backToday">← Back to today</button>`:''}
     ${tabs}
-    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><p class="sesmeta"><span class="tag ${s.type}" style="--sc:${sessionColour(s)}">${kindLabel(s)}</span><span class="mut"> · ${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))} · Week ${s.week}</span></p></div><h1 class="sesst">${ttl(s.title)}</h1>${s.objective?`<p class="mut" style="margin-top:8px;max-width:60ch">${esc(oneLine(s.objective))}</p>`:''}</div>
+    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><p class="sesmeta"><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="mut">${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))} · Week ${s.week}</span></p></div><h1 class="sesst">${ttl(s.title)}</h1>${s.objective?`<p class="mut" style="margin-top:8px;max-width:60ch">${esc(oneLine(s.objective))}</p>`:''}</div>
     ${rv&&!S.briefId?action:''}
     ${keyNumbers(s)}
     ${S.tmOn?tmHTML(s):''}
@@ -9726,7 +9727,7 @@ function openHist_P(id){
   else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch&&S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)}); const ci=r.sessionId?checkinFor(r.sessionId):null; const s=r.sessionId?sessionById(r.sessionId):null;
   S.sheetKind='hist';S.sheetCtx=id; const tgt=s?splitTarget(s):null;
   showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><button class="btn sm ghost" data-act="close">Close</button></div>
-   <div class="stack"><div><span class="tag ${r.type}" style="--sc:${sessionColour(r)}">${kindLabel(r)}</span><h2 style="margin-top:8px">${esc(r.title)}</h2><p style="margin-top:8px"><span class="pill ${r.completion}">${esc(STATUS_LABEL[r.completion])}</span></p></div>
+   <div class="stack"><div><span class="tag dotonly ${r.type}" style="--sc:${sessionColour(r)}"><span class="sr-only">${kindLabel(r)}</span></span><h2 style="margin-top:8px">${esc(r.title)}</h2>${r.completion&&r.completion!=='done'?`<p style="margin-top:8px"><span class="pill ${r.completion}">${esc(STATUS_LABEL[r.completion])}</span></p>`:''}</div>
    ${pairRowHTML(r,s)}
    ${runAnalysisHTML(r)}
    <dl class="kv">${[['Rating',r.rating?r.rating+'/5':null],['RPE',r.rpe?r.rpe+'/10':null],['Energy after',r.energyAfter?r.energyAfter+'/5':null],['Recovery impact',r.recoveryImpact?r.recoveryImpact+'/5':null],...(!(r.an||r.route)?[['Distance',r.distanceKm?fmtKm2(r.distanceKm)+' km':null],['Duration',r.durationSec?fmtClock(r.durationSec):null],['Avg pace',r.paceSec?fmtClock(r.paceSec)+' /km':null],['Avg HR',r.avgHr],['Max HR',r.maxHr],['Cadence',r.cadence],['Elevation',r.elevation!=null?r.elevation+' m':null]]:[])].filter(x=>x[1]!=null&&x[1]!=='').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
