@@ -12214,7 +12214,30 @@ const volTxt=(done,plan)=>`${fmtMin(done*60)} ${tr('of')} ${fmtMin(plan*60)}`;
 /* ================= Tarmo: add a ride (library) ================= */
 const RTILE={endurance:'ring',tempo:'bars2',sweetspot:'steps',threshold:'line',vo2long:'bars4',vo2short:'dots',anaerobic:'tri',sprints:'dashes',torque:'arc',durability:'arcs',hills:'tri',racesim:'chequer',indoor:'square',test:'dashes'};
 const BIKE='<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="38" cy="92" r="20"/><circle cx="112" cy="92" r="20"/><path d="M38 92 62 54h40l10 38M62 54l18 38h32M80 92 62 54M98 40h14M60 46h14"/></g>';
-function rideTileArt(k){return `<svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" fill="currentColor" stroke="currentColor" style="color:${k==='endurance'?KE:KH}">${TSHAPE[RTILE[k]||'square']||''}</g><g transform="translate(78 8) scale(.42)" style="color:var(--fg)">${BIKE}</g></svg>`}
+/* Tarmo tiles: one rider whose position changes with effort, on a bike drawn in fine lines */
+function rIK(a,b,L1,L2,up){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.min(Math.hypot(dx,dy),L1+L2-.01),u=[dx/Math.hypot(dx,dy),dy/Math.hypot(dx,dy)],t=Math.acos(Math.max(-1,Math.min(1,(L1*L1+d*d-L2*L2)/(2*L1*d)))),s=up?-1:1,r=[u[0]*Math.cos(s*t)-u[1]*Math.sin(s*t),u[0]*Math.sin(s*t)+u[1]*Math.cos(s*t)];return [a[0]+r[0]*L1,a[1]+r[1]*L1]}
+const RBK={rw:[36,104],fw:[114,104],bb:[72,104],sad:[60,62],hd:[104,62],r:21};
+/* h head, sh shoulder, hp hip, hd hands; pedal angle and whether the rider is out of the saddle */
+const RPOSE={
+ end:{h:[85,17],sh:[77,30],hp:[59,58],hd:[99,58],pa:-20},
+ tempo:{h:[94,25],sh:[84,35],hp:[59,58],hd:[105,60],pa:-40},
+ thr:{h:[100,34],sh:[89,41],hp:[59,58],hd:[106,71],pa:-10},
+ vo2:{h:[102,39],sh:[91,45],hp:[60,57],hd:[106,71],pa:-30},
+ sprint:{h:[110,39],sh:[98,45],hp:[78,52],hd:[107,71],pa:0,up:1},
+ climb:{h:[103,24],sh:[93,34],hp:[74,50],hd:[105,61],pa:-20,up:1,rot:-9},
+ aero:{h:[105,43],sh:[93,47],hp:[61,57],hd:[112,57],el:[92,59],pa:-30,aero:1},
+ indoor:{h:[94,25],sh:[84,35],hp:[59,58],hd:[105,60],pa:-40,turbo:1}};
+function riderFig(k){const P=RPOSE[k]||RPOSE.end,B=RBK,f=n=>n.toFixed(1),pc=a=>[B.bb[0]+10*Math.cos(a*Math.PI/180),B.bb[1]+10*Math.sin(a*Math.PI/180)];
+  const near=pc(P.pa),far=pc(P.pa+180),leg=(ft,op)=>{const kn=rIK(P.hp,ft,30,29,true);return `<g opacity="${op}">${cap(P.hp,6.2,kn,4.6)}${cap(kn,4.4,ft,2.8)}${cap(ft,2.6,[ft[0]+7,ft[1]+1],2.2)}</g>`};
+  const arm=op=>{const el=P.el||rIK(P.sh,P.hd,17,17,false);return `<g opacity="${op}">${cap(P.sh,4.2,el,3.4)}${cap(el,3.3,P.hd,2.8)}</g>`};
+  const bike=`<g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"><circle cx="${B.rw[0]}" cy="${B.rw[1]}" r="${B.r}"/><circle cx="${B.fw[0]}" cy="${B.fw[1]}" r="${B.r}"/><path d="M${B.rw[0]} ${B.rw[1]}L${B.bb[0]} ${B.bb[1]}L${B.sad[0]} ${B.sad[1]+4}L${B.rw[0]} ${B.rw[1]}M${B.sad[0]} ${B.sad[1]+4}L${B.hd[0]-2} ${B.hd[1]+4}L${B.bb[0]} ${B.bb[1]}M${B.hd[0]-2} ${B.hd[1]+4}L${B.fw[0]} ${B.fw[1]}M${B.sad[0]-7} ${B.sad[1]}h13M${B.hd[0]-2} ${B.hd[1]+1}h6q6 0 4 9"/>${P.aero?`<path d="M${B.hd[0]} ${B.hd[1]-4}h12"/>`:''}</g>`;
+  const turbo=P.turbo?`<g fill="currentColor" opacity=".55"><path d="M${B.rw[0]-14} 130L${B.rw[0]} ${B.rw[1]+4}L${B.rw[0]+14} 130Z"/><rect x="${B.fw[0]-8}" y="125" width="16" height="4" rx="2"/></g><g fill="none" stroke="currentColor" stroke-width="3" opacity=".55"><circle cx="146" cy="58" r="13"/><path d="M146 58l8-6M146 58l-2 10M146 58l-8-4"/></g>`:'';
+  const body=`${leg(far,.55)}${arm(.55)}${cap(P.hp,6.6,P.sh,7.2)}<circle cx="${f(P.h[0])}" cy="${f(P.h[1])}" r="7.4"/>${leg(near,1)}${arm(1)}`;
+  return `<g transform="rotate(${P.rot||0} 75 104)">${turbo}${bike}<g fill="currentColor">${body}</g></g>`}
+const RIDE_POSE={endurance:'end',tempo:'tempo',sweetspot:'tempo',threshold:'thr',vo2long:'vo2',vo2short:'vo2',anaerobic:'sprint',sprints:'sprint',torque:'climb',hills:'climb',racesim:'aero',durability:'aero',indoor:'indoor',test:'indoor'};
+/* cycling shoe with its cleat, for pedalling drills */
+const SHOE='<g fill="currentColor"><path d="M18 102V86Q18 74 30 72L50 68Q58 66 64 71L88 86Q110 90 126 96Q136 100 132 106H18Z"/><path d="M60 106h26l-4 6h-18z"/></g><g fill="var(--bg2)"><rect x="56" y="80" width="26" height="4" rx="2" transform="rotate(22 69 82)"/><rect x="68" y="88" width="26" height="4" rx="2" transform="rotate(22 81 90)"/><circle cx="36" cy="82" r="5"/><rect x="18" y="98" width="114" height="3"/></g>';
+function rideTileArt(k){return `<svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" fill="currentColor" stroke="currentColor" style="color:${k==='endurance'?KE:KH}">${TSHAPE[RTILE[k]||'square']||''}</g><g class="trn" transform="translate(16 14) scale(.8)" style="color:var(--trun)">${riderFig(RIDE_POSE[k]||'end')}</g></svg>`}
 /* eight tiles; each opens with filters for the kinds inside it */
 const TGROUPS_ALL=[['pedal','Pedalling drills',['pedal']],['endurance','Endurance',['endurance']],['tempo','Tempo and sweet spot',['tempo','sweetspot']],['threshold','Threshold',['threshold']],['vo2','VO2 max',['vo2long','vo2short']],['anaerobic','Anaerobic and sprints',['anaerobic','sprints']],['torque','Torque and hills',['torque','hills']],['racing','Racing',['racesim','durability']],['indoor','Indoor and tests',['indoor','test']]];
 const TGROUPS=TGROUPS_ALL.filter(g=>g[0]!=='pedal');
@@ -12225,7 +12248,7 @@ function rideTilesHTML(date){
   const G=TGROUPS.map(g=>[g[0],g[1],g[2].filter(k=>RIDES.some(r=>r.k===k))]).filter(g=>g[2].length);
   const sup=Object.keys(LIB).filter(k=>['strength','mobility'].includes(k));
   return `<h3 class="sect">${tr('Riding')}</h3><div class="tiles">${G.map(([id,l,ks])=>{const n=RIDES.filter(r=>ks.includes(r.k)).length;return `<button class="tile" data-act="tTile" data-k="${id}" data-d="${esc(date||'')}">${rideTileArt(ks[0])}<span class="tn">${esc(tr(l))}</span><span class="tb">${ks.length>1?ks.map(k=>esc(tr(TSUBS[k]||TSUBL[k]||TKIND[k]))).join(' · '):`${n} ${tr('rides')}`}</span></button>`}).join('')}</div>
-   <h3 class="sect">${tr('Support work')}</h3><div class="tiles"><button class="tile tpedal" data-act="tTile" data-k="pedal" data-d="${esc(date||'')}"><svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" style="color:${KG}"><circle cx="104" cy="92" r="34" fill="none" stroke="currentColor" stroke-width="10"/></g></svg><span class="tn">${tr('Pedalling drills')}</span><span class="tb">${PEDAL.length} ${tr('drills')}</span></button>${sup.length?`${sup.map(k=>{const t=LIB[k],c=(TILE[k]||[])[0]||'var(--chrome)';return `<button class="tile tk-${k}" style="--tc:${c}" data-act="libTile" data-k="${k}" data-d="${esc(date||'')}">${tileArt(k)}<span class="tn">${esc(t.label)}</span></button>`}).join('')}`:''}</div>`;
+   <h3 class="sect">${tr('Support work')}</h3><div class="tiles"><button class="tile tpedal" data-act="tTile" data-k="pedal" data-d="${esc(date||'')}"><svg class="tart" viewBox="0 0 150 130" aria-hidden="true"><g class="tsh" style="color:${KG}"><circle cx="104" cy="92" r="34" fill="none" stroke="currentColor" stroke-width="10"/></g><g class="trn" transform="translate(30 10) scale(.8)" style="color:var(--trun)">${SHOE}</g></svg><span class="tn">${tr('Pedalling drills')}</span><span class="tb">${PEDAL.length} ${tr('drills')}</span></button>${sup.length?`${sup.map(k=>{const t=LIB[k],c=(TILE[k]||[])[0]||'var(--chrome)';return `<button class="tile tk-${k}" style="--tc:${c}" data-act="libTile" data-k="${k}" data-d="${esc(date||'')}">${tileArt(k)}<span class="tn">${esc(t.label)}</span></button>`}).join('')}`:''}</div>`;
 }
 function tUserLvl(){const m=planMeta();return m.level||tAutoLevel({hours:m.hours||6})}
 function openAddRun(date){
