@@ -1906,6 +1906,10 @@ function builderFields_P(){
   const sub=g==='sub35', sea=g==='season', fit=g==='fitness'||g==='base'||g==='hybrid'||sea, noRace=g==='base'||sea, hyb=g==='hybrid'||g==='fitrace';
   const sel=(k,opts)=>`<select id="bp_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(b[k])===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const inp=(k,extra='')=>`<input id="bp_${k}" data-bp="${k}" value="${esc(b[k]??'')}" ${extra}>`;
+  const seg=(k,lab,opts,hint)=>`<div class="fld"><span class="bplab" id="bpl_${k}">${lab}</span><div class="bpseg${opts.some(o=>String(o[1]).length>10)?' sm':''}" role="radiogroup" aria-labelledby="bpl_${k}">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(b[k])===String(v)}" class="${String(b[k])===String(v)?'on':''}" data-act="bpSeg" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>${sel(k,opts).replace('<select ','<select hidden tabindex="-1" aria-hidden="true" ')}${hint!=null?`<span class="hint">${hint}</span>`:''}</div>`;
+  const sw=(k,lab,sub)=>`<label class="bpsw"><span>${lab}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" data-bpcheck="${k}" ${b[k]?'checked':''}><i aria-hidden="true"></i></label>`;
+  const card=(st,h,body,cls='')=>`<section class="bpcard ${cls}" data-s="${st}">${h?`<p class="bpch">${h}</p>`:''}${body}</section>`;
+  const opt=l=>`${l} <span class="mut">(${tr('optional')})</span>`;
   const ph={fitrace:'1:20:00','5k':'17:00','10k':'34:59',tenmile:'59:59',half:'1:19:59',marathon:'2:49:59',ultra:'5:30:00',xc:'29:30',trail:'1:30:00',track:b.trackKm==='0.8'?'1:59.0':'4:05'}[g]||'';
   const goalSel=`<div class="fld"><label for="bp_goal">${tr('All goals')}</label><select id="bp_goal" data-bp="goal">${GOAL_GROUPS.map(([h,o])=>`<optgroup label="${esc(h)}">${o.map(([v,l])=>`<option value="${v}" ${b.goal===v?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
   const wkOpts={return:['6','8','10','12'],c25k:['9','12'],recovery:['2','3','4']}[g];
@@ -1939,9 +1943,11 @@ function builderFields_P(){
    <div class="fld"><label for="bp_gap">Time since you last ran regularly</label>${sel('gap',RTR_GAP)}</div>
    ${b.gap==='postnatal'?postnatalHTML(b):''}
    <div class="fg2">${simpleTail}</div>`;
-  return `${goalSel}
+  if(!b.gymStyle)b.gymStyle='run';if(b.drillsWk==null||b.drillsWk==='')b.drillsWk='0';if(b.crossWk==null||b.crossWk==='')b.crossWk='0';if(!b.gymPlace)b.gymPlace='apart';
+  const lrn=(()=>{const l=recentLongest(today());return l?tr('From your logs'):''})();
+  const goalCard=card(1,tr('Goal'),`${goalSel}
   ${sub?'<p class="small mut">A fixed 10-week block for a runner with about a 17:30 5K aiming to run 3:30/km for 10K. For other abilities, choose 10K and enter your own times.</p>':`
-  <div class="fld"><label for="bp_name">Plan name <span class="mut">(optional)</span></label>${inp('name','maxlength="60" placeholder="e.g. Spring half"')}</div>
+  <div class="fld"><label for="bp_name">${opt(tr('Plan name'))}</label>${inp('name','maxlength="60" placeholder="e.g. Spring half"')}</div>
   ${g==='track'?`<div class="fld"><label for="bp_trackKm">Event</label>${sel('trackKm',TRACK_KM)}<span class="hint">For the best paces, enter a recent 800m or 1500m time below. Interval paces are shown per km; tap a session to see the time for each rep.</span></div>`:''}
   ${g==='ultra'?`<div class="fld"><label for="bp_ultraKm">Ultra distance</label>${sel('ultraKm',ULTRA_KM)}<span class="hint">For trail ultras, paces are a guide: train and race by effort, and practise hiking the climbs.</span></div>`:''}
   ${g==='xc'?`<div class="fld"><label for="bp_xcKm">Race distance</label>${sel('xcKm',XC_KM)}<span class="hint">Mud, grass and hills make paces a rough guide. Many sessions use time and effort.</span></div>`:''}
@@ -1950,48 +1956,45 @@ function builderFields_P(){
   ${g==='hybrid'?'<p class="small mut">Running and two strength sessions a week, planned together: strength moves from building to heavy to power as the running builds, and both count towards your fatigue. Ends with a 5K benchmark.</p>':''}
   ${g==='fitrace'?`<p class="small mut">For races that mix eight 1 km runs with eight stations (ski machine, sled push and pull, burpee broad jumps, rowing, farmers carry, sandbag lunges, wall balls). Running sessions, station work and runs straight after a station.</p>
    <div class="fld"><label for="bp_frDiv">Division (sets the station weights)</label>${sel('frDiv',FR_DIV)}<span class="hint">Weights follow the common race standards. Check your own event’s rulebook.</span></div>`:''}
-  ${hyb?`<div class="fld"><label for="bp_gymPlace">Strength sessions</label>${sel('gymPlace',GYM_PLACE)}<span class="hint">${tr('Same day keeps hard days hard and easy days easy, but leave three or more hours between the run and the gym.')}</span></div>`:''}
   ${sea?`<p class="small mut">${tr('Train all year in phases: base, build, sharpen, then race season. Add races as they come up and mark them A, B or C. It keeps going year after year until you stop it.')}</p>
-  <div class="fg2"><div class="fld"><label for="bp_seasonDist">${tr('Main racing distance')}</label>${sel('seasonDist',[['5k','5K'],['10k','10K'],['half',tr('Half marathon')]])}<span class="hint">${tr('Sets the paces for your sessions.')}</span></div>
-   <div class="fld"><label for="bp_raceStart">${tr('Race season starts')} <span class="mut">(${tr('optional')})</span></label>${inp('raceStart','type="date"')}<span class="hint">${tr('Leave blank for the UK season: the first Saturday in May.')}</span></div>
-   <div class="fld" style="grid-column:1/-1"><label class="check"><input type="checkbox" data-bpcheck="parkrun" ${b.parkrun?'checked':''}> ${tr('I run a weekly 5K most Saturdays')}</label><span class="hint">${tr('Tarmo adds it each week and gives it a job for the phase you’re in: part of a longer run in base, tempo in build, a negative split when sharpening, a race in race season.')}</span></div>
-   ${seasonRaceListHTML()}</div>`:''}
-  <div class="fg2">
-   <div class="fld"><label for="bp_curKm">Recent race or time trial</label>${sel('curKm',CUR_DISTS)}</div>
-   <div class="fld"><label for="bp_curTime">Your time <span class="mut">(optional)</span></label>${inp('curTime','inputmode="decimal" data-clock placeholder="17:30"')}${b.fromResult?`<span class="hint">${tr('From your race on')} ${esc(fmtDate(b.fromResult,{day:'numeric',month:'short'}))}</span>`:''}</div>
-   ${fit?'':`<div class="fld"><label for="bp_target">Target time <span class="mut">(optional)</span></label>${inp('target',`inputmode="decimal" data-clock placeholder="${ph}"`)}</div>`}
-   <div class="fld"><label for="bp_baseKm">Current weekly km</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}${b.fromKm?`<span class="hint">${tr('Your average over the last four weeks')}</span>`:''}</div>
-  </div>`}
-  <div class="fg2">
-   <div class="fld"><label for="bp_longestKm">Longest run in the last 30 days (km)</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="e.g. 10"')}<span class="hint">${(()=>{const l=recentLongest(today());return l?`Your logs say ${fmtKm(l)} km.`:''})()}</span></div>
-   <div class="fld" style="grid-column:1/-1"><label class="check"><input type="checkbox" data-bpcheck="capOverride" ${b.capOverride?'checked':''}> Let runs increase by more than 10% (not recommended)</label>
-    ${b.capOverride?`<div class="panel small" style="border-color:var(--x-mod);margin-top:6px"><p style="color:var(--x-mod)"><strong>Higher injury risk.</strong></p>${capRiskHTML()}</div>`:''}</div>
-   <div class="fld"><label for="bp_start">Start (a Monday)</label>${inp('start','type="date"')}</div>
-   ${sub||sea?'':`<div class="fld"><label for="bp_weeks">Number of weeks</label>${inp('weeks','type="number" inputmode="numeric" min="4" max="24"'+(b.raceDate?' disabled':''))}${b.raceDate?'<span class="hint">Set by the race date</span>':''}</div>`}
-   ${noRace?'':`<div class="fld"><label for="bp_raceDate">${fit?'Benchmark date':'Race date'} <span class="mut">(optional)</span></label>${inp('raceDate','type="date"')}</div>`}
-   ${TEST_GOALS.includes(g)?`<div class="fld"><label for="bp_tests">${tr('Fitness tests')}</label>${sel('tests',[['sme',tr('Start, middle and end')],['me',tr('Middle and end only')],['none',tr('No tests')]])}<span class="hint">${tr('A 3-minute and a 12-minute effort on separate days. They set your paces and show your progress.')}</span></div>`:''}
-   ${sub?'':`<div class="fld"><label for="bp_runs">Runs per week</label>${sel('runs',[['3','3'],['4','4'],['5','5'],['6','6']])}</div>
-   <div class="fld"><label for="bp_gym">Gym per week</label>${sel('gym',[['0','None'],['1','1 · strength'],['2','2 · strength + plyometrics']])}</div>
-   <div class="fld"><label for="bp_crossWk">Easy runs as cross-training</label>${sel('crossWk',[['0','None'],['1','1 a week'],['2','2 a week']])}</div>
-   ${+b.crossWk>0?`<div class="fld"><label for="bp_crossMode">Cross-training</label>${sel('crossMode',Object.entries(CROSS_MODES).map(([k,M])=>[k,M[0]]))}</div>`:''}
-   <div class="fld"><label for="bp_drillsWk">Running drills per week</label>${sel('drillsWk',[['0','None'],['1','1 · before an easy run'],['2','2 · before easy runs']])}</div>
-   ${(+b.gym>0||hyb)&&g!=='fitrace'?`<div class="fld"><label for="bp_gymStyle">Gym work</label>${sel('gymStyle',[['run','Running-specific (legs, hips and calves)'],['general','General full body']])}</div>`:''}
-   ${!hyb&&+b.gym>0&&g!=='fitrace'?`<div class="fld"><label for="bp_gymPlace">${tr('Two sessions on one day?')}</label>${sel('gymPlace',[['apart',tr('No, keep them apart')],['same',tr('Yes, pair hard with hard')]])}<span class="hint">${tr(b.gymPlace==='same'?'Gym after your key run, ideally three or more hours later.':'Gym and jumps get their own days where the week has room.')}</span></div>`:''}
-   <div class="fld"><label for="bp_longDay">Long-run day</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d]))}</div>
-   <div class="fld"><label for="bp_keyDay">${tr('Key session day')}</label>${sel('keyDay',[['auto',tr('Automatic')],...DAYS.map((d,i)=>[String(i),d]).filter(([v])=>v!==String(b.longDay))])}<span class="hint">${tr('Automatic puts it two days after the long run. Any second hard session goes two to four days from it.')}</span></div>`}
-  </div>
-  ${sub?'':`<div class="fg2">
-   <div class="fld"><label for="bp_experience">Running experience</label>${sel('experience',[['new','New to training'],['intermediate','1–2 years running'],['experienced','Experienced racer']])}</div>
-   <div class="fld"><label for="bp_approach">Plan approach</label>${sel('approach',Object.entries(APPROACH).map(([k,o])=>[k,o.label]))}</div></div>
-   <div class="fld"><label for="bp_level">Training level</label>${sel('level',[['auto',`Automatic (${LEVELS[autoLevel({experience:b.experience,baseKm:+b.baseKm})].l})`],...Object.entries(LEVELS).map(([k,o])=>[k,`${k} · ${o.l}`])])}</div>
-   <div class="fg2">
-    <div class="fld"><label class="check"><input type="checkbox" data-bpcheck="masters" ${b.masters?'checked':''}> Masters (50+): more recovery</label><span class="hint">A lighter week every third week, one hard session a week and a gentler build.</span></div>
-    <div class="fld"><label class="check"><input type="checkbox" data-bpcheck="mobWk" ${b.mobWk?'checked':''}> Add a 20-minute mobility session each week</label></div>
-    ${['track','xc'].includes(g)?'':`<div class="fld"><label for="bp_runWalk">Walk breaks</label>${sel('runWalk',RW_OPTS)}<span class="hint">Run–walk for easy runs, long runs and the race.</span></div>`}
-   </div>
-   <fieldset class="fld"><legend>Sessions you enjoy <span class="mut">(optional)</span></legend>
-    <div class="chips">${LIKE_OPTS.map(([v,l])=>`<label class="chipc"><input type="checkbox" data-bplike="${v}" ${(b.likes||[]).includes(v)?'checked':''}> ${l}</label>`).join('')}</div></fieldset>
-   <p class="small mut" style="margin-top:-4px">${esc(APPROACH[b.approach]?.desc||'')}${b.approach==='ambitious'&&b.experience==='new'?' <span style="color:var(--x-mod)">Ambitious is a big step for a newer runner; Balanced or Conservative is safer.</span>':''}</p>`}`;
+   ${seg('seasonDist',tr('Main racing distance'),[['5k','5K'],['10k','10K'],['half',tr('Half')]],tr('Sets the paces for your sessions.'))}
+   <div class="fld"><label for="bp_raceStart">${opt(tr('Race season starts'))}</label>${inp('raceStart','type="date"')}<span class="hint">${tr('Leave blank for the UK season: the first Saturday in May.')}</span></div>
+   <div class="bpsws">${sw('parkrun',tr('I run a weekly 5K most Saturdays'),tr('Tarmo gives it a job for the phase you’re in.'))}</div>
+   ${seasonRaceListHTML()}`:''}`}`);
+  const nowCard=sub?'':card(1,tr('Where you are now'),`
+   <div class="fld"><label for="bp_curKm">${tr('Recent race or time trial')}</label>${sel('curKm',CUR_DISTS)}</div>
+   <div class="bppair"><div class="fld"><label for="bp_curTime">${tr('Your time')}</label>${inp('curTime','inputmode="decimal" data-clock placeholder="17:30"')}<span class="hint">${b.fromResult?`${tr('From')} ${esc(fmtDate(b.fromResult,{day:'numeric',month:'short'}))}`:tr('Optional')}</span></div>
+   ${fit?'':`<div class="fld"><label for="bp_target">${tr('Target')}</label>${inp('target',`inputmode="decimal" data-clock placeholder="${ph}"`)}<span class="hint">${tr('Optional')}</span></div>`}</div>
+   ${noRace?'':`<div class="fld"><label for="bp_raceDate">${opt(fit?tr('Benchmark date'):tr('Race date'))}</label>${inp('raceDate','type="date"')}</div>`}`);
+  const runCard=card(2,tr('Your recent running'),`
+   <div class="bppair">${sub?'':`<div class="fld"><label for="bp_baseKm">${tr('Weekly km')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}<span class="hint">${b.fromKm?tr('4-week average'):'&nbsp;'}</span></div>`}
+   <div class="fld"><label for="bp_longestKm">${tr('Longest run')}</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="km"')}<span class="hint">${lrn||tr('Last 30 days')}</span></div></div>
+   ${sub?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4'],['5','5'],['6','6']])+seg('experience',tr('Experience'),[['new',tr('New')],['intermediate',tr('1–2 years')],['experienced',tr('Racer')]])}`);
+  const hardCard=sub?'':card(2,tr('How hard it builds'),`
+   ${seg('approach',tr('Plan approach'),Object.entries(APPROACH).map(([k,o])=>[k,o.label.replace(/ \(.*\)$/,'')]),esc(APPROACH[b.approach]?.desc||'')+(b.approach==='ambitious'&&b.experience==='new'?' <span style="color:var(--x-mod)">Ambitious is a big step for a newer runner; Balanced or Conservative is safer.</span>':''))}
+   <div class="fld"><label for="bp_level">${tr('Training level')}</label>${sel('level',[['auto',`Automatic (${LEVELS[autoLevel({experience:b.experience,baseKm:+b.baseKm})].l})`],...Object.entries(LEVELS).map(([k,o])=>[k,`${k} · ${o.l}`])])}</div>
+   ${['track','xc'].includes(g)?'':`<div class="fld"><label for="bp_runWalk">${tr('Walk breaks')}</label>${sel('runWalk',RW_OPTS)}<span class="hint">${tr('Run–walk for easy runs, long runs and the race.')}</span></div>`}`);
+  const swCard=card(2,'',`<div class="bpsws">${sub?'':sw('masters',tr('Masters (50+)'),tr('More recovery, gentler build'))}${sw('capOverride',tr('Let runs grow over 10%'),tr('Not recommended'))}</div>${b.capOverride?`<div class="panel small" style="border-color:var(--x-mod);margin-top:6px"><p style="color:var(--x-mod)"><strong>Higher injury risk.</strong></p>${capRiskHTML()}</div>`:''}`,'bpswc');
+  const gymCard=sub?'':card(3,tr('Gym'),`
+   ${seg('gym',tr('Gym per week'),[['0',tr('None')],['1','1'],['2','2']],+b.gym===2?tr('Strength and jumps'):+b.gym===1?tr('Strength'):'&nbsp;')}
+   ${(+b.gym>0||hyb)&&g!=='fitrace'?seg('gymStyle',tr('Gym work'),[['run',tr('Running-specific')],['general',tr('Full body')]]):''}
+   ${hyb?`<div class="fld"><label for="bp_gymPlace">${tr('Strength sessions')}</label>${sel('gymPlace',GYM_PLACE)}<span class="hint">${tr('Same day keeps hard days hard and easy days easy, but leave three or more hours between the run and the gym.')}</span></div>`:''}
+   ${!hyb&&+b.gym>0&&g!=='fitrace'?seg('gymPlace',tr('Two sessions on one day?'),[['apart',tr('Keep apart')],['same',tr('Pair hard days')]],tr(b.gymPlace==='same'?'Gym after your key run, ideally three or more hours later.':'Gym and jumps get their own days where the week has room.')):''}`);
+  const extraCard=sub?'':card(3,tr('Extras'),`
+   ${seg('drillsWk',tr('Drills per week'),[['0',tr('None')],['1','1'],['2','2']],+b.drillsWk>0?tr('Before an easy run'):'&nbsp;')}
+   ${seg('crossWk',tr('Cross-training runs'),[['0',tr('None')],['1','1'],['2','2']],+b.crossWk>0?tr('Easy runs swapped for cross-training'):'&nbsp;')}
+   ${+b.crossWk>0?`<div class="fld"><label for="bp_crossMode">${tr('Cross-training')}</label>${sel('crossMode',Object.entries(CROSS_MODES).map(([k,M])=>[k,M[0]]))}</div>`:''}`);
+  const mobCard=card(3,'',`<div class="bpsws">${sw('mobWk',tr('Weekly mobility'),tr('20 minutes, once a week'))}</div>`,'bpswc');
+  const dateCard=card(4,tr('Dates'),`
+   <div class="fld"><label for="bp_start">${tr('Start (a Monday)')}</label>${inp('start','type="date"')}</div>
+   ${sub||sea?'':`<div class="fld"><label for="bp_weeks">${tr('Number of weeks')}</label>${inp('weeks','type="number" inputmode="numeric" min="4" max="24"'+(b.raceDate?' disabled':''))}<span class="hint">${b.raceDate?tr('Set by the race date'):'&nbsp;'}</span></div>`}
+   ${TEST_GOALS.includes(g)?`<div class="fld"><label for="bp_tests">${tr('Fitness tests')}</label>${sel('tests',[['sme',tr('Start, middle and end')],['me',tr('Middle and end only')],['none',tr('No tests')]])}<span class="hint">${tr('A 3-minute and a 12-minute effort on separate days. They set your paces and show your progress.')}</span></div>`:''}`);
+  const weekCard=sub?'':card(4,tr('Your week'),`
+   <div class="bppair"><div class="fld"><label for="bp_longDay">${tr('Long-run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d.slice(0,3)]))}</div>
+   <div class="fld"><label for="bp_keyDay">${tr('Key session day')}</label>${sel('keyDay',[['auto',tr('Automatic')],...DAYS.map((d,i)=>[String(i),d.slice(0,3)]).filter(([v])=>v!==String(b.longDay))])}</div></div>
+   <span class="hint">${tr('Automatic puts it two days after the long run. Any second hard session goes two to four days from it.')}</span>`);
+  const likeCard=sub?'':card(4,opt(tr('Sessions you enjoy')),`<fieldset class="fld"><legend class="sr-only">${tr('Sessions you enjoy')}</legend><div class="chips">${LIKE_OPTS.map(([v,l])=>`<label class="chipc"><input type="checkbox" data-bplike="${v}" ${(b.likes||[]).includes(v)?'checked':''}> ${l}</label>`).join('')}</div></fieldset>`);
+  return `<div class="bpcards">${goalCard}${nowCard}${runCard}${hardCard}${swCard}${gymCard}${extraCard}${mobCard}${dateCard}${weekCard}${likeCard}</div>`;
 }
 function previewHTML_P(plan,cfg){
   cfg._plan=plan; const m=plan.meta, notes=assessPlan(cfg), pc=m.paces||{};
@@ -2014,7 +2017,7 @@ const BP_STEPS=[['Your goal',['goal','name','seasonDist','raceStart','trackKm','
 function bpStepCSS(){
   const sel=(st)=>[...st[1].map(k=>`[data-bp="${k}"]`),...(st[2]||[]).map(k=>`[data-bpcheck="${k}"]`)].join(',');
   const all=BP_STEPS.slice(0,3).map(sel).join(',');
-  return BP_STEPS.map((st,i)=>i<3?`.bps${i+1} #bpFields .fld:not(:has(${sel(st)})),.bps${i+1} #bpFields fieldset${i?',.bps'+(i+1)+' #bpFields>p.small':''}{display:none}`:`.bps4 #bpFields .fld:has(${all}),.bps4 #bpFields>p.small:not(:last-child){display:none}`).join('\n');
+  return BP_STEPS.map((_,i)=>`.bps${i+1} .bpcard:not([data-s="${i+1}"]){display:none}`).join('\n')+'\n'+BP_STEPS.map((st,i)=>i<3?`.bps${i+1} #bpFields>.fld:not(:has(${sel(st)})),.bps${i+1} #bpFields>.fg2>.fld:not(:has(${sel(st)})),.bps${i+1} #bpFields>fieldset${i?',.bps'+(i+1)+' #bpFields>p.small':''}{display:none}`:`.bps4 #bpFields>.fld:has(${all}),.bps4 #bpFields>.fg2>.fld:has(${all}),.bps4 #bpFields>p.small:not(:last-child){display:none}`).join('\n');
 }
 /* quick goal chips: the four road races and Fitness on one line; Fitness opens running, run + lift, gym only and mobility */
 const BP_FIT=['fitness','base','recovery','hybrid','fitrace','gstrength','gpower','gmob','gdrills'];
@@ -2022,7 +2025,7 @@ function bpGoalChips(){const g=S.bp?.goal,fit=BP_FIT.includes(g);
   const main=[['5k','5K'],['10k','10K'],['half','Half'],['marathon','Marathon'],['fitness','Fitness']], sub=[['fitness',tr('Running')],['hybrid',tr('Run + lift')],['gstrength',tr('Gym only')],['gmob',tr('Mobility')]];
   return `<div class="bpgoals"><div class="bpg1">${main.map(([v,l])=>`<button type="button" class="${(v==='fitness'?fit:g===v)?'on':''}" data-act="bpGoal" data-v="${v}">${l}</button>`).join('')}</div>${fit?`<div class="bpg2">${sub.map(([v,l])=>`<button type="button" class="${g===v?'on':''}" data-act="bpGoal" data-v="${v}">${l}</button>`).join('')}</div>`:''}</div>`}
 function vBuilder_P(){
-  if(!S.bp)S.bp=bpDefaults();
+  if(!S.bp||(!S.bpTouched&&S.bpGen!==(S.reviews||[]).length)){const keep=S.bp&&S.bp.goal;S.bp=bpDefaults();if(keep)S.bp.goal=keep;S.bpGen=(S.reviews||[]).length}
   const m=planMeta(), cw=currentWeek(), N=planLen(), n=Math.min(4,Math.max(1,S.bpStep||1));
   return `<div class="stack bps${n}" style="max-width:760px"><style>${bpStepCSS()}</style>
    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn sm ghost" data-act="${n>1?'bpStep':'goPlan'}" data-v="${n-1}">← ${n>1?tr('Back'):tr('Back to plan')}</button><span class="small mut">${tr('Step')} ${n} ${tr('of')} 4</span></div>
@@ -2032,7 +2035,7 @@ function vBuilder_P(){
    ${n===1?bpGoalChips():''}
    <form id="bpForm" class="panel bpform" novalidate><div id="bpFields">${builderFields()}</div>
     <p class="err" id="bpErr" hidden></p>
-    ${n<4?`<button type="button" class="btn primary block" data-act="bpStep" data-v="${n+1}">${tr('Next')}: ${tr(BP_STEPS[n][0]).toLowerCase()}</button>`:`<div class="row"><button type="button" class="btn" data-act="bpPreview">Preview plan</button><button type="submit" class="btn primary" id="bpBtn" style="font-size:15px">Create plan</button></div>`}</form>
+    ${n<4?`<button type="button" class="btn primary block nppill" data-act="bpStep" data-v="${n+1}">${tr('Next')}: ${tr(BP_STEPS[n][0]).toLowerCase()}</button>`:`<div class="row"><button type="button" class="btn" data-act="bpPreview">Preview plan</button><button type="submit" class="btn primary" id="bpBtn" style="font-size:15px">Create plan</button></div>`}</form>
    <div id="bpPrev">${n===4?S.bpPreview||'':''}</div></div>`;
 }
 function plansBuilt(){const p=S.profile;if(!p)return 0;return p.plansBuilt??((p.pastPlans||[]).length+(Object.keys(S.weeks).length?1:0))}
@@ -4220,7 +4223,7 @@ async function undoLast(id){
 }
 /* ---------- goal or race change: opens the plan builder ready to rebuild from next week ---------- */
 function aiChangeGoal(i){
-  S.bp=bpDefaults(); const b=S.bp, m=planMeta();
+  S.bp=bpDefaults();S.bpTouched=1; const b=S.bp, m=planMeta();
   const t=today(), start=dowIdx(t)===0?t:nextMonday();
   b.start=start; if(isDate(i.race_date)){b.raceDate=i.race_date;const wk=Math.ceil((diffDays(start,i.race_date)+1)/7);b.weeks=String(Math.max(4,Math.min(24,wk)))}
   else if(m.raceDate&&m.raceDate>start){b.raceDate=m.raceDate;b.weeks=String(Math.max(4,Math.min(24,Math.ceil((diffDays(start,m.raceDate)+1)/7))))}
@@ -11422,7 +11425,7 @@ const ACT={
   planOv:()=>openPlanOverview(),planView:el=>{S.planView=el.dataset.v==='cal'?'cal':'week';S.calFrom=S.calTo=null;S.calScrolled=false;render();if(S.planView!=='cal')scrollTo(0,0)},calToday:()=>{S.calFrom=S.calTo=null;S.calScrolled=false;render()},
   pgBar:el=>{S.pgSel=+el.dataset.i;render()},pgView:el=>{S.pgView=el.dataset.v;S.pgSel=null;render()},pgRun:el=>{S.rTabId=el.dataset.id;S.rTab='sum';openHist(el.dataset.id)},
   pgGo:el=>{if(el.dataset.run){S.rTabId=el.dataset.run;S.rTab='sum';openHist(el.dataset.run);return}if(el.dataset.hash){location.hash=el.dataset.hash;return}const t=el.dataset.to&&document.querySelector(el.dataset.to);if(t){const sec=t.closest('.section,.panel')||t;sec.scrollIntoView({block:'start'});scrollBy(0,-70)}},seasonDates:()=>openSeasonDates(),seasonDatesSave:()=>saveSeasonDates(),unqueue:()=>unqueuePlan(),
-  queueNew:()=>{S.bp=null;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
+  queueNew:()=>{S.bp=null;S.bpTouched=0;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
   adj:el=>adjForm(el.dataset.k,el.dataset.id),
   markRest:el=>markRest(el.dataset.id),
   toEasy:el=>toEasy(el.dataset.id),toCross:el=>toCross(el.dataset.id),crossPick:el=>crossPick(el.dataset.id,el.dataset.m),
@@ -11448,7 +11451,7 @@ const ACT={
   hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
-  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
+  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
   applySugg:el=>applySugg(el.dataset.k,el.dataset.id),
   export:el=>doExport(el.dataset.k),
@@ -11541,7 +11544,7 @@ const ACT={
   libView:el=>{S.lib.view=el.dataset.v;openLibTile(S.lib.tile);const si=$('#sheetin');if(si)si.scrollTop=0},libFilt:()=>{S.lib.filt=!S.lib.filt;openLibTile(S.lib.tile)},tmView:el=>tmView(el),libLoc:el=>{S.lib.loc=el.dataset.v;openLibTile(S.lib.tile)},libTime:el=>{S.lib.time=+el.dataset.v;openLibTile(S.lib.tile)},libLv:el=>{S.lib.lv=+el.dataset.v;openLibTile(S.lib.tile)},
   libPick:el=>openLibPick(el.dataset.i),libSwap:()=>libSave('swap'),
   stickers:()=>openStickers(),stkCat:el=>openStickers(el.dataset.v),stkOne:el=>openStkOne(el.dataset.id),badges:()=>openBadges(),badgeOne:el=>{const b=badgesSaved().find(x=>x.id===el.dataset.id);if(b)openBadge(b)},
-  buildNew:()=>{S.bp=null;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
+  buildNew:()=>{S.bp=null;S.bpTouched=0;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
   goPlan:()=>{location.hash='#plan'},
   bpPreview:()=>{const er=$('#bpErr')||$('#setupErr');const {cfg,errs}=readBuilder();if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}er.hidden=true;S.bpPreview=previewHTML(buildPlan(cfg),cfg);const pv=$('#bpPrev');pv.innerHTML=S.bpPreview;pv.scrollIntoView({behavior:'smooth',block:'start'})},
   copy:async el=>{const txt=$('#'+el.dataset.src).textContent;try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#'+el.dataset.src));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected: copy with your device')}},
@@ -11598,7 +11601,7 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
-  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
+  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}S.bpTouched=1;if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
   if(t.dataset&&t.dataset.bplike&&S.bp){const L=new Set(S.bp.likes||[]);if(t.checked)L.add(t.dataset.bplike);else L.delete(t.dataset.bplike);S.bp.likes=[...L];S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML=''}
   if(t.dataset&&t.dataset.bpcheck&&S.bp){S.bp[t.dataset.bpcheck]=t.checked;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';const bf=$('#bpFields');if(bf)bf.innerHTML=builderFields()}

@@ -1092,7 +1092,33 @@ body[data-pmc=ctl] .lgb:not([aria-pressed=true]):not(.lgall),body[data-pmc=atl] 
 .caltoday{position:fixed;left:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;background:var(--fg);color:var(--bg);border:0;border-radius:20px;padding:9px 14px;font:700 13px var(--body);box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
 .npsec{margin-top:18px}.nphd{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 10px}.nphd h3{margin:0;font-size:20px}.nphd .linkbtn{color:var(--mut);font-size:14px;text-decoration:none;min-height:0}
 .npcard{padding:22px 18px 18px;text-align:center}.npcard h2{font-size:23px;line-height:1.2;margin:0 0 8px}.npcard p{margin:0 auto 18px;max-width:31ch;line-height:1.45}.npcard p b{color:var(--fg)}
-.npcard .nppill{border-radius:999px;min-height:54px;font-size:17px}
+.npcard .nppill,.bpform .nppill{border-radius:999px;min-height:54px;font-size:17px}
+:is(form,div).panel.bpform:has(.bpcards){background:none!important;padding:0!important;border:0!important;box-shadow:none!important}
+.bpseg.sm button{font-size:13.5px;padding:0 2px}
+.bpform .row:has(#bpBtn){display:grid;grid-template-columns:1fr 1fr;gap:10px}.bpform .row:has(#bpBtn) .btn{border-radius:999px;min-height:54px;font-size:16px}
+.bpcards{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.bpcard{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.bpcard.bpswc{padding:2px 16px;gap:0}
+.bpch{margin:0 0 -4px;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.bpch .mut{text-transform:none;letter-spacing:0;font-weight:400}
+.bpcard .fld{gap:8px}
+.bpcard .fld>label,.bpcard .bplab{font-size:14px;font-weight:600}
+.bpcard input:not([type=checkbox]),.bpcard select{height:50px;min-height:50px;border-radius:12px;font-size:16px;width:100%;box-sizing:border-box}
+.bpcard .hint{font-size:12.5px;line-height:1.35;min-height:17px;margin-top:-2px}
+.bppair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bpseg{display:flex;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:3px;gap:3px}
+.bpseg button{flex:1 1 0;min-width:0;border:0;border-radius:9px;background:none;color:var(--mut);font:inherit;font-size:14.5px;font-weight:500;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.bpseg button.on{background:var(--fg);color:var(--bg);font-weight:700}
+.bpsws{display:flex;flex-direction:column}
+.bpsw{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--line);cursor:pointer;font-size:14.5px;font-weight:500}
+.bpsw:first-child{border-top:0}
+.bpsw small{display:block;color:var(--mut);font-size:12.5px;font-weight:400;margin-top:2px}
+.bpsw input{position:absolute;opacity:0;width:1px;height:1px}
+.bpsw i{flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}
+.bpsw i:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--mut);transition:left .15s}
+.bpsw input:checked+i{background:var(--hardc,#F2A007)}
+.bpsw input:checked+i:after{left:21px;background:#fff}
+.bpsw input:focus-visible+i{outline:2px solid var(--fg);outline-offset:2px}
 .npstrip{padding:16px;margin-top:18px}.nprow{display:flex;align-items:center;gap:14px}.nprow b{display:block;font-size:16px;line-height:1.25}.nprow span{display:block;font-size:13.5px;margin-top:3px}.npstrip .btn{margin-top:14px}
 .npq{text-align:center;margin-top:18px}.npq .linkbtn{color:var(--fg)}
 .tbtns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.tbtns .btn{justify-content:center;white-space:nowrap;min-width:0;padding-left:8px;padding-right:8px}
