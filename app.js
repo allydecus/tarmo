@@ -7702,13 +7702,13 @@ function npTiles(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini
 /* the goal's badge at the front, two either side behind it: earned ones in colour, the rest grey */
 function npFanHTML(K){const o=BDG_ORDER,n=o.length,i=Math.max(0,o.indexOf(K)),at=d=>o[((i+d)%n+n)%n],have=new Set(badgesSaved().map(b=>b.kind));
   const pos=[[-2,-124,84,-12,1],[-1,-68,104,-6,2],[0,0,154,0,5],[1,68,104,6,2],[2,124,84,12,1]];
-  return `<div class="npfan" aria-hidden="true">${pos.map(([d,x,sz,r,z])=>`<span${d?'':' class="on"'} style="--s:${sz}px;transform:translate(calc(-50% + ${x}px),-50%) rotate(${r}deg);z-index:${z}">${badgeSVG(at(d),d!==0&&!have.has(at(d)))}</span>`).join('')}</div>`}
+  return `<div class="npfan" aria-hidden="true">${pos.map(([d,x,sz,r,z])=>`<span${d?'':' class="on"'} style="--s:${sz}px;transform:translate(calc(-50% + ${x}px),-50%) rotate(${r}deg);z-index:${z}">${badgeSVG(at(d),false)}</span>`).join('')}</div>`}
 function npLine(gk){const pr=predAt(today());if(!pr)return tr('Pick a race or a fitness goal and Tarmo builds the weeks around the running you already do.');
   const t=Math.round(riegel(pr.base,pr.d,NP_KM[gk]*1000)),ent=pr.e&&pr.e.entered;
   return `${ent?tr('The time you entered points to about'):tr('Your running points to about')} <b>${esc(fmtClock(t))}</b> ${tr('for')} ${tr(gk==='half'||gk==='marathon'?'a '+NP_NAME[gk]:NP_NAME[gk])}. ${tr('A 12-week plan builds from there.')}`}
 function nextPlanCardHTML(){if(S.readonly||!npBetween())return '';const gk=npGoal();
   return `<div class="npsec"><div class="nphd"><h3>${tr('Next plan')}</h3><button class="linkbtn" data-act="buildNew">${tr('See all goals')} ›</button></div>
-   <div class="panel npcard">${npTiles(gk)}<h2>${tr('Ready for your next goal?')}</h2><p class="mut">${npLine(gk).replace(' '+tr('A 12-week plan builds from there.'),'')} ${tr('Finish the plan and this badge is yours.')}</p><button class="btn primary block" data-act="buildNew">${tr('Find your plan')}</button></div></div>`}
+   <div class="panel npcard">${npTiles(gk)}<h2>${tr('Ready for your next goal?')}</h2><p class="mut">${tr('Choose your next plan with Tarmo.')}</p><button class="btn primary block nppill" data-act="buildNew">${tr('Find your plan')}</button></div></div>`}
 function nextPlanStripHTML(){if(S.readonly||npBetween())return '';const cw=currentWeek(),N=planLen();
   if(planQueue().length)return `<p class="small mut npq">${tr('Your next plan is lined up.')} <button class="linkbtn" data-act="queueNew">${tr('Add another')}</button> · <button class="linkbtn" data-act="buildNew">${tr('Build a new plan')}</button></p>`;
   if(N-cw>2)return `<p class="small mut npq"><button class="linkbtn" data-act="buildNew">${tr('Build a new plan')}</button> · <button class="linkbtn" data-act="queueNew">${tr('Add a plan after this')}</button></p>`;
@@ -8079,7 +8079,7 @@ function stkLid(ids,w){const n=ids.length,cols=n>8?6:Math.max(3,Math.min(5,n)),c
 function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();setTimeout(()=>stkFit($('.stkshelf')),0);const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&stkDef(ids[0]),t=today(),mi=+t.slice(5,7)-1,y=+t.slice(0,4),mid=`m${y}-${t.slice(5,7)}`;
   let drop='';try{const pr=stkProgM(stkFacts(),y,mi);drop=stkSaved()[mid]?`${tr(stkMon(mi,y)[0])} ✓`:`${tr(stkMon(mi,y)[0])} · ${pr.have} ${tr('of')} ${pr.need}`}catch(e){}
   return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('collected'))}"><span class="bdghd"><b>${tr('Stickers')}</b><span class="mut">${tr('See all')} ›</span></span>
-   <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span>${drop?`<span class="small mut stklast">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')}: <b>${esc(drop)}</b></span>`:''}${last?`<span class="small mut stklast">${tr('Latest')}: <b>${esc(tr(last[2]))}</b></span>`:''}</button>`}
+   <span class="stklid" style="height:${show.length>6?184:110}px">${stkLid(show,330)}</span></button>`}
 function stkCell(x,h){const got=!!h[x[0]];return `<${got?`button type="button" data-act="stkOne" data-id="${x[0]}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(x[0],!got)}<b>${esc(got?tr(x[2]):tr('Locked'))}</b><small>${esc(got?fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}):tr(x[3]))}</small></${got?'button':'div'}>`}
 function stkCellX(id,got,name,sub){return `<${got?`button type="button" data-act="stkOne" data-id="${esc(id)}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(id,!got)}<b>${esc(name)}</b><small>${esc(sub)}</small></${got?'button':'div'}>`}
 function stkMonthCell(F,h,y,mi,t){const id=`m${y}-${String(mi+1).padStart(2,'0')}`,M=stkMon(mi,y),ym=id.slice(1),got=!!h[id],end=stkLastDay(y,mi),mon=fmtDate(ym+'-01',{month:'short'});
