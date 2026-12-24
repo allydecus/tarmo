@@ -1859,7 +1859,7 @@ function readBuilder_P(){
   const b=S.bp, errs=[], rk=bpRaceKm(b), G=goalOf({goal:b.goal,raceKm:rk});
   if(!G){errs.push('Choose a goal.');return {cfg:{},errs}}
   let start=b.start; if(!isDate(start))errs.push('Choose a start date.'); else{start=mondayOf(start);if(start>addDays(today(),366))errs.push('Choose a start date within the next year.');else if(start<addDays(today(),-182))errs.push('Choose a start date in the last six months, or later.')}
-  const cfg={goal:b.goal,name:(b.name||'').trim().slice(0,60),startDate:start,curKm:Number(b.curKm)||5,runs:Math.min(7,Math.max(2,Number(b.runs)||4)),gym:Math.min(3,Math.max(0,Number(b.gym)||0)),longDay:Number(b.longDay)||0,baseKm:Number(b.baseKm),approach:APPROACH[b.approach]?b.approach:'balanced',raceKm:rk?Number(rk):undefined,experience:b.experience||'intermediate',level:b.level&&b.level!=='auto'?+b.level:0};
+  const cfg={goal:b.goal,name:(b.name||'').trim().slice(0,60),startDate:start,curKm:Number(b.curKm)||5,runs:Math.min(7,Math.max(2,Number(b.runs)||4)),gym:Math.min(3,Math.max(0,Number(b.gym)||0)),longDay:Number(b.longDay)||0,baseKm:Number(b.baseKm),approach:b.injury==='ongoing'?'conservative':b.injury==='minor'&&b.approach==='ambitious'?'balanced':APPROACH[b.approach]?b.approach:'balanced',injury:b.injury||'none',injAreas:(b.injury&&b.injury!=='none'?b.injAreas||[]:[]),raceKm:rk?Number(rk):undefined,experience:b.experience||'intermediate',level:b.level&&b.level!=='auto'?+b.level:0};
   if(b.raceDate&&!isDate(b.raceDate))errs.push('Race date is not valid.');
   if(GYM_GOALS.includes(b.goal)){cfg.weeks=b.goal==='gdrills'?6:8;cfg.days=+b.gdays===3?3:2;cfg.place=b.gplace==='home'?'home':'gym';cfg.runs=0;cfg.gym=0;cfg.baseKm=30;return {cfg,errs}}
   if(SIMPLE_GOALS.includes(b.goal)){
@@ -1902,8 +1902,9 @@ function postnatalHTML(b){
    <ul style="padding-left:18px;margin:6px 0"><li>Walk briskly for 30 minutes</li><li>Balance on one leg for 10 seconds, each side</li><li>10 single-leg squats, each side</li><li>Jog on the spot for 1 minute</li><li>10 forward bounds</li><li>10 hops on the spot, each leg</li><li>10 single-leg “running man” swings, each side</li></ul>
    <p>Keep up your pelvic floor exercises. If you notice leaking, heaviness, dragging, pelvic or back pain, or a gap in your tummy muscles, see your GP or a pelvic health physiotherapist before running.</p>
    <label class="check"><input type="checkbox" data-bpcheck="pnOk" ${b.pnOk?'checked':''}> I’m at least 12 weeks after giving birth and can do these without symptoms, or a GP or pelvic health physio has said I can run.</label></div>`}
+const INJ_AREAS=['Calf or Achilles','Shin','Knee','Hip','Foot','Back'];
 function builderFields_P(){
-  const b=S.bp, g=b.goal; if(g==='hybrid'&&!b.gymStyle)b.gymStyle='general';
+  const b=S.bp, g=b.goal; if(g==='hybrid'&&!b.gymStyle)b.gymStyle='general';if(!b.injury)b.injury='none';
   const sub=g==='sub35', sea=g==='season', fit=g==='fitness'||g==='base'||g==='hybrid'||sea, noRace=g==='base'||sea, hyb=g==='hybrid'||g==='fitrace';
   const sel=(k,opts)=>`<select id="bp_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(b[k])===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const inp=(k,extra='')=>`<input id="bp_${k}" data-bp="${k}" value="${esc(b[k]??'')}" ${extra}>`;
@@ -1960,6 +1961,8 @@ function builderFields_P(){
    ${fit?'':`<div class="fld"><label for="bp_target">${tr('Target time')}</label>${inp('target',`inputmode="decimal" data-clock placeholder="${ph}"`)}<span class="hint">${tr('Optional')}</span></div>`}</div>
    <div class="bppair"><div class="fld"><label for="bp_baseKm">${tr('Km a week')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}<span class="hint">${b.fromKm?tr('Your 4-week average'):tr('At least 10')}</span></div>
    <div class="fld"><label for="bp_longestKm">${opt('Longest run')}</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="km"')}<span class="hint">${lrn?tr('Last 30 days, from your logs'):tr('In the last 30 days')}</span></div></div>`);
+  const injCard=sub?'':card(2,tr('Injuries'),`${seg('injury',tr('Any injuries or niggles in the last 3 months?'),[['none',tr('None')],['minor',tr('Minor')],['ongoing',tr('Ongoing')]],b.injury==='ongoing'?tr('Tarmo uses the gentle build. See a physio before hard sessions if it hurts to run.'):b.injury==='minor'?tr('Tarmo won’t use the ambitious build.'):'&nbsp;')}
+   ${b.injury&&b.injury!=='none'?`<div class="chips">${INJ_AREAS.map(a=>`<label class="chipc"><input type="checkbox" data-bpinj="${a}" ${(b.injAreas||[]).includes(a)?'checked':''}> ${tr(a)}</label>`).join('')}</div>`:''}`);
   const runCard=card(2,tr('How it builds'),`
    ${sub?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4'],['5','5'],['6','6']])+seg('experience',tr('How long have you run regularly?'),[['new',tr('Under 1 year')],['intermediate',tr('1–2 years')],['experienced',tr('3 years +')]])}
    ${sub?'':seg('approach',tr('How quickly it builds'),Object.entries(APPROACH).map(([k,o])=>[k,o.label.replace(/ \(.*\)$/,'')]),esc(APPROACH[b.approach]?.desc||'')+(b.approach==='ambitious'&&b.experience==='new'?' <span style="color:var(--x-mod)">Ambitious is a big step for a newer runner; Balanced or Conservative is safer.</span>':''))}
@@ -1984,7 +1987,7 @@ function builderFields_P(){
    ${TEST_GOALS.includes(g)?`<div class="fld"><label for="bp_tests">${tr('Fitness tests')}</label>${sel('tests',[['sme',tr('Start, middle and end')],['me',tr('Middle and end only')],['none',tr('No tests')]])}<span class="hint">${tr('A 3-minute and a 12-minute effort on separate days. They set your paces and show your progress. Needs a plan of about 7 weeks or more.')}</span></div>`:''}
    ${['track','xc'].includes(g)?'':`<div class="fld"><label for="bp_runWalk">${tr('Walk breaks')}</label>${sel('runWalk',RW_OPTS)}<span class="hint">${tr(noRace?'Walk breaks on easy and long runs.':'Walk breaks on easy runs, long runs and the race.')}</span></div>`}`);
   const likeCard=sub?'':card(4,opt(tr('Sessions you enjoy')),`<fieldset class="fld"><legend class="sr-only">${tr('Sessions you enjoy')}</legend><div class="chips">${LIKE_OPTS.map(([v,l])=>`<label class="chipc"><input type="checkbox" data-bplike="${v}" ${(b.likes||[]).includes(v)?'checked':''}> ${l}</label>`).join('')}</div></fieldset>`);
-  return `<div class="bpcards">${fill([goalCard,whenCard,nowCard,runCard,gymCard,crossCard,dayCard,extraCard,likeCard])}</div>`;
+  return `<div class="bpcards">${fill([goalCard,whenCard,nowCard,injCard,runCard,gymCard,crossCard,dayCard,extraCard,likeCard])}</div>`;
 }
 function previewHTML_P(plan,cfg){
   cfg._plan=plan; const m=plan.meta, notes=assessPlan(cfg), pc=m.paces||{};
@@ -2003,7 +2006,7 @@ function phaseStripHTML(){
   const P=[['Base','Easy volume','--c-easy',3],['Build','Harder sessions','--c-thr',4],['Race-specific','Goal-pace work','--c-int',3],['Taper','Less, still sharp','--c-long',1.5]];
   return `<div class="phstrip" role="img" aria-label="Plan phases: base, build, race-specific, taper">${P.map(([a,b,c,w])=>`<div style="flex:${w}"><i style="background:var(${c})"></i><strong>${a}</strong><span>${b}</span></div>`).join('')}</div>`;
 }
-const BP_STEPS=[['Your goal',['goal','name','seasonDist','raceStart','trackKm','ultraKm','xcKm','trailKm','frDiv','recFrom','gap','raceDate','weeks'],['parkrun']],['Your running',['curKm','curTime','target','baseKm','longestKm','runs','experience','level','approach'],['capOverride','masters']],['Your sessions',['gym','gymPlace','gymStyle','crossWk','crossMode','gdays','gplace'],[]],['Your week',[]]];
+const BP_STEPS=[['Your goal',['goal','name','seasonDist','raceStart','trackKm','ultraKm','xcKm','trailKm','frDiv','recFrom','gap','raceDate','weeks'],['parkrun']],['Your running',['curKm','curTime','target','baseKm','longestKm','injury','runs','experience','level','approach'],['capOverride','masters']],['Your sessions',['gym','gymPlace','gymStyle','crossWk','crossMode','gdays','gplace'],[]],['Your week',[]]];
 /* which step each builder message belongs to, so it shows before you move on */
 const BP_ERR_STEP=e=>/goal|Race date|race date gives|weeks/i.test(e)&&!/start date/i.test(e)?1:/Recent time|Target time|race target|Km a week|weekly volume|Longest/i.test(e)?2:4;
 function bpStepCSS(){
@@ -2766,7 +2769,7 @@ function pbEfforts(){return memo('pbe',pbEffortsRaw).slice()}
 function pbEffortsRaw(){
   const all=[];
   for(const r of S.reviews){
-    if(!isRun(r.type||'run')||r.completion&&!doneish(r.completion)||!isDate(r.date))continue;
+    if(!isRun(r.type||'run')||r.noBest||r.completion&&!doneish(r.completion)||!isDate(r.date))continue;
     const got=new Set(), runM=(+r.distanceKm||0)*1000, climb=+r.elevation||0;
     /* flat-equivalent time for the race predictor: each metre climbed counts as ~3 m of extra flat running
        (net cost of climbing and descending on a loop), spread evenly across the run */
@@ -6931,12 +6934,16 @@ function libPicks(list){
   for(const o of srt)if(out.length<3&&!out.includes(o))out.push(o);
   return out.map(o=>Object.assign({},o,{why:light&&(o.x.durationMin||0)<=Math.min(...list.map(z=>z.x.durationMin||999))?tr('The shortest option, for a lighter week'):pr.includes(o.bf)&&ph&&!light?`${tr('Suits your')} ${ph.toLowerCase()} ${tr('phase')}`:!doneCount(new RegExp('^'+String(o.x.title||'').split(' · ')[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),84)?tr('One you haven’t done lately'):o.it.g}));
 }
+/* what adding it does to that week's running: planned km before and after */
+function libLoadHTML(x){const d=S.lib?.date,w=d&&weekOfDate(d);if(!w||!S.weeks[w])return '';const km=sessionsRO().filter(z=>z.week===w&&isRun(z.type)).reduce((a,z)=>a+(+z.distanceKm||0),0),add=+x.distanceKm||0;if(!add)return '';const mx=Math.max(km+add,1);
+  return `<span class="lld">${tr('This week')}: ${fmtKm(Math.round(km))} → ${fmtKm(Math.round(km+add))} km<i class="llb"><b style="width:${km/mx*100}%"></b><b class="a" style="width:${add/mx*100}%"></b></i></span>`}
 function libCardHTML(o,L){
   const x=o.x, B=BF[o.bf], run=isRun(x.type);
   return `<button class="lcard" data-act="libPick" data-i="${o.i}" style="--bc:${B?B.c:'var(--mut)'}">
     ${B?`<span class="bfx">${tr('Best for')} ${esc(tr(B.l).toLowerCase())}</span>`:''}
     <span class="lt">${esc(L.time?x.title:o.it.n)}</span>
     <span class="lm">${run?`~${fmtKm(x.distanceKm)} km · `:''}~${x.durationMin||'–'} min${o.it.lvl?` · ${tr(LVL_L[o.it.lvl])}`:''}</span>
+    ${run&&x.paceMin?`<span class="lpc">${esc(x.paceMin)}${x.paceMax&&x.paceMax!==x.paceMin?'–'+esc(x.paceMax):''}<small>/km</small></span>`:''}${run?libLoadHTML(x):''}
     ${run?wkMiniHTML(x):''}
     <span class="lw">${esc(o.why||o.it.g)}</span></button>`;
 }
@@ -7418,7 +7425,7 @@ async function moveSessionTo(id,day){
   const tw=weekOfDate(day);
   if(!tw||!S.weeks[tw])return toast(tr('That day is outside your plan. Tap ＋ on that week to add a session there.'),true);
   if(tw!==s.week)return moveAcrossWeeks(id,day,tw);
-  const C=clone(W), x=C.sessions.find(z=>z.id===id), from=x.date, now=new Date().toISOString();
+  const C=clone(W), W0=clone(W), x=C.sessions.find(z=>z.id===id), from=x.date, now=new Date().toISOString();
   x.date=day;
   C.sessions=C.sessions.filter(z=>!(z.id!==id&&z.date===day&&z.type==='rest'&&!z.breakBy));
   if(!C.sessions.some(z=>z.date===from)){const rr=rest(from);rr.id=`${id}-rest-${from}`;rr.week=s.week;derive(rr);rr.original=snapshotOf(rr);C.sessions.push(rr)}
@@ -7427,18 +7434,18 @@ async function moveSessionTo(id,day){
     try{await S.refs.edits.doc(rid()).set({sessionId:id,week:s.week,at:now,summary:`Moved ${x.title} from ${fmtDate(from)} to ${fmtDate(day)}`})}catch(e){}
     const hard=z=>z.type==='quality'||z.type==='test'||z.type==='long';
     const near=C.sessions.filter(z=>z.id!==id&&hard(z)&&Math.abs(diffDays(day,z.date))===1);
-    toast(hard(x)&&near.length?`Moved to ${fmtDate(day,{weekday:'long'})}. Heads up: it’s now next to ${near[0].title}. Two hard days in a row raise fatigue.`:`Moved to ${fmtDate(day,{weekday:'long'})}`);
+    toastUndo(hard(x)&&near.length?`Moved to ${fmtDate(day,{weekday:'long'})}. Heads up: it’s now next to ${near[0].title}. Two hard days in a row raise fatigue.`:`Moved to ${fmtDate(day,{weekday:'long'})}`,()=>{W0.updatedAt=new Date().toISOString();inBg(save(weekRef(W0.week),W0))});
   }catch(e){toast(errMsg(e),true)}
 }
 async function moveAcrossWeeks(id,day,tw){
-  const s=sessionById(id),A=clone(S.weeks[s.week]),B=clone(S.weeks[tw]),now=new Date().toISOString(),from=s.date;
+  const s=sessionById(id),A=clone(S.weeks[s.week]),B=clone(S.weeks[tw]),A0=clone(A),B0=clone(B),now=new Date().toISOString(),from=s.date;
   const i=A.sessions.findIndex(z=>z.id===id),x=A.sessions.splice(i,1)[0];x.date=day;x.week=tw;
   if(!A.sessions.some(z=>z.date===from)){const rr=rest(from);rr.id=`${id}-rest-${from}`;rr.week=A.week;derive(rr);rr.original=snapshotOf(rr);A.sessions.push(rr)}
   B.sessions=B.sessions.filter(z=>!(z.date===day&&z.type==='rest'&&!z.breakBy));B.sessions.push(x);
   for(const W of [A,B]){W.sessions.forEach(derive);W.sessions.sort((a,b)=>a.date.localeCompare(b.date)||order(a)-order(b));W.updatedAt=now}
   try{await save(weekRef(B.week),B);await save(weekRef(A.week),A);
     try{await S.refs.edits.doc(rid()).set({sessionId:id,week:tw,at:now,summary:`Moved ${x.title} from ${fmtDate(from)} to ${fmtDate(day)}`})}catch(e){}
-    toast(`${tr('Moved to')} ${fmtDate(day,{weekday:'long',day:'numeric',month:'short'})}`)}catch(e){toast(errMsg(e),true)}}
+    toastUndo(`${tr('Moved to')} ${fmtDate(day,{weekday:'long',day:'numeric',month:'short'})}`,()=>{const t=new Date().toISOString();A0.updatedAt=B0.updatedAt=t;inBg(save(weekRef(B0.week),B0).then(()=>save(weekRef(A0.week),A0)))})}catch(e){toast(errMsg(e),true)}}
 /* structure derived from fields */
 function buildSteps(s){
   if(!isRun(s.type))return [];
@@ -8187,7 +8194,12 @@ function stkTests(F){const T=t=>!!t, maxRun=Math.max(0,...F.runs.map(r=>+r.dista
    plyo5:F.plyo>=5,gym10:F.gym>=10,plandone:badgesSaved().length>0,q10:F.dn.filter(s=>isKeySess(s)).length>=10,easy10:F.dn.filter(s=>s.type==='easy').length>=10,race:F.dn.some(s=>s.event?.kind==='race'),easier:(S.checkins||[]).some(c=>c.decision==='modify'),
    retired:shoes().some(sh=>shoeKm(sh)>=500),bangon:F.runs.some(r=>[5,10].some(k=>Math.abs(+r.distanceKm-k)<0.005)),samesame:F.runs.some(r=>{const s=Math.round(+r.durationSec||0),m=Math.floor(s/60);return s>=600&&s<3600&&m===s%60}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length))};
 }
-function stkFit(root){const go=()=>{(root||document).querySelectorAll('svg.stk text[data-w]').forEach(el=>{try{el.removeAttribute('textLength');const w=+el.dataset.w,l=el.getComputedTextLength();if(l>w){el.setAttribute('textLength',w);el.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}})};requestAnimationFrame(go);try{document.fonts&&document.fonts.ready.then(()=>requestAnimationFrame(go))}catch(e){}}
+/* the room a line of sticker text really has: the narrowest solid shape it sits on (a calendar page, a label), less a margin */
+function stkRoom(el){try{const tb=el.getBBox(),cx=tb.x+tb.width/2,cy=tb.y+tb.height/2,svg=el.ownerSVGElement;let best=null;
+  svg.querySelectorAll('rect,path,polygon,ellipse,circle').forEach(sh=>{if(sh.closest('pattern,defs,mask,clipPath'))return;const f=sh.getAttribute('fill');if(!f||f==='none'||/^url/.test(f))return;if(sh.parentNode!==el.parentNode&&!sh.parentNode.contains(el))return;const b=sh.getBBox();if(b.height<tb.height*0.8||b.width<40)return;if(cx>=b.x&&cx<=b.x+b.width&&cy>=b.y&&cy<=b.y+b.height){const ar=b.width*b.height;if(!best||ar<best.ar)best={ar,b}}});
+  if(!best)return Infinity;const half=Math.min(cx-best.b.x,best.b.x+best.b.width-cx),anc=el.getAttribute('text-anchor')||'start';
+  return anc==='middle'?2*half-12:anc==='end'?(+el.getAttribute('x')-best.b.x)-6:(best.b.x+best.b.width-+el.getAttribute('x'))-6}catch(e){return Infinity}}
+function stkFit(root){const go=()=>{(root||document).querySelectorAll('svg.stk text[data-w]').forEach(el=>{try{el.removeAttribute('textLength');const w=Math.min(+el.dataset.w,Math.max(20,stkRoom(el))),l=el.getComputedTextLength();if(l>w){el.setAttribute('textLength',w);el.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}})};requestAnimationFrame(go);try{document.fonts&&document.fonts.ready.then(()=>requestAnimationFrame(go))}catch(e){}}
 const stkSaved=()=>Object.assign({},S.profile?.stickers||{});
 let STK_BUSY=false;
 async function stkTick(){if(!STK_ON||STK_BUSY||S.readonly||!S.profile)return;
@@ -8199,7 +8211,11 @@ async function stkTick(){if(!STK_ON||STK_BUSY||S.readonly||!S.profile)return;
   STK_BUSY=true;try{await save(S.refs.profile,Object.assign(clone(S.profile),ch,fresh.length?{stickers:have}:{},{updatedAt:new Date().toISOString()}));if(fresh.length){S.stkNew=fresh;setTimeout(stkToast,600)}}catch(e){}finally{STK_BUSY=false}
 }
 /* a quiet note that never covers what you are doing; tap it for the sticker itself */
-function stkToast(){const L=(S.stkNew||[]).filter(id=>stkDef(id));if(!L.length)return;const t=$('#toast');if(!t)return;
+/* no sticker pop-ups while you are on time off: they wait until you are back */
+const onBreakNow=()=>(S.breaks||[]).some(b=>b&&b.from<=today()&&(b.to||b.from)>=today());
+function stkToast(){const L=(S.stkNew||[]).filter(id=>stkDef(id));if(!L.length||onBreakNow()||S.profile?.popStk===false)return;const t=$('#toast');if(!t)return;
+  /* never cover a message that is already showing (an Undo, a sync result): wait until it has gone */
+  if(!t.hidden){clearTimeout(S.stkWait);S.stkWait=setTimeout(stkToast,4000);return}
   toast(L.length===1?`${tr('New sticker')}: ${tr(stkDef(L[0])[2])}`:`${L.length} ${tr('new stickers')}`);const b=document.createElement('button');b.className='tundo';b.textContent=tr('See');b.onclick=()=>{t.hidden=true;openStkNew()};t.appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6500)}
 function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>stkDef(id)).sort((a,b)=>String(h[b]).localeCompare(String(h[a]))||(a==='tag')-(b==='tag')||STK.findIndex(x=>x[0]===a)-STK.findIndex(x=>x[0]===b))}
 /* stuck on at angles, overlapping, like stickers on a laptop lid; the same sticker always lands in the same place */
@@ -9294,7 +9310,7 @@ function openDetail_P(id,refresh){
   const html=`<div class="bar"><span class="lbl">Week ${s.week} · ${esc(fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'}))}</span><button class="btn sm ghost" data-act="close" aria-label="Close">Close</button></div>
    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div class="stack">
     <div><div class="bfrow"><span><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="pill ${effStatus(s)}" style="margin-left:4px">${STATUS_LABEL[effStatus(s)]}</span></span>${(()=>{const b=BF[bfOf(s)];return b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b.l).toLowerCase())}</span>`:''})()}</div><h2 style="margin-top:10px">${ttl(s.title)}</h2>${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}${s.coachNotes?`: ${esc(s.coachNotes)}`:''}</p>`:''}<p class="mut" style="margin-top:8px">${esc(s.objective)}</p></div>
-    <div class="sesbtns"><button class="btn primary" data-act="brief" data-id="${esc(s.id)}">${tr('Full session')}</button><button class="btn" data-act="edit" data-id="${esc(s.id)}">${tr('Edit')}</button>${aiOn()&&s.type!=='rest'?`<button class="btn aiico" data-act="aiAbout" data-k="session" data-id="${esc(s.id)}" aria-label="${tr('Ask Tarmo')}" title="${tr('Ask Tarmo')}">${AI_ICON}</button>`:''}</div>
+    ${watchLineHTML(s)}<div class="sesbtns"><button class="btn primary" data-act="brief" data-id="${esc(s.id)}">${tr('Full session')}</button><button class="btn" data-act="edit" data-id="${esc(s.id)}">${tr('Edit')}</button>${aiOn()&&s.type!=='rest'?`<button class="btn aiico" data-act="aiAbout" data-k="session" data-id="${esc(s.id)}" aria-label="${tr('Ask Tarmo')}" title="${tr('Ask Tarmo')}">${AI_ICON}</button>`:''}</div>
     ${isRun(s.type)?`<label class="tmswitch"><span class="tmi" aria-hidden="true">${TM_ICON}</span><span class="tmt"><b>${tr('Treadmill')}</b><small>${tr('Speed and incline for each step')}</small></span><input type="checkbox" class="swi" data-act="tmToggle" ${S.tmOn?'checked':''}></label>`:''}
     ${S.tmOn?tmHTML(s):''}
     ${structureHTML(s,{noTm:true})}
@@ -9379,15 +9395,15 @@ function vToday(){
       ${rv.completion&&rv.completion!=='done'?`<p><span class="pill ${rv.completion}">${esc(STATUS_LABEL[rv.completion])}</span></p>`:''}
       <div class="row" style="gap:8px"><button class="btn ${imported?'primary':''}" data-act="review" data-id="${esc(s.id)}">${imported?'Complete review':'Edit review'}</button>${isRun(s.type)&&rv.distanceKm?`<button class="btn" data-act="hist" data-id="${esc(rv.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(rv.id)}">Share</button>`:''}</div></div>`;
   }else if(ci){
-    action=`<div class="status ${ci.status}"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">Check-in</p><span class="st" style="font-size:26px">${ci.status}</span></div>
+    action=`<div class="status ${ci.status}"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">Check-in</p><span class="st" style="font-size:26px">${tr(CI_WORD[ci.status]||ci.status)}</span></div>
       <p>${esc(ci.summary)}</p>
       ${det('ciWhy','Why this rating',`<ul class="small" style="margin:0;padding-left:18px">${ci.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`,false)}
-      ${ci.decision?`<p class="small">Your choice: <strong>${{proceed:'Proceed as planned',modify:'Easier option',rest:'Rest day'}[ci.decision]}</strong></p>`:`<div class="row"><button class="btn" data-act="decide" data-v="proceed" data-id="${esc(s.id)}">Keep as planned</button>${s.alternative||isRun(s.type)?`<button class="btn" data-act="decide" data-v="modify" data-id="${esc(s.id)}">${tr('Make it easier')}</button>`:''}<button class="btn ghost" data-act="decide" data-v="rest" data-id="${esc(s.id)}">Record a rest day</button></div>`}
+      ${ci.decision?`<p class="small">Your choice: <strong>${{proceed:'Proceed as planned',modify:'Easier option',rest:'Rest day'}[ci.decision]}</strong></p>`:`<div class="row"><button class="btn" data-act="decide" data-v="proceed" data-id="${esc(s.id)}">Keep as planned</button>${s.alternative||isRun(s.type)?`<button class="btn" data-act="decide" data-v="modify" data-id="${esc(s.id)}">${tr('Make it easier')}${(()=>{try{const y=clone(s);const how=checkinEasier(y);return how?`<small class="mkez">${esc(how)}</small>`:''}catch(e){return ''}})()}</button>`:''}<button class="btn ghost" data-act="decide" data-v="rest" data-id="${esc(s.id)}">Record a rest day</button></div>`}
       ${ci.decision==='modify'?`<p class="small">${s.preEasy?`${tr('Changed to')} <strong>${esc(s.title)}</strong>. ${tr('Today, your plan and your watch now show this version.')}`:esc(s.alternative)}</p>${s.preEasy?`<button class="btn sm ghost" style="align-self:flex-start" data-act="decide" data-v="undo" data-id="${esc(s.id)}">${tr('Undo: go back to')} ${esc(s.preEasy.title)}</button>`:''}`:''}
       <button class="btn sm ghost" style="align-self:flex-start" data-act="checkin" data-id="${esc(s.id)}">Edit check-in</button></div>
       ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isRun(s.type)||(s.exercises||[]).length||isSupport(s)?`<div class="tbtns">${isRun(s.type)?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:(s.exercises||[]).length?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done, no details')}">✓ ${tr('Done')}</button>`:''}</div>`:''}</div>`:''}`;
   }else{
-    action=`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
+    action=`<div class="stack" style="gap:10px">${watchLineHTML(s)}<button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
       <div class="tbtns">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)&&s.date<=t?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done')}">✓ ${tr('Done')}</button>`:''}<button class="btn" data-act="review" data-id="${esc(s.id)}" aria-label="${tr('Log without checking in')}">${tr('Log now')}</button></div></div>`;
   }
   const wp=s.type!=='rest'?warmupPlan(s):null;
@@ -9460,6 +9476,12 @@ function ciDraftClear(){try{sessionStorage.removeItem('tarmo-ci')}catch(e){}}
 function ciDraftRestore(){if(S.ciTried||!S.weeksLoaded||!S.profileLoaded)return;S.ciTried=1;let d=null;try{d=JSON.parse(sessionStorage.getItem('tarmo-ci')||'null')}catch(e){}
   if(!d||!d.id||!sessionById(d.id)||S.sheetKind)return;openCheckin(d.id);const f=$('#ciForm');if(!f)return;
   Object.entries(d.v||{}).forEach(([k,v])=>{const b=f.querySelector(`.pick[data-name="${k}"] [data-v="${v}"]`);if(b)b.click()});(d.tags||[]).forEach(t=>{const c=f.querySelector(`input[name=ciTag][value="${t}"]`);if(c)c.checked=true})}
+/* the check-in result in words; the colour stays on the card */
+const CI_WORD={green:'Good to go',amber:'Take care',red:'Ease off'};
+/* is this session on the watch? (sent through intervals.icu for the next four weeks) */
+function watchLineHTML(s){const c=S.sync;if(!s||!c||!c.apiKey||!isRun(s.type)||reviewFor(s.id)||s.date<today()||s.date>addDays(today(),27)||['done','skipped','rest'].includes(s.status))return '';
+  const on=(c.push?.sent||{})['tarmo-'+s.id], at=c.push?.at?new Date(c.push.at).toLocaleTimeString(LOCALE(),{hour:'2-digit',minute:'2-digit'}):'';
+  return on?`<div class="wline2"><i class="ok"></i>${tr('On your watch')}${at?` · ${tr('sent')} ${esc(at)}`:''}</div>`:`<div class="wline2"><i></i>${tr('Not on your watch yet')}<button type="button" data-act="pushNow">${tr('Send now')}</button></div>`}
 function openCheckin(id){
   const s=sessionById(id); const c=checkinFor(id)||{};
   S.sheetKind='checkin';S.sheetCtx=id;
@@ -9948,8 +9970,8 @@ function openHist_P(id){
    ${r.notes?`<div class="prose"><p class="lbl">Notes</p><p>${esc(r.notes)}</p></div>`:''}
    ${r.fuelLog||r.fuel?`<div class="stack small"><p class="lbl">${tr('Fuelling')}</p>${r.fuelLog?fuelChipsHTML(r.fuelLog):''}${r.fuel?`<p>${esc(r.fuel)}</p>`:''}</div>`:''}
    ${r.hydration?hydrationSummary(r.hydration):''}
-   ${ci?`<div class="status ${ci.status}"><p class="lbl">Check-in</p><div class="st" style="font-size:26px">${ci.status}</div><p class="small mono">Sleep ${ci.sleepQ}/5${ci.sleepHrs!=null?` (${ci.sleepHrs} h)`:''} · Energy ${ci.energy} · Soreness ${ci.soreness} · Motivation ${ci.motivation} · Stress ${ci.stress}${ci.rhr?` · RHR ${ci.rhr}`:''}${ci.hrv?` · HRV ${ci.hrv}`:''}</p>${ci.notes?`<p class="small">${esc(ci.notes)}</p>`:''}</div>`:''}
-   <div class="row"><button class="btn" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">Edit</button>${isRun(r.type||'run')&&(r.distanceKm||r.route)?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button>`:''}${aiOn()&&isRun(r.type||'run')?`<button class="btn" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${AI_ICON} Ask Tarmo</button>`:''}</div><button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">Delete this log</button></div>`,true);
+   ${ci?`<div class="status ${ci.status}"><p class="lbl">Check-in</p><div class="st" style="font-size:26px">${tr(CI_WORD[ci.status]||ci.status)}</div><p class="small mono">Sleep ${ci.sleepQ}/5${ci.sleepHrs!=null?` (${ci.sleepHrs} h)`:''} · Energy ${ci.energy} · Soreness ${ci.soreness} · Motivation ${ci.motivation} · Stress ${ci.stress}${ci.rhr?` · RHR ${ci.rhr}`:''}${ci.hrv?` · HRV ${ci.hrv}`:''}</p>${ci.notes?`<p class="small">${esc(ci.notes)}</p>`:''}</div>`:''}
+   <div class="row"><button class="btn" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">Edit</button>${isRun(r.type||'run')&&(r.distanceKm||r.route)?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button>`:''}${aiOn()&&isRun(r.type||'run')?`<button class="btn" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${AI_ICON} Ask Tarmo</button>`:''}</div>${isRun(r.type||'run')&&r.distanceKm?`<label class="bpsw nobest"><span>${tr('Leave out of best efforts')}<small>${tr('Use it when the GPS was wrong. Bests and predictions update.')}</small></span><input type="checkbox" role="switch" data-act="noBest" data-id="${esc(r.id)}" ${r.noBest?'checked':''}><i aria-hidden="true"></i></label>`:''}<button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">Delete this log</button></div>`,true);
 }
 /* ---------- which plan session a run counts as: shown on the run, changed by hand ---------- */
 function pairRowHTML(r,s){
@@ -10429,7 +10451,7 @@ function vAnalytics_P(){
   const sel=(k,opts)=>`<select data-an="${k}" aria-label="${k==='period'?'Time period':'Workout type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
   const TABS=[['log','Summary'],['year','Year'],['fit','Fitness'],['best','Bests'],['effort','Effort'],['rec','Recovery']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'log';
   const tabBar=`<div class="antabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="anTab" data-v="${k}" aria-selected="${k===tab}">${tr(l)}</button>`).join('')}</div>`;
-  const P={year:()=>yearHTML(),fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div>${rampHTML()}</div>${moreChartsHTML()}${predictorHTML()}`,
+  const P={year:()=>yearHTML(),fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><p class="small mut" style="margin:-4px 0 8px">${tr('Fitness is your training over the last six weeks, fatigue is the last week. When fatigue sits well above fitness, ease off for a day or two.')}</p><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div>${rampHTML()}</div>${moreChartsHTML()}${predictorHTML()}`,
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
    effort:()=>`${effortMixHTML()}${EFF}`,
    rec:()=>`<div class="section"><div class="hd"><h3>${tr('Recovery')}</h3></div><div class="stack">${recoveryHTML()}</div></div>${niggleHTML()}${WELL}`,
@@ -10544,7 +10566,8 @@ function vSettings(){
      <label class="btn" for="csvIn" style="align-self:flex-start">Choose files</label><input type="file" id="csvIn" multiple class="sr">
      <div id="impBox"></div></div></div>`],
    look:['Appearance',()=>({auto:tr('Match my phone'),light:tr('Light'),dark:tr('Dark')})[themeMode()],()=>`<div class="section"><div class="panel stack"><p class="small mut">${tr('Tarmo can follow your phone, or stay light or dark.')}</p>
-     <div class="seg3" role="radiogroup" aria-label="${tr('Appearance')}">${[['auto','Match my phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${themeMode()===k}" data-act="themeSet" data-v="${k}">${tr(l)}</button>`).join('')}</div></div></div>`],
+     <div class="seg3" role="radiogroup" aria-label="${tr('Appearance')}">${[['auto','Match my phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${themeMode()===k}" data-act="themeSet" data-v="${k}">${tr(l)}</button>`).join('')}</div></div>
+     <div class="panel stack"><label class="bpsw"><span>${tr('Sticker pop-ups')}<small>${tr('“New sticker” banners. Stickers are still collected, and pop-ups never show during time off.')}</small></span><input type="checkbox" role="switch" data-act="popStk" ${S.profile?.popStk===false?'':'checked'}><i aria-hidden="true"></i></label></div></div>`],
    plan:['Your plan',()=>hasPlan()?`${planMeta().label} · ${tr('week')} ${Math.max(1,Math.min(planLen(),currentWeek()))} ${tr('of')} ${planLen()}`:tr('No plan yet'),()=>`   ${hasPlan()?`   <div class="section"><div class="hd"><h3>Training plan</h3></div>
     <div class="panel stack small"><p><strong>${esc(planMeta().label)}</strong> · ${planLen()} weeks from ${esc(fmtDate(P.startDate,{day:'numeric',month:'short',year:'numeric'}))}</p>
      <p class="mut">Approach: ${esc(APPROACH[planMeta().approach||'balanced']?.label||'Balanced')}${planMeta().current?` · paces from ${esc(planMeta().current.time)} for ${esc(fmtKm(planMeta().current.km))} km`:''}</p>
@@ -11766,7 +11789,7 @@ const ACT={
   shareRun:el=>shareRun(el.dataset.id),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
   shoeDef:el=>saveShoes(shoes(),{defaultShoe:el.dataset.id}),shoeRetire:el=>saveShoes(shoes().map(x=>x.id===el.dataset.id?Object.assign({},x,{retired:true}):x),S.profile?.defaultShoe===el.dataset.id?{defaultShoe:''}:{}),
   coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{gymEnd();closeSheet()},
-  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
+  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
   aiForget:el=>{S.aiMem.notes.splice(+el.dataset.i,1);aiSave();openChat()},
@@ -11844,8 +11867,9 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
-  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}S.bpTouched=1;if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace','gplace','strength','place'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
+  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}S.bpTouched=1;if(['goal','raceDate','approach','experience','injury','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace','gplace','strength','place'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
+  if(t.dataset&&t.dataset.bpinj&&S.bp){const L=new Set(S.bp.injAreas||[]);if(t.checked)L.add(t.dataset.bpinj);else L.delete(t.dataset.bpinj);S.bp.injAreas=[...L];S.bpTouched=1}
   if(t.dataset&&t.dataset.bplike&&S.bp){const L=new Set(S.bp.likes||[]);if(t.checked)L.add(t.dataset.bplike);else L.delete(t.dataset.bplike);S.bp.likes=[...L];S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML=''}
   if(t.dataset&&t.dataset.bpcheck&&S.bp){S.bp[t.dataset.bpcheck]=t.checked;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';const bf=$('#bpFields');if(bf)bf.innerHTML=builderFields()}
   if(t.form&&t.form.id==='libForm'){if(t.name==='date'&&S.lib)S.lib.date=t.value;libWarnings()}
