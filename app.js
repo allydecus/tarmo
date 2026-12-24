@@ -1749,7 +1749,25 @@ function capPlan(plan,cfg){
   plan.weeks.forEach(W=>W.sessions.forEach(x=>{x.original=snapshotOf(x)}));
   return plan;
 }
-function buildPlan_P(cfg){
+/* the builder's injury answer, applied to the finished plan:
+   lower-leg niggles get calf and shin strength in every strength session; an ongoing injury, or a minor one in the calf, Achilles, shin or knee,
+   keeps hill sessions out of the first third of the plan (swapped for a flat progression run of about the same length) */
+const INJ_LOWER=['Calf or Achilles','Shin','Foot'], INJ_HILL=['Calf or Achilles','Shin','Knee'];
+function injuryAdjust(plan,cfg){const inj=cfg.injury||'none',A=cfg.injAreas||[];if(inj==='none'||!plan||!plan.weeks)return plan;
+  const lower=A.some(a=>INJ_LOWER.includes(a)),noHills=inj==='ongoing'||A.some(a=>INJ_HILL.includes(a)),cut=Math.ceil(plan.weeks.length/3),P=(()=>{try{return pacesFor(cfg)}catch(e){return null}})();
+  let swapped=0,added=0;
+  for(const W of plan.weeks){W.sessions=W.sessions.map(x=>{
+    if(lower&&x.type==='strength'&&Array.isArray(x.exercises)){const have=n=>x.exercises.some(e=>e.name===n);const add=[];
+      if(!have('Single-leg calf raise, straight knee'))add.push({name:'Single-leg calf raise, straight knee',sets:3,reps:'12 each',load:'Bodyweight, slow lowering',notes:'For your calf, Achilles or shin: 3 seconds down.'});
+      if(!have('Bent-knee calf raise (soleus)'))add.push({name:'Bent-knee calf raise (soleus)',sets:3,reps:'12 each',load:'Bodyweight',notes:''});
+      add.push({name:'Tibialis raise (back against a wall)',sets:2,reps:'15',load:'Bodyweight',notes:'Heels down, lift your toes. Builds the front of the shin.'});
+      if(add.length){x=Object.assign({},x,{exercises:x.exercises.concat(add)});added++}}
+    if(noHills&&P&&W.week<=cut&&x.type==='quality'&&sessionKind(x)==='hills'){try{const km=Math.max(5,Math.round((+x.distanceKm||8)-1)),y=gProg(km,P);swapped++;return Object.assign(y,{id:x.id,date:x.date,week:x.week,status:x.status||'planned',coachNotes:((y.coachNotes||'')+' Flat instead of hills for now, because of your injury.').trim()})}catch(e){return x}}
+    return x})}
+  plan.meta=Object.assign({},plan.meta,{injury:inj,injAreas:A,injNote:[swapped?`${swapped} hill session${swapped===1?'':'s'} in weeks 1–${cut} swapped for flat progression runs`:'',added?`calf and shin exercises added to ${added} strength session${added===1?'':'s'}`:''].filter(Boolean).join('; ')});
+  return plan}
+function buildPlan_P(cfg){return injuryAdjust(buildPlanBase(cfg),cfg)}
+function buildPlanBase(cfg){
   if(GYM_GOALS.includes(cfg.goal))return generateGym(cfg);
   if(RW_GOALS.includes(cfg.goal))return generateReturn(cfg);
   if(cfg.goal==='recovery')return generateRecovery(cfg);
@@ -1765,7 +1783,7 @@ function capNotes(cfg){
   const p=cfg._plan, n=p?.capped?.length||0;
   return [`Long runs start from your longest recent run (${fmtKm(seed)} km) and no single run is more than 10% longer than your longest in the previous 30 days.${n?` ${n} run${n===1?' was':'s were'} shortened to fit.`:''}`];
 }
-function assessPlan(cfg){const N0=assessPlan0(cfg);if(cfg.recWeek&&cfg.recWhy)N0.unshift(`${tr('Week 1 is an easy week because')} ${cfg.recWhy}.`);return N0}
+function assessPlan(cfg){const N0=assessPlan0(cfg);{const m=cfg._plan&&cfg._plan.meta;if(m&&m.injNote)N0.unshift(`${tr('Because of your injury')}: ${m.injNote}.`);else if(cfg.injury==='ongoing'||cfg.injury==='minor')N0.unshift(cfg.injury==='ongoing'?tr('Because of your injury: the gentle build.'):tr('Because of your injury: no ambitious build.'))}if(cfg.recWeek&&cfg.recWhy)N0.unshift(`${tr('Week 1 is an easy week because')} ${cfg.recWhy}.`);return N0}
 function assessPlan0(cfg){
   if(cfg.goal==='gdrills')return [`${cfg.days||2} drill sessions a week for six weeks, before your usual easy runs.`,'Drills are coordination work: keep them short, precise and on fresh legs. Walk back between reps.','Each session ends with strides, to carry the shapes into real running.'];
   if(GYM_GOALS.includes(cfg.goal))return [cfg.goal==='gmob'?`${cfg.days||2} mobility sessions a week for eight weeks. Holds build from 30 to 60 seconds; regular practice matters more than the exact dose.`:`${cfg.days||2} sessions a week for eight weeks, with lighter weeks 4 and 8.`,
@@ -1961,7 +1979,7 @@ function builderFields_P(){
    ${fit?'':`<div class="fld"><label for="bp_target">${tr('Target time')}</label>${inp('target',`inputmode="decimal" data-clock placeholder="${ph}"`)}<span class="hint">${tr('Optional')}</span></div>`}</div>
    <div class="bppair"><div class="fld"><label for="bp_baseKm">${tr('Km a week')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}<span class="hint">${b.fromKm?tr('Your 4-week average'):tr('At least 10')}</span></div>
    <div class="fld"><label for="bp_longestKm">${opt('Longest run')}</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="km"')}<span class="hint">${lrn?tr('Last 30 days, from your logs'):tr('In the last 30 days')}</span></div></div>`);
-  const injCard=sub?'':card(2,tr('Injuries'),`${seg('injury',tr('Any injuries or niggles in the last 3 months?'),[['none',tr('None')],['minor',tr('Minor')],['ongoing',tr('Ongoing')]],b.injury==='ongoing'?tr('Tarmo uses the gentle build. See a physio before hard sessions if it hurts to run.'):b.injury==='minor'?tr('Tarmo won’t use the ambitious build.'):'&nbsp;')}
+  const injCard=sub?'':card(2,tr('Injuries'),`${seg('injury',tr('Any injuries or niggles in the last 3 months?'),[['none',tr('None')],['minor',tr('Minor')],['ongoing',tr('Ongoing')]],b.injury==='ongoing'?tr('Gentle build, no hills in the first third of the plan, and calf and shin strength for lower-leg injuries. See a physio if it hurts to run.'):b.injury==='minor'?tr('No ambitious build. Calf, Achilles, shin or knee: no hills early on. Lower leg: calf and shin strength added.'):'&nbsp;')}
    ${b.injury&&b.injury!=='none'?`<div class="chips">${INJ_AREAS.map(a=>`<label class="chipc"><input type="checkbox" data-bpinj="${a}" ${(b.injAreas||[]).includes(a)?'checked':''}> ${tr(a)}</label>`).join('')}</div>`:''}`);
   const runCard=card(2,tr('How it builds'),`
    ${sub?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4'],['5','5'],['6','6']])+seg('experience',tr('How long have you run regularly?'),[['new',tr('Under 1 year')],['intermediate',tr('1–2 years')],['experienced',tr('3 years +')]])}
@@ -9403,7 +9421,7 @@ function vToday(){
       <button class="btn sm ghost" style="align-self:flex-start" data-act="checkin" data-id="${esc(s.id)}">Edit check-in</button></div>
       ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isRun(s.type)||(s.exercises||[]).length||isSupport(s)?`<div class="tbtns">${isRun(s.type)?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:(s.exercises||[]).length?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done, no details')}">✓ ${tr('Done')}</button>`:''}</div>`:''}</div>`:''}`;
   }else{
-    action=`<div class="stack" style="gap:10px">${watchLineHTML(s)}<button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
+    action=`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
       <div class="tbtns">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Gym coach')}">${COACH_ICON} ${tr('Coach')}</button>`:''}${isSupport(s)&&s.date<=t?`<button class="btn" data-act="quickDone" data-id="${esc(s.id)}" aria-label="${tr('Mark as done')}">✓ ${tr('Done')}</button>`:''}<button class="btn" data-act="review" data-id="${esc(s.id)}" aria-label="${tr('Log without checking in')}">${tr('Log now')}</button></div></div>`;
   }
   const wp=s.type!=='rest'?warmupPlan(s):null;
@@ -9425,6 +9443,7 @@ function vToday(){
     ${S.briefId?`<button class="btn sm ghost" style="align-self:flex-start" data-act="backToday">← Back to today</button>`:''}
     ${tabs}
     <div class="kbar" style="--sc:${sessionColour(s)}"></div><div><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><p class="sesmeta"><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="mut">${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))} · Week ${s.week}</span></p></div><h1 class="sesst">${ttl(s.title)}</h1>${s.objective?`<p class="mut" style="margin-top:8px;max-width:60ch">${esc(oneLine(s.objective))}</p>`:''}</div>
+    ${S.briefId?'':watchLineHTML(s)}
     ${rv&&!S.briefId?action:''}
     ${keyNumbers(s)}
     ${S.tmOn?tmHTML(s):''}
@@ -11779,7 +11798,7 @@ const ACT={
   cxOpen:el=>cxOpen(el.closest('.chartx')),cxClose:()=>cxClose(),
   brAdd:()=>openBreak(null),brBetter:el=>{const t=today(),b=S.breaks.find(x=>x.id===el.dataset.id);if(b)breakAdjust(b.id,addDays(t,-1))},brMore:el=>{const b=S.breaks.find(x=>x.id===el.dataset.id);if(b)breakAdjust(b.id,addDays(b.to<today()?today():b.to,3))},brDone:el=>{try{localStorage.setItem(el.dataset.k,'1')}catch(e){}render()},brEdit:el=>openBreak(el.dataset.id),brDelete:el=>deleteBreak(el.dataset.id),brApply:el=>{$$('[data-act=brApply]').forEach(b=>b.disabled=true);applyBreak(+el.dataset.push)},
   capOverride:el=>overrideCap(el.dataset.id),
-  paceUpdate:()=>openPaceUpdate(),testPaces:el=>openTestPaces(+el.dataset.w),testPacesGo:()=>testPacesGo(),syncNow:()=>syncIntervals(true),pushNow:()=>pushWorkouts(true),pbPer:el=>{S.pbPer=el.dataset.v;render()},pbScan:()=>scanPBs(),
+  paceUpdate:()=>openPaceUpdate(),testPaces:el=>openTestPaces(+el.dataset.w),testPacesGo:()=>testPacesGo(),syncNow:()=>syncIntervals(true),pbPer:el=>{S.pbPer=el.dataset.v;render()},pbScan:()=>scanPBs(),
   nudgeUse:el=>openPaceFrom(el.dataset.km,el.dataset.t),nudgeOff:el=>{try{localStorage.setItem(el.dataset.k,'1')}catch(e){}render()},
   missMove:el=>moveSessionTo(el.dataset.id,el.dataset.d),missSkip:el=>missSkip(el.dataset.id),
   quickDone:el=>{if(S.sheetKind)closeSheet();quickDone(el.dataset.id)},
