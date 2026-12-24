@@ -4638,7 +4638,7 @@ async function submitPersonal(form){
   try{await save(S.refs.profile,Object.assign(clone(S.profile),{person,weightKg:wn,updatedAt:new Date().toISOString()}));closeSheet();toast('Profile saved')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='Save'}
 }
-function profGo(r,h){S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
+function profGo(r,h){S.anRestored=1;S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
 
 
 /* ================= heart rate for a session ================= */
@@ -8268,7 +8268,7 @@ function route(){if(location.hash==='#week'){history.replaceState(null,'','#toda
   document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1&&!inMap(e))e.preventDefault()},{passive:false});
   document.addEventListener('wheel',e=>{if(e.ctrlKey&&!inMap(e))e.preventDefault()},{passive:false});
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()})})();
-function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
+function doRender(){if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -8277,7 +8277,8 @@ function doRender(){try{const tn=document.querySelector('.tdnum'),dn=String(new 
   }
   const cw=currentWeek();
   $('#topchip').hidden=planMeta().source==='free';
-  $('#topchip').textContent=!S.profile?tr('Set up'):S.profile.noPlan&&!Object.keys(S.weeks).length?tr('No plan'):cw===0?tr('Starts '+fmtDate(S.profile.startDate,{day:'numeric',month:'short'})):cw===planLen()+1?tr('Plan complete'):tr(`Week ${cw} of ${planLen()}`);
+  {const tc=$('#topchip'),N=planLen(),live=S.profile&&!(S.profile.noPlan&&!Object.keys(S.weeks).length)&&cw>0&&cw<=N;tc.setAttribute('aria-label',live?tr(`Week ${cw} of ${N}`):'');tc.classList.toggle('live',!!live);
+    const h=live?`${tr('Week')} ${cw}<span class="tcn"> / ${N}</span><i class="tcb"><b style="width:${Math.round(cw/N*100)}%"></b></i>`:esc(!S.profile?tr('Set up'):S.profile.noPlan&&!Object.keys(S.weeks).length?tr('No plan'):cw===0?tr('Starts '+fmtDate(S.profile.startDate,{day:'numeric',month:'short'})):tr('Plan complete'));if(tc.innerHTML!==h)tc.innerHTML=h}
   let html='';
   if(S.error)html+=`<div class="banner">${esc(S.error)}</div>`;
   if(S.offline||S.pending)html+=`<div class="banner">${S.offline?'You’re offline. ':''}${S.pending?`${S.pending} change${S.pending===1?'':'s'} saved on this device, waiting to sync.`:'Anything you log is saved on this device and syncs when you reconnect.'}</div>`;
@@ -9450,6 +9451,13 @@ const fnum=(fd,k)=>{const v=(fd.get(k)||'').toString().trim();if(v==='')return n
 const fstr=(fd,k)=>(fd.get(k)||'').toString().trim();
 
 /* ---------- check-in ---------- */
+/* a check-in you've started survives a refresh (this browser tab only) */
+function ciDraftSave(){const f=$('#ciForm');if(!f||S.sheetKind!=='checkin')return;const v={};$$('input[type=hidden]',f).forEach(i=>{if(i.name&&i.value)v[i.name]=i.value});
+  try{sessionStorage.setItem('tarmo-ci',JSON.stringify({id:S.sheetCtx,v,tags:$$('input[name=ciTag]:checked',f).map(x=>x.value)}))}catch(e){}}
+function ciDraftClear(){try{sessionStorage.removeItem('tarmo-ci')}catch(e){}}
+function ciDraftRestore(){if(S.ciTried||!S.weeksLoaded||!S.profileLoaded)return;S.ciTried=1;let d=null;try{d=JSON.parse(sessionStorage.getItem('tarmo-ci')||'null')}catch(e){}
+  if(!d||!d.id||!sessionById(d.id)||S.sheetKind)return;openCheckin(d.id);const f=$('#ciForm');if(!f)return;
+  Object.entries(d.v||{}).forEach(([k,v])=>{const b=f.querySelector(`.pick[data-name="${k}"] [data-v="${v}"]`);if(b)b.click()});(d.tags||[]).forEach(t=>{const c=f.querySelector(`input[name=ciTag][value="${t}"]`);if(c)c.checked=true})}
 function openCheckin(id){
   const s=sessionById(id); const c=checkinFor(id)||{};
   S.sheetKind='checkin';S.sheetCtx=id;
@@ -9479,7 +9487,7 @@ async function submitCheckin(form){
   const prev=checkinFor(id);
   c.at=prev?.at||new Date().toISOString(); c.updatedAt=new Date().toISOString();
   Object.assign(c,assess(c)); c.decision=prev?.decision||null;
-  inBg(save(S.refs.checkins.doc(id),c));
+  inBg(save(S.refs.checkins.doc(id),c));ciDraftClear();
   try{closeSheet();toast('Check-in saved');S.briefId=s.date===today()?null:id;S.todayPick=id;if(route()!=='today'){S.keepBrief=true;location.hash='#today'}else render()}
   catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='See check-in'}
 }
@@ -9501,10 +9509,12 @@ async function decide(id,v){
     if(v==='modify'){if(s0.preEasy)return;let how='';
       await mutateSession(id,x=>{x.preEasy=snapshotOf(x);how=checkinEasier(x)||'';if(!how)return false;x.coachNotes=((x.coachNotes||'')+' Made easier after your check-in.').trim()},'Made easier after check-in');
       await save(S.refs.checkins.doc(id),Object.assign(clone(c0),{decision:'modify',updatedAt:new Date().toISOString()}));
-      toast(how?`${tr('Session changed')}: ${how}`:tr('Easier option selected'));render();return}
+      toast(how?`${tr('Session changed')}: ${how}`:tr('Easier option selected'));render();watchNow();return}
     await mutateSession(id,x=>{const o=x.preEasy;if(!o)return false;Object.keys(x).forEach(k=>{if(!['id','date','week','status','original'].includes(k))delete x[k]});Object.assign(x,o,{id:x.id,date:x.date,week:x.week});delete x.preEasy},'Back to the planned session');
-    await save(S.refs.checkins.doc(id),Object.assign(clone(c0),{decision:null,updatedAt:new Date().toISOString()}));toast(tr('Back to the planned session'));render();return}
-  return decide0(id,v)}
+    await save(S.refs.checkins.doc(id),Object.assign(clone(c0),{decision:null,updatedAt:new Date().toISOString()}));toast(tr('Back to the planned session'));render();watchNow();return}
+  const out=await decide0(id,v);watchNow();return out}
+/* a session changed after a check-in goes straight to the watch, not 15 seconds later */
+async function watchNow(){if(!S.sync?.apiKey||S.sync?.push?.auto===false)return;clearTimeout(pushT);const h0=S.sync?.push?.hash;await pushWorkouts(false);if(S.sync?.push?.hash!==h0&&!S.sync?.push?.err)toast(tr('Updated session sent to your watch'))}
 async function decide0(id,v){
   const c=checkinFor(id); if(!c)return; const s=sessionById(id);
   inBg((async()=>{
@@ -10379,6 +10389,8 @@ function yearHTML(){
 async function yrGoal(){showSheet(`<div class="stack"><h2>${tr('Distance goal for the year')}</h2><div class="fld"><label for="yr_km">${tr('Kilometres')}</label><input id="yr_km" type="number" inputmode="numeric" min="0" max="20000" value="${(S.profile||{}).yearKm||''}"></div><div class="row" style="gap:8px"><button class="btn primary" data-act="yrGoalSave">${tr('Save')}</button><button class="btn ghost" data-act="closeSheet">${tr('Cancel')}</button></div></div>`)}
 async function yrGoalSave(){const v=Math.max(0,Math.min(20000,Math.round(+($('#yr_km')||{}).value||0)));await habSave({yearKm:v||null});closeSheet();render()}
 function vAnalytics_P(){
+  /* a refresh keeps the tab you were on (this browser tab only) */
+  if(!S.anRestored){S.anRestored=1;try{S.anTab=sessionStorage.getItem('tarmo-antab')||S.anTab;S.yrTab=S.yrTab||sessionStorage.getItem('tarmo-yrtab')||undefined}catch(e){}}
   const A=S.an, rg=periodRange(), t=today();
   const typeOk=r=>A.type==='all'||(A.type==='run'?isRun(r.type):r.type===A.type);
   const rv=S.reviews.filter(r=>inRange(r.date,rg)&&typeOk(r)).sort((a,b)=>a.date.localeCompare(b.date));
@@ -11600,7 +11612,7 @@ function showSheet(html,keepScroll){
   inn.innerHTML=html; sh.hidden=false; document.body.style.overflow='hidden';{const f=document.getElementById('aiFab');if(f)f.hidden=true}
   if(keepScroll)inn.scrollTop=y; else {inn.scrollTop=0;const f=inn.querySelector('button,input,select,textarea');f&&f.focus({preventScroll:true})}
 }
-function closeSheet(){S.plnOpen=null;S.plnText='';if(S.sheetKind==='coach')coachEnd();$('#sheet').hidden=true;$('#sheetin').innerHTML='';document.body.style.overflow='';S.sheetKind=null;S.sheetCtx=null;lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});render()}
+function closeSheet(){if(S.sheetKind==='checkin')ciDraftClear();S.plnOpen=null;S.plnText='';if(S.sheetKind==='coach')coachEnd();$('#sheet').hidden=true;$('#sheetin').innerHTML='';document.body.style.overflow='';S.sheetKind=null;S.sheetCtx=null;lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});render()}
 function confirmBox(msg,ok,kind,typed){
   return new Promise(res=>{const c=$('#confirm');
     $('#confirmin').innerHTML=`<p style="font-size:16px">${esc(msg)}</p>${typed?`<div class="fld"><label for="cf_t">Type DELETE to confirm</label><input id="cf_t" autocomplete="off"></div>`:''}<div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cfNo">Cancel</button><button class="btn ${kind==='danger'?'danger':'primary'}" id="cfYes" style="${kind==='danger'?'':'font-size:16px'}" ${typed?'disabled':''}>${esc(ok)}</button></div>`;
@@ -11752,7 +11764,7 @@ const ACT={
   shareRun:el=>shareRun(el.dataset.id),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
   shoeDef:el=>saveShoes(shoes(),{defaultShoe:el.dataset.id}),shoeRetire:el=>saveShoes(shoes().map(x=>x.id===el.dataset.id?Object.assign({},x,{retired:true}):x),S.profile?.defaultShoe===el.dataset.id?{defaultShoe:''}:{}),
   coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{gymEnd();closeSheet()},
-  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),anTab:el=>{S.anTab=el.dataset.v;render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
+  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
   aiForget:el=>{S.aiMem.notes.splice(+el.dataset.i,1);aiSave();openChat()},
@@ -11778,7 +11790,7 @@ const ACT={
   bpPreview:()=>{const er=$('#bpErr')||$('#setupErr');const {cfg,errs}=readBuilder();if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}er.hidden=true;S.bpPreview=previewHTML(buildPlan(cfg),cfg);const pv=$('#bpPrev');pv.innerHTML=S.bpPreview;pv.scrollIntoView({behavior:'smooth',block:'start'})},
   copy:async el=>{const txt=$('#'+el.dataset.src).textContent;try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#'+el.dataset.src));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected: copy with your device')}},
   pick:el=>{const g=el.closest('.pick');const v=+el.dataset.v;$$('button',g).forEach(b=>{const bv=+b.dataset.v;b.setAttribute('aria-checked',bv===v);if(g.classList.contains('stars'))b.classList.toggle('on',bv<=v)});
-    const fs=g.closest('fieldset');$('input[type=hidden]',fs).value=v;const cur=$('[data-cur]',fs);cur.textContent=el.getAttribute('aria-label').split(': ')[1]||''},
+    const fs=g.closest('fieldset');$('input[type=hidden]',fs).value=v;const cur=$('[data-cur]',fs);cur.textContent=el.getAttribute('aria-label').split(': ')[1]||'';if(el.closest('#ciForm'))ciDraftSave()},
   addRow:el=>{const k=el.dataset.k;const map={gym:['#gymRows',gymRow({})],plyo:['#plyoRows',plyoRow({})],exGym:['#exRows',exRow({name:'',sets:'',reps:'',load:''},'strength')],exPlyo:['#exRows',exRow({name:'',sets:'',reps:'',contacts:''},'plyo')]}[k];
     $(map[0]).insertAdjacentHTML('beforeend',map[1]);$(map[0]).lastElementChild.querySelector('input').focus()},
   rmRow:el=>el.closest('.rowx').remove(),
