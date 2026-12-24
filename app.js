@@ -1910,39 +1910,27 @@ function builderFields_P(){
   const sw=(k,lab,sub)=>`<label class="bpsw"><span>${lab}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" data-bpcheck="${k}" ${b[k]?'checked':''}><i aria-hidden="true"></i></label>`;
   const card=(st,h,body,cls='')=>`<section class="bpcard ${cls}" data-s="${st}">${h?`<p class="bpch">${h}</p>`:''}${body}</section>`;
   const opt=l=>`${l} <span class="mut">(${tr('optional')})</span>`;
+  const fill=cs=>{const have=new Set([...cs.join('').matchAll(/data-s="(\d)"/g)].map(m=>m[1]));return cs.join('')+[1,2,3,4].filter(i=>!have.has(String(i))).map(i=>card(i,'',`<p class="small mut" style="margin:0">${tr('Nothing to choose here for this plan.')}</p>`)).join('')};
   const ph={fitrace:'1:20:00','5k':'17:00','10k':'34:59',tenmile:'59:59',half:'1:19:59',marathon:'2:49:59',ultra:'5:30:00',xc:'29:30',trail:'1:30:00',track:b.trackKm==='0.8'?'1:59.0':'4:05'}[g]||'';
   const goalSel=`<div class="fld"><label for="bp_goal">${tr('All goals')}</label><select id="bp_goal" data-bp="goal">${GOAL_GROUPS.map(([h,o])=>`<optgroup label="${esc(h)}">${o.map(([v,l])=>`<option value="${v}" ${b.goal===v?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
   const wkOpts={return:['6','8','10','12'],c25k:['9','12'],recovery:['2','3','4']}[g];
   if(!wkOpts&&!sub&&!(+b.weeks>=4))b.weeks='12';
   if(wkOpts&&!wkOpts.includes(String(b.weeks)))b.weeks={return:'8',c25k:'9',recovery:b.recFrom==='ultra'?'4':b.recFrom==='half'||b.recFrom==='10k'?'2':'3'}[g];
-  const simpleTail=`<div class="fld"><label for="bp_start">Start (a Monday)</label>${inp('start','type="date"')}</div>
-    <div class="fld"><label for="bp_weeks">Number of weeks</label>${sel('weeks',wkOpts?wkOpts.map(x=>[x,x]):[])}</div>
-    ${g==='c25k'?'':`<div class="fld"><label for="bp_runs">Runs per week</label>${sel('runs',[['3','3'],['4','4']])}</div>`}
-    <div class="fld"><label for="bp_gym">Strength sessions</label>${sel('gym',[['0','None'],['1','1 a week (light)']])}</div>
-    <div class="fld"><label for="bp_longDay">Longest run day</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d]))}</div>`;
-  if(GYM_GOALS.includes(g))return `${goalSel}
-   <p class="small mut">${{gstrength:'Eight weeks of whole-body strength, no running: squat, hinge, push, pull, lunge and carry. Reps drop from 10–12 to 6–8 as the weights go up, with lighter weeks 4 and 8. A short mobility session each week.',gpower:'Eight weeks of jumping and power, no running. It starts with learning to land, then builds to bounds, broad jumps and fast lifts, with one strength session a week. Lighter weeks 4 and 8.',gmob:'Eight weeks of mobility, no running: full-body, running-focused and loaded mobility on rotation. Holds build from 30 to 60 seconds.',gdrills:'Six weeks of running drills, done before your usual easy runs. It starts with the basic shapes, adds the A, B and C skips, then skips and bounds, with the reps building as you go.'}[g]}</p>
-   <div class="fg2">
-    <div class="fld"><label for="bp_name">Plan name <span class="mut">(optional)</span></label>${inp('name','maxlength="60"')}</div>
-    <div class="fld"><label for="bp_start">Start (a Monday)</label>${inp('start','type="date"')}</div>
-    <div class="fld"><label for="bp_gdays">Sessions per week</label>${sel('gdays',[['2','2'],['3','3']])}</div>
-    ${g==='gmob'||g==='gdrills'?'':`<div class="fld"><label for="bp_gplace">Where</label>${sel('gplace',[['gym','Gym'],['home','Home (dumbbells, a backpack or bodyweight)']])}</div>`}
-   </div>`;
-  if(g==='c25k')return `${goalSel}
-   <p class="small mut">From your first 60-second jogs to running 5 km or 30 minutes without stopping. Three runs a week, all easy, with walking breaks that shrink each week. Nine weeks, or twelve for a gentler build.</p>
-   <div class="fg2">${simpleTail}</div>`;
-  if(g==='recovery')return `${goalSel}
-   <p class="small mut">Two to four weeks after a race: rest first, then short easy runs, with strides and one light fartlek at the end. Then build your next plan.</p>
-   <div class="fg2">
-    <div class="fld"><label for="bp_recFrom">Race you’re recovering from</label>${sel('recFrom',REC_FROM)}</div>
-    <div class="fld"><label for="bp_baseKm">Weekly km before the race</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}</div>
-    ${simpleTail}</div>
-   <span class="hint">Start on the Monday after your race.</span>`;
-  if(g==='return')return `${goalSel}
-   <p class="small mut">A gentle run/walk plan to rebuild to 30–40 minutes of easy running, three or four times a week. When it feels comfortable, build a 5K, 10K or fitness plan.</p>
-   <div class="fld"><label for="bp_gap">Time since you last ran regularly</label>${sel('gap',RTR_GAP)}</div>
-   ${b.gap==='postnatal'?postnatalHTML(b):''}
-   <div class="fg2">${simpleTail}</div>`;
+  if(['c25k','recovery','return'].includes(g)){if(!['3','4'].includes(String(b.runs)))b.runs=+b.runs>4?'4':'3';if(!['0','1'].includes(String(b.gym)))b.gym='1'}
+  if(GYM_GOALS.includes(g)){if(!['2','3'].includes(String(b.gdays)))b.gdays='2';if(!b.gplace)b.gplace='gym'}
+  const wk2=wkOpts?seg('weeks',tr('Number of weeks'),wkOpts.map(x=>[x,x])):'';
+  const tailRun=g==='c25k'?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4']]);
+  const tailGym=seg('gym',tr('Strength sessions'),[['0',tr('None')],['1',tr('1 a week, light')]]);
+  const tailDates=card(4,tr('Dates'),`<div class="fld"><label for="bp_start">${tr('Start (a Monday)')}</label>${inp('start','type="date"')}</div>${wk2}<div class="fld"><label for="bp_longDay">${tr('Longest run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d]))}</div>`);
+  const goalOnly=desc=>card(1,tr('Goal'),`${goalSel}<p class="small mut" style="margin:0">${desc}</p>`);
+  if(GYM_GOALS.includes(g))return `<div class="bpcards">${fill([goalOnly({gstrength:'Eight weeks of whole-body strength, no running: squat, hinge, push, pull, lunge and carry. Reps drop from 10–12 to 6–8 as the weights go up, with lighter weeks 4 and 8. A short mobility session each week.',gpower:'Eight weeks of jumping and power, no running. It starts with learning to land, then builds to bounds, broad jumps and fast lifts, with one strength session a week. Lighter weeks 4 and 8.',gmob:'Eight weeks of mobility, no running: full-body, running-focused and loaded mobility on rotation. Holds build from 30 to 60 seconds.',gdrills:'Six weeks of running drills, done before your usual easy runs. It starts with the basic shapes, adds the A, B and C skips, then skips and bounds, with the reps building as you go.'}[g])+card(1,'',`<div class="fld"><label for="bp_name">${opt(tr('Plan name'))}</label>${inp('name','maxlength="60"')}</div>`),
+    card(3,tr('Your week'),`${seg('gdays',tr('Sessions per week'),[['2','2'],['3','3']])}${g==='gmob'||g==='gdrills'?'':seg('gplace',tr('Where'),[['gym',tr('Gym')],['home',tr('Home')]],b.gplace==='home'?tr('Dumbbells, a backpack or bodyweight'):'&nbsp;')}`),
+    card(4,tr('Dates'),`<div class="fld"><label for="bp_start">${tr('Start (a Monday)')}</label>${inp('start','type="date"')}</div>`)])}</div>`;
+  if(g==='c25k')return `<div class="bpcards">${fill([goalOnly('From your first 60-second jogs to running 5 km or 30 minutes without stopping. Three runs a week, all easy, with walking breaks that shrink each week. Nine weeks, or twelve for a gentler build.'),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
+  if(g==='recovery')return `<div class="bpcards">${fill([goalOnly('Two to four weeks after a race: rest first, then short easy runs, with strides and one light fartlek at the end. Then build your next plan.')+card(1,tr('Your race'),`<div class="fld"><label for="bp_recFrom">${tr('Race you’re recovering from')}</label>${sel('recFrom',REC_FROM)}<span class="hint">${tr('Start on the Monday after your race.')}</span></div>`),
+    card(2,tr('Your running'),`<div class="fld"><label for="bp_baseKm">${tr('Weekly km before the race')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}</div>${tailRun}`),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
+  if(g==='return')return `<div class="bpcards">${fill([goalOnly('A gentle run/walk plan to rebuild to 30–40 minutes of easy running, three or four times a week. When it feels comfortable, build a 5K, 10K or fitness plan.')+card(1,tr('Your break'),`<div class="fld"><label for="bp_gap">${tr('Time since you last ran regularly')}</label>${sel('gap',RTR_GAP)}</div>${b.gap==='postnatal'?postnatalHTML(b):''}`),
+    card(2,tr('Your running'),tailRun),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
   if(!b.gymStyle)b.gymStyle='run';if(b.drillsWk==null||b.drillsWk==='')b.drillsWk='0';if(b.crossWk==null||b.crossWk==='')b.crossWk='0';if(!b.gymPlace)b.gymPlace='apart';
   const lrn=(()=>{const l=recentLongest(today());return l?tr('From your logs'):''})();
   const goalCard=card(1,tr('Goal'),`${goalSel}
@@ -11451,7 +11439,7 @@ const ACT={
   hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
-  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
+  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k)||$('#tb_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
   applySugg:el=>applySugg(el.dataset.k,el.dataset.id),
   export:el=>doExport(el.dataset.k),
@@ -11601,7 +11589,7 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
-  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}S.bpTouched=1;if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
+  if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';{const gw=$('.bpgoals');if(gw&&t.dataset.bp==='goal'&&typeof bpGoalChips==='function')gw.outerHTML=bpGoalChips()}S.bpTouched=1;if(['goal','raceDate','approach','experience','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace','gplace','strength','place'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
   if(t.dataset&&t.dataset.bplike&&S.bp){const L=new Set(S.bp.likes||[]);if(t.checked)L.add(t.dataset.bplike);else L.delete(t.dataset.bplike);S.bp.likes=[...L];S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML=''}
   if(t.dataset&&t.dataset.bpcheck&&S.bp){S.bp[t.dataset.bpcheck]=t.checked;S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';const bf=$('#bpFields');if(bf)bf.innerHTML=builderFields()}
@@ -12316,21 +12304,20 @@ function addRunTilesHTML(d){return rideTilesHTML(d)}
 function bpDefaults(){return tbDefaults()}
 function builderFields(){
   const b=S.bp||(S.bp=tbDefaults()), sel=(k,opts)=>`<select id="tb_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(b[k])===String(v)?'selected':''}>${esc(tr(l))}</option>`).join('')}</select>`;
+  const seg=(k,lab,opts,hint)=>`<div class="fld"><span class="bplab" id="bpl_${k}">${tr(lab)}</span><div class="bpseg${opts.some(o=>String(tr(o[1])).length>10)?' sm':''}" role="radiogroup" aria-labelledby="bpl_${k}">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(b[k])===String(v)}" class="${String(b[k])===String(v)?'on':''}" data-act="bpSeg" data-k="${k}" data-v="${esc(String(v))}">${esc(tr(l))}</button>`).join('')}</div>${sel(k,opts).replace('<select ','<select hidden tabindex="-1" aria-hidden="true" ')}${hint!=null?`<span class="hint">${hint}</span>`:''}</div>`;
+  const card=(h,body)=>`<section class="bpcard">${h?`<p class="bpch">${tr(h)}</p>`:''}${body}</section>`;
+  const opt=l=>`${tr(l)} <span class="mut">(${tr('optional')})</span>`;
+  if(b.gdays==null||b.gdays==='')b.gdays=2;if(!b.place)b.place='gym';if(b.strength==null||b.strength==='')b.strength=0;
   const R=rider();
-  if(TGYM.includes(b.goal))return `<div class="fg2">
-   <div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label><select id="tb_goal" data-bp="goal">${TGOAL_GROUPS.map(([h,ks])=>`<optgroup label="${esc(tr(h))}">${ks.map(k=>`<option value="${k}" ${b.goal===k?'selected':''}>${esc(tr(TGOAL_L[k]))}</option>`).join('')}</optgroup>`).join('')}</select>${TEV_GOAL(b.goal)?`<span class="hint" style="display:block;margin-bottom:8px">${esc(tr(TEV_GOAL(b.goal)))}</span>`:''}</div>
-   <div class="fld"><label for="tb_gdays">${tr('Sessions a week')}</label>${sel('gdays',[[2,'2 a week'],[3,'3 a week']])}</div><div class="fld"><label for="tb_place">${tr('Where')}</label>${sel('place',[['gym','Gym'],['home','Home, little kit']])}</div><div class="fld"><label for="tb_start">${tr('Start')}</label><input id="tb_start" type="date" data-bp="start" value="${esc(b.start||nextMonday())}"></div></div>`;
-  return `<div class="fg2">
-   <div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label><select id="tb_goal" data-bp="goal">${TGOAL_GROUPS.map(([h,ks])=>`<optgroup label="${esc(tr(h))}">${ks.map(k=>`<option value="${k}" ${b.goal===k?'selected':''}>${esc(tr(TGOAL_L[k]))}</option>`).join('')}</optgroup>`).join('')}</select>${TEV_GOAL(b.goal)?`<span class="hint" style="display:block;margin-bottom:8px">${esc(tr(TEV_GOAL(b.goal)))}</span>`:''}</div>
-   ${b.goal==='rseason'?raceRowsHTML(b):`<div class="fld"><label for="tb_event">${tr('Event date')} <span class="mut">(${tr('optional')})</span></label><input id="tb_event" type="date" data-bp="event" value="${esc(b.event||'')}" min="${addDays(today(),14)}"><span class="hint">${tr('Leave blank for a plan of a set length.')}</span></div>
-   ${b.event?`<div class="fld"><label for="tb_eventName">${tr('Event name')} <span class="mut">(${tr('optional')})</span></label><input id="tb_eventName" data-bp="eventName" value="${esc(b.eventName||'')}" maxlength="60"></div>`:`<div class="fld"><label for="tb_weeks">${tr('Plan length')}</label>${sel('weeks',[[8,'8 weeks'],[10,'10 weeks'],[12,'12 weeks'],[16,'16 weeks'],[20,'20 weeks']])}</div>`}`}
-   <div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div>
-   <div class="fld"><label for="tb_days">${tr('Riding days a week')}</label>${sel('days',[[3,'3 days'],[4,'4 days'],[5,'5 days'],[6,'6 days']])}</div>
-   <div class="fld"><label for="tb_longDay">${tr('Long ride on')}</label>${sel('longDay',[[5,'Saturday'],[6,'Sunday']])}</div>
-   <div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['',R.ftp&&R.kg?`Set from your watts per kilo (${(R.ftp/R.kg).toFixed(1)} W/kg)`:'Set it for me'],['b','Beginner'],['m','Moderate'],['e','Experienced']])}</div>
-   <div class="fld"><label for="tb_strength">${tr('Strength sessions')}</label>${sel('strength',[[0,'None'],[1,'1 a week'],[2,'2 a week in base, then 1']])}<span class="hint">${tr('Heavy lifting helps power late in long rides.')}</span></div>
-   <div class="fld"><label for="tb_start">${tr('Start')}</label><input id="tb_start" type="date" data-bp="start" value="${esc(b.start||nextMonday())}"></div>
-  </div>`;
+  const goal=card('Goal',`<div class="fld"><label for="tb_goal">${tr('What are you training for?')}</label><select id="tb_goal" data-bp="goal">${TGOAL_GROUPS.map(([h,ks])=>`<optgroup label="${esc(tr(h))}">${ks.map(k=>`<option value="${k}" ${b.goal===k?'selected':''}>${esc(tr(TGOAL_L[k]))}</option>`).join('')}</optgroup>`).join('')}</select>${TEV_GOAL(b.goal)?`<span class="hint">${esc(tr(TEV_GOAL(b.goal)))}</span>`:''}</div>`);
+  const start=`<div class="fld"><label for="tb_start">${tr('Start (a Monday)')}</label><input id="tb_start" type="date" data-bp="start" value="${esc(b.start||nextMonday())}"></div>`;
+  if(TGYM.includes(b.goal))return `<div class="bpcards">${goal}${card('Your week',`${seg('gdays','Sessions a week',[[2,'2'],[3,'3']])}${seg('place','Where',[['gym','Gym'],['home','Home']],b.place==='home'?tr('Little kit needed'):'&nbsp;')}`)}${card('Dates',start)}</div>`;
+  const ev=b.goal==='rseason'?card('Races',raceRowsHTML(b)):card('Event',`<div class="fld"><label for="tb_event">${opt('Event date')}</label><input id="tb_event" type="date" data-bp="event" value="${esc(b.event||'')}" min="${addDays(today(),14)}"><span class="hint">${tr('Leave blank for a plan of a set length.')}</span></div>
+   ${b.event?`<div class="fld"><label for="tb_eventName">${opt('Event name')}</label><input id="tb_eventName" data-bp="eventName" value="${esc(b.eventName||'')}" maxlength="60"></div>`:seg('weeks','Plan length',[[8,'8'],[10,'10'],[12,'12'],[16,'16'],[20,'20']],tr('Weeks'))}`);
+  const week=card('Your week',`<div class="bppair"><div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div><div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['',R.ftp&&R.kg?`Auto (${(R.ftp/R.kg).toFixed(1)} W/kg)`:'Set it for me'],['b','Beginner'],['m','Moderate'],['e','Experienced']])}</div></div>
+   ${seg('days','Riding days a week',[[3,'3'],[4,'4'],[5,'5'],[6,'6']])}${seg('longDay','Long ride on',[[5,'Saturday'],[6,'Sunday']])}`);
+  const gym=card('Support work',seg('strength','Strength sessions',[[0,'None'],[1,'1 a week'],[2,'2, then 1']],+b.strength===2?tr('Two a week in base, then one'):tr('Heavy lifting helps power late in long rides.')));
+  return `<div class="bpcards">${goal}${ev}${week}${gym}${card('Dates',start)}</div>`;
 }
 function readBuilder(){
   const b=S.bp||tbDefaults(), errs=[], g=k=>{const el=$('#tb_'+k);return el?el.value:b[k]};
@@ -12385,7 +12372,7 @@ function vBuilder(){
    <div class="row"><button class="btn sm ghost" data-act="goPlan">← ${tr('Back to plan')}</button></div>
    <h1>${tr('Build a new plan')}</h1>
    ${hasPlan()?`<p class="mut">${tr('Replaces')} “${esc(m.label)}”${cw>=1&&cw<=N?` (${tr('week')} ${cw} ${tr('of')} ${N})`:''}. ${tr('Your logged rides stay.')}</p>`:''}
-   <form id="tbForm" class="panel" novalidate><div id="bpFields">${builderFields()}</div>
+   <form id="tbForm" class="panel bpform" novalidate><div id="bpFields">${builderFields()}</div>
     <p class="err" id="bpErr" hidden></p>
     <div class="row"><button type="button" class="btn" data-act="bpPreview">${tr('Preview plan')}</button><button type="submit" class="btn primary" id="bpBtn">${tr('Create plan')}</button></div></form>
    <div id="bpPrev">${S.bpPreview||''}</div></div>`;
