@@ -36,7 +36,7 @@ function streakFlame(n){const T=n>=26?['#d6a93f','#f4d98a','#8e6a1c']:n>=12?['#c
   return `<svg class="sflame" viewBox="2 0 20 21" aria-hidden="true"><path d="M12 1.5c1.8 4 6.4 6.3 6.4 11.8A6.4 6.4 0 0 1 12 19.8a6.4 6.4 0 0 1-6.4-6.5c0-3.2 1.9-4.6 2.9-7.1 1 2.1 1.8 2.6 2.5 2.6.4-2.6-.3-5.1 1-7.3z" fill="${c}" stroke="${lo}" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 10c.9 2 3.1 3.1 3.1 5.8A3.1 3.1 0 0 1 12 19a3.1 3.1 0 0 1-3.1-3.2c0-1.6.9-2.2 1.5-3.4.5 1 .9 1.3 1.2 1.3.2-1.3-.1-2.5.4-3.7z" fill="${lo}" opacity=".55"/><path d="M9 7.5c-1 1.4-1.6 2.6-1.6 4.3" stroke="${hi}" stroke-width="1.2" fill="none" stroke-linecap="round"/>${n>=52?'<path d="M16.5 4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" fill="#fff"/>':''}</svg>`}
 /* the translator under another name, for code where a local variable is called tr */
 const trG=t=>tr(t);
-function tr(t){
+function tr_P(t){
   if(LANG!=='it')return t; i18nPrep(); if(!IT_EXACT)return t;
   const s=t.replace(/\s+/g,' ').trim(); if(!s||!/[A-Za-z]/.test(s))return t;
   let r=trOne(s); if(r!=null)return t.replace(t.trim(),r);
@@ -140,7 +140,7 @@ async function setUnits(u){
 function themeSelectHTML(){const m=themeMode();return `<div class="fld"><label for="pf_theme">${tr('Appearance')}</label><select id="pf_theme" data-themepick><option value="auto" ${m==='auto'?'selected':''}>${tr('Match my phone')}</option><option value="light" ${m==='light'?'selected':''}>${tr('Light')}</option><option value="dark" ${m==='dark'?'selected':''}>${tr('Dark')}</option></select></div>`}
 function unitSelectHTML(){return `<div class="fld"><label for="pf_units">Distances</label><select id="pf_units" data-units><option value="km" ${UNITS==='km'?'selected':''}>Kilometres</option><option value="mi" ${UNITS==='mi'?'selected':''}>Miles</option></select></div>`}
 /* ================= settings menu (top-right gear) ================= */
-const GEAR_ITEMS=[['Sync and send to watch','Automatic sync'],['Import workouts','Import workouts'],['Training plan','Training plan'],['Your plans','Your plans'],['Athlete profile','Athlete profile'],['Export','Export'],['Your data','Your data'],['Nutrition preferences','Nutrition preferences'],['Shoes','Shoes']];
+const GEAR_ITEMS=[['Sync and send to watch','Devices and sync'],['Import workouts','Import workouts'],['Training plan','Training plan'],['Your plans','Your plans'],['Athlete profile','Athlete profile'],['Export','Export'],['Your data','Your data'],['Nutrition preferences','Nutrition preferences'],['Shoes','Shoes']];
 function gearOpen(open){const m=document.getElementById('gearMenu'),b=document.getElementById('gearBtn');if(!m)return;
   if(open){m.innerHTML=`<button role="menuitem" data-act="goProfile">${tr('Profile')}<small>›</small></button><div class="sep"></div>${GEAR_ITEMS.map(([l,h])=>`<button role="menuitem" data-act="gearGo" data-h="${h}">${l}<small>›</small></button>`).join('')}<div class="sep"></div><button role="menuitem" data-act="langToggle">${LANG==='it'?'English (UK)':'Italiano'}<small>${LANG==='it'?'EN':'IT'}</small></button><button role="menuitem" data-act="theme">${document.documentElement.getAttribute('data-theme')==='light'?'Dark mode':'Light mode'}</button>`;m.hidden=false;b.setAttribute('aria-expanded','true');const f=m.querySelector('button');f&&f.focus()}
   else{m.hidden=true;b&&b.setAttribute('aria-expanded','false')}}
@@ -204,7 +204,7 @@ const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)
 const r1=v=>v==null?'–':(Math.round(v*10)/10).toFixed(1);
 const RUN_TYPES=['long','easy','quality','test','run'];
 const isRun=t=>RUN_TYPES.includes(t);
-const TYPE_LABEL={long:'Long run',easy:'Easy run',quality:'Quality',test:'Race / test',run:'Run',strength:'Strength',plyo:'Plyometrics',rest:'Rest',cross:'Cross-training'};
+const TYPE_LABEL={long:'Long run',easy:'Easy run',quality:'Hard session',test:'Race / test',run:'Run',strength:'Strength',plyo:'Plyometrics',rest:'Rest',cross:'Cross-training'};
 const STATUS_LABEL={planned:'Planned',done:'Completed',modified:'Modified',partial:'Partial',stopped:'Stopped early',replaced:'Alternative',rest:'Rest instead',missed:'Not logged'};
 const CI_TAGS=[['keen','Raring to go'],['stress','Stressful day'],['motiv','Low motivation'],['niggle','A niggle or pain'],['ill','Feeling unwell']];
 const FEEL_TAGS=[['Went well',['Felt strong','Smooth and controlled','Paces felt easy','Negative split','Hit the targets','Good company']],
@@ -2601,7 +2601,7 @@ function strideBase(r){const R=runReviews().filter(x=>x.id!==r.id&&x.date<r.date
   const md=k=>{const a=R.map(x=>x.an.sm[k]).filter(v=>v!=null).sort((p,q)=>p-q);return a.length>=3?a[Math.floor(a.length/2)]:null};return {gct:md('gct'),step:md('step'),vo:md('vo'),vr:md('vr'),cad:md('cad'),pw:md('pw'),n:R.length}}
 function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=(v,b,unit,lowGood,dp)=>v==null?'':b==null?'':(()=>{const d=Math.round((v-b)*(dp?10**dp:1))/(dp?10**dp:1);if(!d)return `<small>${tr('as usual')}</small>`;return `<small class="${lowGood!=null&&(d<0)===lowGood?'okc':''}">${d>0?'+':''}${d}${unit} ${tr('vs usual')}</small>`})();
   const an=r.an;
-  const tiles=[['st',tr('Step length'),m.step!=null?m.step.toFixed(2):null,'m',cmp(m.step,B.step,' m',false,2)],['c',tr('Cadence'),m.cad,'spm',cmp(m.cad,B.cad,'',false)],['gc',tr('Ground contact'),m.gct,'ms',cmp(m.gct,B.gct,' ms',true)],['vo',tr('Vertical oscillation'),m.vo,'cm',cmp(m.vo,B.vo,' cm',true,1)],['vr',tr('Vertical ratio'),m.vr,'%',cmp(m.vr,B.vr,'%',true,1)],['pw',tr('Power'),m.pw,'W',cmp(m.pw,B.pw,' W',null)]].filter(x=>x[2]!=null);
+  const tiles=[['st',tr('Stride length'),m.step!=null?m.step.toFixed(2):null,'m',cmp(m.step,B.step,' m',false,2)],['c',tr('Cadence'),m.cad,'spm',cmp(m.cad,B.cad,'',false)],['gc',tr('Ground contact time'),m.gct,'ms',cmp(m.gct,B.gct,' ms',true)],['vo',tr('Vertical oscillation'),m.vo,'cm',cmp(m.vo,B.vo,' cm',true,1)],['vr',tr('Vertical ratio'),m.vr,'%',cmp(m.vr,B.vr,'%',true,1)],['pw',tr('Power'),m.pw,'W',cmp(m.pw,B.pw,' W',null)]].filter(x=>x[2]!=null);
   const lines=['st','c','gc','pw'].filter(k=>an[k]&&an[k].some(v=>v!=null));
   const notes=[];if(m.gctD!=null&&Math.abs(m.gctD)>=8)notes.push(m.gctD>0?tr(`Your ground contact rose by ${m.gctD} ms in the second half. That’s normal as you tire; the smaller the rise, the better you’re holding your form.`):tr(`Your ground contact got ${-m.gctD} ms shorter in the second half, so you were still running light at the end.`));
   if(m.stepD!=null&&Math.abs(m.stepD)>=0.05)notes.push(m.stepD<0?tr(`Your steps shortened by ${Math.round(-m.stepD*100)} cm in the second half.`):tr(`Your steps lengthened by ${Math.round(m.stepD*100)} cm in the second half.`));
@@ -2609,7 +2609,7 @@ function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=(v,b,unit,lowGood,d
       return `${G.length?`<div class="stc-wrap chartx" data-title="${esc(tr('Stride metrics'))}" data-rid="${esc(r.id)}">${G.map(x=>strideChart(r,x)).join('')}</div>`:''}
       ${rest.length?`<div class="stgrid">${rest.map(([k,l,v,u,c])=>`<div class="stt"><span class="small mut">${l}</span><span class="num">${v}<small>${u}</small></span>${c}</div>`).join('')}</div>`:''}
       ${G.length?`<button type="button" class="btn sm" data-act="stkShow" data-rid="${esc(r.id)}" data-k="${lines.join(',')}">${tr('See them together with pace and heart rate')}</button>`:''}`})()}
-    ${notes.length?`<p class="small">${notes.join(' ')}</p>`:''}${det('smHow',tr('What these mean'),`<div class="stack small"><p>${tr('Step length is how far you travel with each step. Ground contact is how long each foot is on the ground; shorter usually means more economical running. Vertical oscillation is how much you bounce, and vertical ratio is bounce compared with step length; lower is usually better. Running power, if your watch or footpod records it, is the work you’re putting in, so it rises on hills and into the wind even when pace drops. Each number is compared with your own steady runs over the last three months. Each graph shows how it changed from start to finish; the dashed line is your average for the run.')}</p>${m.dyn?'':`<p>${tr('Your watch didn’t record ground contact or bounce for this run, so only step length (worked out from your speed and cadence) is shown. Many Garmin and Coros watches record them, some with a chest strap or footpod.')}</p>`}</div>`,false)}</div>`}
+    ${notes.length?`<p class="small">${notes.join(' ')}</p>`:''}${det('smHow',tr('What these mean'),`<div class="stack small"><p>${tr('Stride length is how far you travel with each step. Ground contact time is how long each foot is on the ground; shorter usually means more economical running. Vertical oscillation is how much you bounce, and vertical ratio is bounce compared with step length; lower is usually better. Running power, if your watch or footpod records it, is the work you’re putting in, so it rises on hills and into the wind even when pace drops. Each number is compared with your own steady runs over the last three months. Each graph shows how it changed from start to finish; the dashed line is your average for the run.')}</p>${m.dyn?'':`<p>${tr('Your watch didn’t record ground contact or bounce for this run, so only step length (worked out from your speed and cadence) is shown. Many Garmin and Coros watches record them, some with a chest strap or footpod.')}</p>`}</div>`,false)}</div>`}
 /* one graph per stride measure, sharing a cursor: drag any of them to read all at the same point */
 const STC_COL={st:'#2FD4C8',c:'var(--violet)',gc:'#E8C547',pw:'#FF7A00'}, STC_SPAN={st:0.1,c:8,gc:15,pw:20};
 function strideChart(r,[k,l,v,u,c]){const an=r.an, ser=an[k], W=640,H=104,pl=40,pr=8,top=6,bot=18,RH=H-top-bot, col=STC_COL[k];
@@ -2831,7 +2831,7 @@ function pbHTML(){
       <button class="pbtime mono" role="cell" data-act="sharePB" data-d="${x.D}" title="${esc(tr('Share'))}">${fmtClock(x.b.sec)}</button><div class="pbp mono small mut" role="cell">${fmtClock(Math.round(x.b.sec/(x.D/1000)))}/km</div>
       <div class="pbw small mut" role="cell">${x.b.profile?esc(tr(x.b.title)):x.b.rid&&S.reviews.some(r=>r.id===x.b.rid)?`<button type="button" class="pblink" data-act="hist" data-id="${esc(x.b.rid)}" title="${esc(tr('Open this run'))}">${esc(fmtDate(x.b.date,{day:'numeric',month:'short',year:'numeric'}))}<br><span class="pbtitle">${esc(x.b.title)}</span></button>`:`${esc(fmtDate(x.b.date,{day:'numeric',month:'short',year:'numeric'}))}<br><span class="pbtitle">${esc(x.b.title)}</span>`}</div></div>`).join('')}</div>`
      :`<div class="empty small"><p>${per==='all'?'No personal bests yet. They appear as runs sync from your watch, or when you log runs with distance and time.':'No efforts recorded in this period.'}</p></div>`}
-   ${(()=>{const noGps=S.reviews.filter(r=>isRun(r.type||'run')&&doneish(r.completion)&&r.distanceKm>=1&&!r.an&&!needsStreams(r)).length;return noGps&&!S.pbScan?`<div class="panel stack small"><p><strong>${noGps} run${noGps===1?' has':'s have'} no GPS data</strong>, so ${noGps===1?'it isn’t':'they aren’t'} searched for best efforts inside the run and ${noGps===1?'has':'have'} no map. </p>${det('noGpsHow','How to add them',`<p class="small">These are usually runs imported from a CSV file or logged by hand. To add them: ${S.sync?.apiKey?'re-scan intervals.icu from an earlier date (You → Settings → Automatic sync), or ':''}upload the original files under You → Settings → Import workouts. A Strava archive zip (Settings → My Account → Download or Delete Your Account → Request your archive) or COROS FIT files both work. Tarmo matches each file to the run you already have.</p>`,false)}<button class="btn sm" style="align-self:flex-start" data-act="profGo" data-r="settings" data-h="Import workouts">Go to Import workouts</button></div>`:''})()}
+   ${(()=>{const noGps=S.reviews.filter(r=>isRun(r.type||'run')&&doneish(r.completion)&&r.distanceKm>=1&&!r.an&&!needsStreams(r)).length;return noGps&&!S.pbScan?`<div class="panel stack small"><p><strong>${noGps} run${noGps===1?' has':'s have'} no GPS data</strong>, so ${noGps===1?'it isn’t':'they aren’t'} searched for best efforts inside the run and ${noGps===1?'has':'have'} no map. </p>${det('noGpsHow','How to add them',`<p class="small">These are usually runs imported from a CSV file or logged by hand. To add them: ${S.sync?.apiKey?'re-scan intervals.icu from an earlier date (You → Settings › Devices and sync), or ':''}upload the original files under You → Settings → Import workouts. A Strava archive zip (Settings → My Account → Download or Delete Your Account → Request your archive) or COROS FIT files both work. Tarmo matches each file to the run you already have.</p>`,false)}<button class="btn sm" style="align-self:flex-start" data-act="profGo" data-r="settings" data-h="Import workouts">Go to Import workouts</button></div>`:''})()}
    ${S.pbScan?`<p class="small mut">Checking runs… ${S.pbScan.done} of ${S.pbScan.total}</p>`:unscanned?`<div class="row" style="align-items:center;gap:10px"><button class="btn sm" data-act="pbScan">Add maps, analysis and PBs to synced runs</button><span class="small mut">${unscanned} run${unscanned===1?'':'s'} not checked yet</span></div>`:''}
 ${det('pbHow','How best efforts are found','<p class="small">Anywhere inside a run with GPS data, like Strava. Runs logged by hand count when their distance matches.</p>',false)}</div>`;
 }
@@ -3135,8 +3135,8 @@ ${tr('Reserve')} ${Math.max(0,Math.round(p[1]))}%`,sy(p[1])]}))}><line x1="${pd}
 }
 function rampHTML(){
   const P=pmcSeries();if(P.length<15)return '';const a=P[P.length-1].ctl,b=P[P.length-8].ctl,v=a-b;
-  const txt=v>6?tr('Fitness is rising quickly. Rises this steep are when niggles tend to start.'):v>=0.5?tr('A steady rise.'):v>-0.5?tr('Holding steady.'):tr('Fitness is easing off, as it does in a lighter week or a taper.');
-  return `<p class="mline${v>6?' mbad':''}"><b>${tr('Ramp rate')} ${v>=0?'+':''}${v.toFixed(1)} ${tr('a week')}.</b> ${txt}</p>`;
+  const txt=v>8?tr('Rising very quickly. Hold a rise this steep for a week or two at most: this is when niggles tend to start.'):v>5?tr('Hard but manageable for a couple of weeks.'):v>=2?tr('A sustainable build.'):v>-2?tr('Holding steady.'):tr('Fitness is easing off, as it does in a lighter week or a taper.');
+  return `<p class="mline${v>8?' mbad':''}"><b>${tr('Ramp rate')} ${v>=0?'+':''}${v.toFixed(1)} ${tr('a week')}.</b> ${txt}</p>`;
 }
 function moreChartsHTML(){
   const C=[efHTML(),curveCmpHTML(),decHTML(),csHTML()], got=C.filter(Boolean), miss=[!C[0]&&tr('efficiency, after 6 easy runs with heart rate'),!C[1]&&tr('this block against the last, after 12 weeks of runs from your watch'),!C[2]&&tr('decoupling, after a long run over an hour with heart rate'),!C[3]&&tr('critical speed, once you have best efforts of 3, 5, 10 and 20 minutes')].filter(Boolean);
@@ -3162,7 +3162,7 @@ function recoveryHTML(){
     <div class="recbars" role="img" aria-label="${esc(tr('Daily recovery score from your watch'))}">${v.map(x=>`<i title="${esc(fmtDate(x.d,{day:'numeric',month:'short'}))}${x.s!=null?': '+x.s:''}" style="height:${x.s??0}%;background:${x.s!=null?col(x.s):'transparent'}"></i>`).join('')}</div>
     <div class="row small mut" style="justify-content:space-between"><span>${esc(fmtDate(days[0],{day:'numeric',month:'short'}))}</span><span>${tr('Today')}</span></div>
     ${sl.length>=5?`<p class="lbl" style="margin-top:6px">${tr('Sleep')} · ${tr('average')} ${r1(asl)} h</p><div class="recbars slp">${v.map(x=>`<i style="height:${x.w?.sleep!=null?Math.min(100,x.w.sleep/10*100):0}%"></i>`).join('')}</div>`:''}
-    ${det('recHow',tr('How the score works'),`<p class="small">${tr('Each day starts at 100. Points come off when HRV is below your 7-day average, resting heart rate is above it, or you slept less than 7 hours. Green (66 and over) is normal for you; amber suggests keeping hard sessions controlled; red means take the easier option. It feeds the advice on Today and your Freshness.')}</p>`,false)}</div>`;
+    ${det('recHow',tr('How the score works'),`<p class="small">${tr('Each day starts at 100. Points come off when HRV is below your 7-day average, resting heart rate is above it, or you slept less than 7 hours. Green (66 and over) is normal for you; amber suggests keeping hard sessions controlled; red means take the easier option. It feeds the advice on Today and your Form.')}</p>`,false)}</div>`;
 }
 
 /* ================= adaptive: race predictor and fitness nudges ================= */
@@ -3207,6 +3207,8 @@ function fitnessNudge(){
   return {key,km:opt[0],label:opt[1],pred,curAt,src:p.src};
 }
 function fitnessNudgeHTML(){
+  /* one pace suggestion at a time: the weekly pace check wins when both apply */
+  if(paceTodayHTML())return '';
   const n=fitnessNudge(); if(!n)return '';
   return `<div class="panel stack small nudge"><p class="lbl">You’re getting fitter</p>
     <p style="font-size:15px">Your recent running suggests about <strong>${fmtClock(n.pred)}</strong> for ${esc(tr(n.label))}, faster than the ${fmtClock(n.curAt)} your paces are set from.</p>
@@ -3282,10 +3284,13 @@ function weekStreak(){
    Totals against the plan and your recent weeks, the easy–hard balance, the best sessions, recovery, and a coach's summary,
    then what's coming next week. */
 /* Easy, moderate and hard across a training block: time in each heart-rate band per week, from your watch */
+function effortRows(ref){const m0=mondayOf(today()), W=Array.from({length:12},(_,k)=>addDays(m0,-7*(11-k)));
+  return W.map(a=>{const b=addDays(a,6),z=[0,0,0];runReviews().filter(r=>r.date>=a&&r.date<=b).forEach(r=>{const h=r.an?.hist;if(h)h.c.forEach((sec,i)=>{const f=(h.s+i*5+2.5)/ref.v;z[f<0.8?0:f<0.87?1:2]+=sec})});const tot=z[0]+z[1]+z[2];return {a,z,tot}})}
+/* easy share over the last four weeks: the same figure on the chart and in the Progress header */
+function easyPct4(ref){const l=effortRows(ref).slice(-4).reduce((o,r)=>{o[0]+=r.z[0];o[1]+=r.tot;return o},[0,0]);return l[1]>1800?Math.round(l[0]/l[1]*100):null}
 function effortMixHTML(){
   const ref=hrMaxRef(); if(!ref)return '';
-  const m0=mondayOf(today()), W=Array.from({length:12},(_,k)=>addDays(m0,-7*(11-k)));
-  const rows=W.map(a=>{const b=addDays(a,6),z=[0,0,0];runReviews().filter(r=>r.date>=a&&r.date<=b).forEach(r=>{const h=r.an?.hist;if(h)h.c.forEach((sec,i)=>{const f=(h.s+i*5+2.5)/ref.v;z[f<0.8?0:f<0.87?1:2]+=sec})});const tot=z[0]+z[1]+z[2];return {a,z,tot}});
+  const rows=effortRows(ref);
   if(rows.filter(r=>r.tot>600).length<3)return '';
   const H=150,bw=100/12,last4=rows.slice(-4).reduce((o,r)=>{o[0]+=r.z[0];o[1]+=r.tot;return o},[0,0]), e4=last4[1]?Math.round(last4[0]/last4[1]*100):null;
   const COL=['var(--x-easy)','var(--x-mod)','var(--hard)'];
@@ -3350,7 +3355,7 @@ function weekOverviewHTML0(o){
     ${nx?`<div class="stack" style="gap:8px"><p class="h17w">${tr('Next week')} <span class="mut">· ${fmtKm(Math.round(o.nkm))} km</span></p>${nx}</div>`:''}
     <div class="row" style="gap:8px"><button class="btn sm" data-act="shareWeek" data-a="${o.a}">${tr('Share my week')}</button><a class="btn sm ghost" href="#analytics" data-act="close">${tr('Full weekly review')}</a></div></div>`;
 }
-function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';showSheet(`<div class="bar"><span class="lbl">${tr('Weekly overview')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>${weekOverviewHTML(weekOverview(a))}`)}
+function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';showSheet(`<div class="bar"><span class="lbl">${tr('Weekly review')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>${weekOverviewHTML(weekOverview(a))}`)}
 /* Today card: Sunday from 5 pm for the week just run, then Monday and Tuesday for last week */
 function weekOvCardHTML(){
   const t=today(), m=mondayOf(t), dw=dowIdx(t), a=dw===6&&new Date().getHours()>=17?m:dw<=1?addDays(m,-7):null; if(!a)return '';
@@ -3430,7 +3435,7 @@ function shareCanvas(o,opt){
       let fs=80;g.font=`400 ${fs}px ${FD}`;while(fs>48&&g.measureText(String(s[1])).width+uw>cw-24){fs-=4;g.font=`400 ${fs}px ${FD}`}
       g.fillStyle='#F4F4F2';g.fillText(String(s[1]),x,y+88);
       if(s[2]){const w=g.measureText(String(s[1])).width;g.fillStyle='#8A8F96';g.font=`500 34px ${F}`;g.fillText(s[2],x+w+12,y+88)}});
-    if(o.zbar){const zy=top+(rows-1)*165+118+20,tot=o.zbar.reduce((a,b)=>a+b,0)||1;let zx=80;[['#22A45D',o.zbar[0]],['#E8A200',o.zbar[1]],['#C0143A',o.zbar[2]]].forEach(([c,v])=>{const w=(W-160)*v/tot;g.fillStyle=c;g.fillRect(zx,zy,w,18);zx+=w});
+    if(o.zbar){const zy=top+(rows-1)*165+118+20,tot=o.zbar.reduce((a,b)=>a+b,0)||1;let zx=80;[['#22A45D',o.zbar[0]],['#FF9500',o.zbar[1]],['#C0143A',o.zbar[2]]].forEach(([c,v])=>{const w=(W-160)*v/tot;g.fillStyle=c;g.fillRect(zx,zy,w,18);zx+=w});
       const pc=o.zbar.map(v=>Math.round(v/tot*100));g.fillStyle='#8A8F96';g.font=`500 26px ${F}`;g.fillText(`${pc[0]}% ${tr('easy')} · ${pc[1]}% ${tr('moderate')} · ${pc[2]}% ${tr('hard')}`,80,zy+60)}
     let by=Math.max(top+statsH+40,bottom-tailH);
     if(o.badge){g.font=`700 36px ${F}`;let t=String(o.badge);while(t.length>4&&g.measureText(t).width>W-200)t=t.slice(0,-2).trimEnd()+'…';if(t.endsWith('……'))t=t.slice(0,-1);
@@ -4036,6 +4041,8 @@ function tacParse(txt){
 function tacPlan(s){const t=s.tac;if(!t)return null;const I=tacInfo(s),base=I.ride?tacPlanRide(s,t,I):tacPlanRun(s,t,I);
   if(s.tacAI&&!S.tacStd){const a=tacParse(s.tacAI.text);if(a)return Object.assign({},base,a,{ai:true})}return base}
 function tacKeyCalls(s){const p=tacPlan(s);return p?p.P.map(([h,c])=>[h,c[0]]).slice(0,4):[]}
+/* sportives and audaxes aren't races, so Tarmo calls the plan a ride plan there */
+const tacTitle=s=>s.type==='ride'&&['sportive','audax','multiday','gravel'].includes(s.raceGoal||planMeta().goal)?tr('Ride plan'):tr('Race tactics');
 function tacticsHTML(s){
   const t=s.tac,ride=s.type==='ride',p=tacPlan(s),seg=(k,opts,v)=>`<div class="bpseg sm" role="radiogroup" data-tk="${k}">${opts.map(([a,l])=>`<button type="button" role="radio" aria-checked="${v===a}" class="${v===a?'on':''}" data-act="tacPick" data-k="${k}" data-v="${a}">${tr(l)}</button>`).join('')}</div><input type="hidden" name="${k}" value="${esc(v||'')}">`;
   const strs=ride?TAC_STR_RIDE:TAC_STR_RUN;
@@ -4052,7 +4059,7 @@ function tacticsHTML(s){
     ${p.ifs.length?det('tacIf',`${tr('If this happens')} · ${p.ifs.length}`,`<div class="crsl">${p.ifs.map(([a,b])=>`<div style="display:block"><b>${esc(a)}</b>${b?`<br><span class="mut">${esc(b)}</span>`:''}</div>`).join('')}</div>`,false):''}
     ${aiOn()?`<button class="btn block" data-act="tacAI" data-id="${esc(s.id)}" ${S.tacBusy?'disabled':''}>${S.tacBusy?tr('The coach is writing…'):s.tacAI?tr('Ask the coach again'):tr('Ask the coach to write it')}</button><p class="small mut" style="margin-top:-4px">${tr('Sends your notes and a course summary to the assistant.')}</p>`:''}`
     :`<p class="small mut">${ride?tr('Tell the team car about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.'):tr('Tell your coach about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.')}</p>`;
-  return `<div class="panel stack tac"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Race tactics')}</p><span class="small mut">${ride?tr('From the team car'):tr('From your coach')}</span></div>
+  return `<div class="panel stack tac"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tacTitle(s)}</p><span class="small mut">${ride?tr('From the team car'):tr('From your coach')}</span></div>
     ${body}${det('tacForm',t?tr('Change what the coach knows'):tr('Tell the coach about the race'),form,!t)}</div>`;
 }
 async function tacSave(f){
@@ -4078,7 +4085,7 @@ async function tacAsk(id){
 }
 /* race-morning briefing: one line per phase, in race week */
 function tacWeekRow(s,d){const k=tacKeyCalls(s);if(!k.length)return '';
-  return mrow('rwTac',tr('Race tactics'),`<div class="tacph">${k.map(([h,c])=>`<div><p class="lbl">${esc(h)}</p><p>${esc(c)}</p></div>`).join('')}</div><button class="btn sm" style="margin-top:8px" data-act="detail" data-id="${esc(s.id)}">${tr('Full plan')}</button>`,d===0,`${k.length} ${tr('parts')}`,'bSteps')}
+  return mrow('rwTac',tacTitle(s),`<div class="tacph">${k.map(([h,c])=>`<div><p class="lbl">${esc(h)}</p><p>${esc(c)}</p></div>`).join('')}</div><button class="btn sm" style="margin-top:8px" data-act="detail" data-id="${esc(s.id)}">${tr('Full plan')}</button>`,d===0,`${k.length} ${tr('parts')}`,'bSteps')}
 
 /* ================= trust: methods, privacy, disclaimer ================= */
 const METHODS=[
@@ -4088,7 +4095,7 @@ const METHODS=[
  ['Run analysis','Synced or uploaded runs are broken down into kilometre splits, pace, heart-rate and elevation profiles, time in heart-rate zones and aerobic decoupling (how much pace per heartbeat fades through a run, a widely used marker of aerobic endurance). The race predictor uses your best recent efforts, adjusted for climbing, with Riegel’s formula.'],
  ['Strength and plyometrics','Heavy and explosive strength training improves running economy and time-trial performance in distance runners (Balsalobre-Fernández 2016; Blagrove 2018). Core and hip work and the Copenhagen plank are included for resilience (Ferber 2015; Harøy 2019).'],
  ['Daily check-ins','Simple subjective ratings of sleep, soreness, energy, mood and stress track how you’re coping with training as well as, or better than, many objective markers (Saw 2016). HRV and resting heart rate from your watch are compared with your own 7-day average, never with population norms.'],
- ['Training load chart','Fitness, fatigue and freshness follow the Banister impulse–response model used by TrainingPeaks and intervals.icu: 42-day and 7-day weighted averages of session load.'],
+ ['Training load chart','Fitness, fatigue and form follow the Banister impulse–response model used by TrainingPeaks and intervals.icu: 42-day and 7-day weighted averages of session load.'],
  ['Fuel and hydration','Carbohydrate and fluid guidance follows the joint position statement of the American College of Sports Medicine, Academy of Nutrition and Dietetics and Dietitians of Canada (Thomas 2016).'],
  ['What Tarmo hasn’t proven','Tarmo applies published evidence, but Tarmo itself hasn’t been tested in a trial. Plans are generated by rules, not by a coach who knows you. Use your judgement, and adjust or rest when your body says so.']];
 function openMethods(){
@@ -4104,7 +4111,7 @@ function privacyHTML(){
     <p><strong>Why:</strong> only to plan and adapt your training and show your progress. Nothing is sold, shared with advertisers, or used for analytics. There are no third-party trackers.</p>
     <p><strong>Where:</strong> in the app’s Supabase database. Row-level security means only your signed-in account can read or change your rows.</p>
     <p><strong>Other services:</strong> run maps load map images from OpenStreetMap (or CARTO), which sees the map area being viewed but not your account. If the Ask Tarmo assistant is switched on, each message and a short training summary go to the AI service (Groq by default) to write the reply.</p>
-    <p><strong>Your rights:</strong> export everything (JSON) or delete all your training data at any time from this screen. To close your sign-in account as well, contact whoever runs Tarmo (see the privacy policy). Health and wellbeing data is a special category under UK GDPR; Tarmo stores it because you choose to enter or sync it.</p>
+    <p><strong>Your rights:</strong> export everything (JSON) or delete all your training data at any time from Settings › Data and privacy. To close your sign-in account as well, contact whoever runs Tarmo (see the privacy policy). Health and wellbeing data is a special category under UK GDPR; Tarmo stores it because you choose to enter or sync it.</p>
     <p class="mut">If you run Tarmo for other people, you’re the data controller: add your name and contact details here and keep a data processing agreement with Supabase.</p></div>`,false);
 }
 
@@ -4651,13 +4658,13 @@ function topAvatar(){
 }
 function ageOf(b){if(!isDate(b))return null;const t=today();let a=+t.slice(0,4)-+b.slice(0,4);if(t.slice(5)<b.slice(5))a--;return a>=0&&a<120?a:null}
 function youWeekCardHTML(){
-  const rs=runReviews(), m0=mondayOf(today()), wk=Array.from({length:12},(_,i)=>addDays(m0,-7*(11-i)));
+  const rs=YR.acts(), m0=mondayOf(today()), wk=Array.from({length:12},(_,i)=>addDays(m0,-7*(11-i)));
   const km=wk.map(a=>{const b=addDays(a,6);return rs.filter(r=>r.date>=a&&r.date<=b).reduce((x,r)=>x+(+r.distanceKm||0),0)});
   const tw=rs.filter(r=>r.date>=m0), twKm=tw.reduce((x,r)=>x+(+r.distanceKm||0),0), twSec=tw.reduce((x,r)=>x+(+r.durationSec||0),0), twUp=tw.reduce((x,r)=>x+(+(r.an?.up??r.elevation)||0),0);
   const W=340,H=120,mx=Math.max(10,...km)*1.15,X=i=>8+i*(W-16)/11,Y=v=>H-8-(v/mx)*(H-22);
   const pts=km.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
   return `<div class="panel stack" style="gap:10px"><p class="h17w">${tr('This week')}</p>
-    <div class="keynums" style="border-top:0;padding-top:0"><div class="kr k3"><div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(Math.round(twKm*10)/10)}<small>km</small></div></div><div><p class="lbl">${tr('Time')}</p><div class="num">${twSec>=3600?Math.floor(twSec/3600)+'<small>h</small> '+Math.round(twSec%3600/60):Math.round(twSec/60)}<small>min</small></div></div><div><p class="lbl">${tr('Climb')}</p><div class="num">${Math.round(twUp)}<small>m</small></div></div></div></div>
+    <div class="keynums" style="border-top:0;padding-top:0"><div class="kr k3"><div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(Math.round(twKm*10)/10)}<small>km</small></div></div><div><p class="lbl">${tr('Time')}</p><div class="num">${twSec>=3600?Math.floor(twSec/3600)+'<small>h</small> '+Math.round(twSec%3600/60):Math.round(twSec/60)}<small>min</small></div></div><div><p class="lbl">${tr('Elevation gain')}</p><div class="num">${Math.round(twUp)}<small>m</small></div></div></div></div>
     <p class="lbl">${tr('Past 12 weeks')}</p>
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(tr('Running distance, past 12 weeks'))}"><defs><linearGradient id="ywk" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--fit)" stop-opacity=".45"/><stop offset="1" style="stop-color:var(--fit)" stop-opacity="0"/></linearGradient></defs>
       <line x1="0" x2="${W}" y1="${H-8}" y2="${H-8}" style="stroke:var(--line)"/><polygon points="${X(0)},${H-8} ${pts} ${X(11)},${H-8}" fill="url(#ywk)"/><polyline points="${pts}" fill="none" style="stroke:var(--fit)" stroke-width="2.6" stroke-linejoin="round"/>
@@ -4689,9 +4696,9 @@ function vGuide(){
    ${GUIDE_SECS.map(sec).join('')}
    <div class="section"><div class="hd"><h3>${tr('How Tarmo works')}</h3></div><div class="panel stack small"><p>${tr('How plans, paces, check-ins and load are worked out, with the research behind them.')}</p><button class="btn" data-act="methods" style="align-self:flex-start">${tr('Read how Tarmo works')}</button></div></div></div>`}
 function vProfile(){
-  const p=pInfo(), P=S.profile||{}, runs=runReviews(), y=today().slice(0,4);
+  const p=pInfo(), P=S.profile||{}, runs=YR.acts(), y=today().slice(0,4);
   const kmYr=runs.filter(r=>r.date.startsWith(y)).reduce((a,r)=>a+(+r.distanceKm||0),0);
-  const pbs=pbTable(pbEfforts(),'all').length, streak=weekStreak(), age=ageOf(p.birthday);
+  const pbs=YR.bests?pbTable(pbEfforts(),'all').length:0, streak=weekStreak(), age=ageOf(p.birthday);
   const facts=[age!=null?`${age}`:'',p.location||''].filter(Boolean).join(' · ');
   const I={plan:SET_ICO.plan,shoe:'<path d="M3 15c0-3 1-7 3-8l3 3c2 1 4 1 6 2l4 1c1 0 2 1 2 2v2H3z"/><path d="M3 18h18"/>',coach:'<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><path d="M16 6l2 2 4-4"/>',wb:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
   const link=(act,k,label,sub,extra)=>`<button class="smi" data-act="${act}" ${extra||''}><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg></span><span class="stx"><b>${esc(tr(label))}</b>${sub?`<span>${esc(tr(sub))}</span>`:''}</span><span class="mut">›</span></button>`;
@@ -4700,23 +4707,23 @@ function vProfile(){
      <div class="youid"><h1 class="pname" style="font-size:${(p.name||'').length>12?24:(p.name||'').length>8?30:36}px!important">${esc(p.name||tr('Your name'))}</h1>${facts?`<p class="youfx">${esc(facts)}</p>`:''}</div>
      <button class="btn sm" data-act="personal">${tr('Edit')}</button></div>
    <div class="keynums"><div class="kr k3">
-     <div><p class="lbl">${tr('Runs')}</p><div class="num">${runs.length}</div></div>
+     <div><p class="lbl">${tr(YR.noun)}</p><div class="num">${runs.length}</div></div>
      <div><p class="lbl">${esc(y)}</p><div class="num">${fmtKm(Math.round(kmYr))}<small>km</small></div></div>
      <div><p class="lbl">${tr('Streak')}</p><div class="num">${streak}<small>${streak===1?tr('week'):tr('weeks')}</small></div></div></div></div></div>
    ${youWeekCardHTML()}
    ${stickerShelfHTML()}
    ${badgeShelfHTML()}
    <div class="setmenu">
-     ${link('profGo','plan','Training plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
+     ${link('profGo','plan','Your plans',hasPlan()?planMeta().label:'No active plan','data-r="settings" data-h="Your plans"')}
      ${link('mySess','wb','My sessions',(S.profile?.mySessions||[]).length?`${(S.profile.mySessions||[]).length} saved · build a new one`:'Build your own sessions from blocks')}
      ${link('goSet','coach','Coach and sharing','Share with a coach, or coach others','data-v="coach" data-from="you"')}
-     ${link('profGo','pb','Personal records',pbs?`${pbs} distances`:'','data-r="analytics" data-h="Personal bests"')}
-     ${link('profGo','pred','Race predictor','','data-r="analytics" data-h="Race predictor"')}
-     ${link('profGo','fuel','Fuel and hydration','Daily targets and race fuelling','data-r="fuel" data-h=""')}
+     ${YR.bests?link('profGo','pb','Personal bests',pbs?`${pbs} distances`:'','data-r="analytics" data-h="Personal bests"'):''}
+     ${YR.bests?link('profGo','pred','Race predictor','','data-r="analytics" data-h="Race predictor"'):''}
+     ${link('profGo','fuel','Fuelling and hydration','Daily targets and race fuelling','data-r="fuel" data-h=""')}
      ${p.gender!=='male'?link('cycleOpen','cyc','Menstrual cycle',cyc().on?'Tracking':'Optional: how your cycle affects training'):''}
      ${aiOn()?link('aiOpen','ask','Ask Tarmo','Help, changes and new sessions'):''}
      ${link('guideGo','how','Guide','What each chart means, and how Tarmo works')}
-     ${link('profGo','set','Settings','Watch, shoes, nutrition and more','data-r="settings" data-h=""')}
+     ${link('profGo','set','Settings',isTarmo()?'GPS device, plan, numbers, reminders and more':'Watch, plan, paces, reminders and more','data-r="settings" data-h=""')}
    </div>
    ${S.email?`<p class="small mut">Signed in as ${esc(S.email)}</p>`:''}
   </div>`;
@@ -4912,7 +4919,7 @@ function openPersonal(){
     <div class="fg2"><div class="fld"><label for="pf_g">Gender <span class="mut">(optional)</span></label><select id="pf_g" name="gender">${g.map(([v,l])=>`<option value="${v}" ${p.gender===v?'selected':''}>${esc(tr(l))}</option>`).join('')}</select></div>
      <div class="fld"><label for="pf_b">Birthday <span class="mut">(optional)</span></label><input id="pf_b" name="birthday" type="date" value="${esc(p.birthday)}" max="${today()}"></div></div>
     <div class="fg2"><div class="fld"><label for="pf_h">Height (cm)</label><input id="pf_h" name="heightCm" inputmode="numeric" value="${esc(p.heightCm)}"></div>
-     <div class="fld"><label for="pf_w">Body weight (kg)</label><input id="pf_w" name="weightKg" inputmode="decimal" value="${esc(P.weightKg??'')}"></div></div>
+     ${isTarmo()?'':`<div class="fld"><label for="pf_w">Body weight (kg)</label><input id="pf_w" name="weightKg" inputmode="decimal" value="${esc(P.weightKg??'')}"></div>`}</div>
     <div class="fld"><label for="pf_m">Maximum heart rate <span class="mut">(optional)</span></label><input id="pf_m" name="maxHr" type="number" inputmode="numeric" min="120" max="230" value="${esc(p.maxHr||'')}" placeholder="From a hard race or test"><span class="hint">Used for heart-rate zones. If blank, Tarmo uses the highest heart rate in your runs.</span></div>
     <div class="fld"><label for="pf_l">Location</label><input id="pf_l" name="location" value="${esc(p.location)}" maxlength="60" placeholder="e.g. United Kingdom"></div>
     <p class="small mut">All optional. Body weight sizes fuel and hydration guidance; the rest personalises your profile. Your photo is stored with your Tarmo account and only you can see it.</p>
@@ -4933,7 +4940,7 @@ function readPhoto(file){
 async function submitPersonal(form){
   const fd=new FormData(form), er=$('#pfErr2'), errs=[];
   const h=fstr(fd,'heightCm'), w=fstr(fd,'weightKg'), b=fstr(fd,'birthday');
-  const hn=h?Number(h):'', wn=w?Number(w):null;
+  const hn=h?Number(h):'', wn=fd.has('weightKg')?(w?Number(w):null):(S.profile?.weightKg??null);
   if(h&&!(hn>=100&&hn<=230))errs.push('Height should be between 100 and 230 cm.');
   if(w&&!(wn>=30&&wn<=200))errs.push('Body weight should be between 30 and 200 kg.');
   if(b&&(!isDate(b)||b>today()))errs.push('Choose a valid birthday.');
@@ -4941,7 +4948,9 @@ async function submitPersonal(form){
   if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}
   const cur=pInfo(), person={name:fstr(fd,'name'),gender:fstr(fd,'gender'),birthday:b,heightCm:hn,location:fstr(fd,'location'),maxHr:mhn,photo:S.newPhoto===undefined?cur.photo:S.newPhoto};
   const btn=$('#pfSave');btn.disabled=true;btn.textContent='Saving…';
-  try{await save(S.refs.profile,Object.assign(clone(S.profile),{person,weightKg:wn,updatedAt:new Date().toISOString()}));closeSheet();toast('Profile saved')}
+  /* one body weight: Tarmo's power numbers read ride.kg, so keep it in step */
+  const NP0=Object.assign(clone(S.profile),{person,weightKg:wn,updatedAt:new Date().toISOString()});if(NP0.ride)NP0.ride=Object.assign({},NP0.ride,{kg:wn||NP0.ride.kg||null});
+  try{await save(S.refs.profile,NP0);closeSheet();toast('Profile saved')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='Save'}
 }
 function profGo(r,h){S.anRestored=1;S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
@@ -4963,6 +4972,11 @@ function raceSoon(days){
   const s=allSessions().find(x=>(x.type==='test'||x.event?.kind==='race')&&x.date>=t&&x.date<=lim&&!reviewFor(x.id));
   return s||null;
 }
+/* one source for race-day carbohydrate (Thomas et al. 2016; Jeukendrup 2014), used by race week and the Fuel page */
+function raceDuring(mins){return mins<60?'Nothing needed. Water at a station only if it’s hot.'
+  :mins<90?'A small amount helps: one gel or a few mouthfuls of sports drink (about 20–30 g) around halfway, if you’ve practised with it. Drink to thirst at stations.'
+  :mins<150?'About 30–60 g of carbohydrate an hour, from gels or drink you’ve tried in training. Start around 30–40 minutes in. Drink to thirst at stations.'
+  :'60–90 g an hour, from products mixing glucose and fructose that you’ve practised with. Start early, little and often. Drink to thirst; don’t force fluid.'}
 function raceWeekHTML_P(){
   const s=raceSoon(7); if(!s)return '';
   const km=+s.raceKm||+s.event?.km||+s.distanceKm||10, kg=+S.profile?.weightKg||70, T=raceTarget(s), mins=T?T/60:km*5;
@@ -4971,7 +4985,7 @@ function raceWeekHTML_P(){
     :mins>=90?`A carbohydrate-rich day: about 7–10 g per kg (${g(7,10)}). Normal-sized meals built around rice, pasta, bread or potatoes.`
     :'Normal meals you know well. No need to load up for a race this short. Go easy on fibre, fat and spicy food in the evening.';
   const morning=`About 1–3 g per kg of carbohydrate (${g(1,km>=30?3:2)}), 2–4 hours before the start, of something you’ve eaten before a hard session: porridge, toast and jam, a bagel, a banana. Small amounts of water up to an hour before.`;
-  const during=mins<60?'Nothing needed. Water at a station only if it’s hot.':mins<150?`About 30–60 g of carbohydrate an hour, from gels or drink you’ve tried in training. Start around 30–40 minutes in.`:`60–90 g an hour, from products mixing glucose and fructose that you’ve practised with. Start early, little and often.`;
+  const during=raceDuring(mins);
   const kit=['Race number, pins or a number belt','Shoes you’ve done a long run or hard session in','Watch charged, race screen set up','Kit you’ve worn in training (nothing new)',mins>=60?'Gels or drink you’ve practised with':'',
     'Anti-chafe balm or plasters','Old top or bin bag to keep warm at the start','Dry top, drink and snack for afterwards','Travel, parking and start time checked'].filter(Boolean);
   const train=d<=1?'Rest or a 15–20 minute jog with a few strides. Lay your kit out tonight.':'Less running this week, with a few short, quick efforts to stay sharp. Nothing new: shoes, food or sessions. Bank sleep on the two nights before; the night before often goes badly and that’s fine.';
@@ -5125,8 +5139,12 @@ function stkSwap(el,full){if(!el||!el.classList.contains('stkwrap'))return el;co
 function cxOpen(el,auto){if(!el||S.cx)return;const ph=document.createElement('div');ph.className='cxph';ph.style.height=el.offsetHeight+'px';el.replaceWith(ph);
   const o=document.createElement('div');o.id='cxfull';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
   o.innerHTML=`<div class="cxbar"><strong>${esc(el.dataset.title||'')}</strong><button class="btn sm" data-act="cxClose">${tr('Close')}</button></div>`;o.appendChild(el);document.body.appendChild(o);S.stkAvail=0;el=stkSwap(el,true);if(el.classList.contains('stkwrap')&&innerWidth>innerHeight){const g=el.querySelector('svg.stk');if(g){S.stkAvail=innerHeight-g.getBoundingClientRect().top-30;S.stkAvailW=g.getBoundingClientRect().width;el=stkSwap(el,true)}}el.classList.add('cxon');document.body.classList.add('cxlock');S.cx={el,ph,auto:!!auto};requestAnimationFrame(()=>{try{cxAxes(el,true)}catch(e){}});
-  try{const m=el.querySelector('svg.runmap[data-rid]');if(m)setTimeout(()=>mapAt(m.dataset.rid,0),50)}catch(e){}}
-function cxClose(){const c=S.cx;if(!c)return;S.cx=null;try{cxAxes(c.el,false)}catch(e){}c.el.classList.remove('cxon');let el=c.el;if(c.ph.isConnected){c.ph.replaceWith(el);el=stkSwap(el,false);if(el.classList.contains('stkwrap')){delete el.dataset.cxd;cxDecorate()}}document.getElementById('cxfull')?.remove();document.body.classList.remove('cxlock')}
+  try{const m=el.querySelector('svg.runmap[data-rid]');if(m){mapFit(m,true);setTimeout(()=>mapAt(m.dataset.rid,0),50)}}catch(e){}}
+/* a map is drawn 640×400; full screen on a phone is tall, so redraw it to the box's shape so the whole route fits */
+function mapFit(m,full){const k=m.dataset.rid,rt=S.mapRoute?.[k];if(!rt)return;const box=m.closest('.mapwrap')||m.parentElement;let h=400;
+  if(full){const bw=box.clientWidth||innerWidth,bh=Math.max(220,innerHeight-170);h=Math.round(Math.max(120,Math.min(1400,640*bh/bw)))}
+  const t=document.createElement('div');t.innerHTML=mapSVG(rt,{scrub:k,w:640,h});const n=t.firstElementChild;if(n)m.replaceWith(n)}
+function cxClose(){const c=S.cx;if(!c)return;S.cx=null;try{cxAxes(c.el,false)}catch(e){}try{const m=c.el.querySelector('svg.runmap[data-rid]');if(m)mapFit(m,false)}catch(e){}c.el.classList.remove('cxon');let el=c.el;if(c.ph.isConnected){c.ph.replaceWith(el);el=stkSwap(el,false);if(el.classList.contains('stkwrap')){delete el.dataset.cxd;cxDecorate()}}document.getElementById('cxfull')?.remove();document.body.classList.remove('cxlock')}
 (()=>{try{new MutationObserver(()=>cxDecorate()).observe(document.documentElement,{childList:true,subtree:true});
   const mq=matchMedia('(orientation: landscape) and (max-height: 520px)');
   const on=e=>{if(e.matches&&!S.cx){const vh=innerHeight,c=[...document.querySelectorAll('.chartx')].filter(x=>!x.closest('#cxfull')).map(x=>{const r=x.getBoundingClientRect();return {x,v:Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0))}}).filter(o=>o.v>60).sort((a,b)=>b.v-a.v)[0];if(c)cxOpen(c.x,true)}else if(!e.matches&&S.cx&&S.cx.auto)cxClose()};
@@ -5336,8 +5354,11 @@ async function showShared(tok){
 /* ================= Today (home) ================= */
 function homeHead(){
   const cw=currentWeek(),N=planLen(),M=planMeta(),P=S.profile,t=today(),race=P.raceDate?diffDays(t,P.raceDate):null;
-  const chip=race!=null&&race>=0?`<span class="chip">${race===0?tr('Race day'):race===1?tr('Race tomorrow'):tr(`Race in ${race} days`)}</span>`:'';
+  /* race week has its own countdown, so the header chip steps aside that week */
+  const chip=race!=null&&race>=0&&!(race<=7&&raceWeekHTML())?`<span class="chip">${race===0?tr('Race day'):race===1?tr('Race tomorrow'):tr(`Race in ${race} days`)}</span>`:'';
   if(cw===0)return `<div class="homehead"><div><p class="lbl">${esc(M.label)}</p><p style="margin-top:6px">Starts ${esc(fmtDate(P.startDate,{weekday:'long',day:'numeric',month:'long'}))} · <strong>${diffDays(t,P.startDate)} days to go</strong></p></div>${chip}</div>`;
+  /* a finished plan shows the review card, then the next-plan card: no third panel on top */
+  if(cw>N&&(planReviewCardHTML()||nextPlanCardHTML()))return '';
   if(cw>N)return `<div class="panel stack small"><p class="lbl">${esc(M.label)} complete</p><p>Plan finished. Share how it went, then build your next one.</p><div class="row" style="gap:8px"><button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button><button class="btn primary sm" data-act="buildNew">Build your next plan</button></div></div>`;
   return `<div class="homehead"><div style="min-width:0"><p class="lbl">${esc(M.label)}${(S.weeks[cw]?.phase||PHASE[cw])?' · '+esc(S.weeks[cw]?.phase||PHASE[cw]):''}</p></div>${chip}</div>`;
 }
@@ -5385,6 +5406,7 @@ function mapSVG(route,opt){
   const L=mapLayout(pts,W,H,28); if(!L)return routeSVG(route);
   const dark=isDark(), tiles=mapTiles(L,W,H,dark), dim=false;
   const P=L.xy.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '), s=L.xy[0], e=L.xy[L.xy.length-1];
+  if(opt.scrub)(S.mapRoute||(S.mapRoute={}))[opt.scrub]=route;
   if(opt.scrub){let c=0;const cum=[0];for(let i=1;i<L.xy.length;i++){c+=Math.hypot(L.xy[i][0]-L.xy[i-1][0],L.xy[i][1]-L.xy[i-1][1]);cum.push(c)}(S.mapScrub||(S.mapScrub={}))[opt.scrub]={xy:L.xy,cum:cum.map(v=>v/(c||1))}}
   return `<svg class="runmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr('Map of this run'))}" preserveAspectRatio="xMidYMid slice"${opt.scrub?` data-rid="${esc(opt.scrub)}"`:''}>
     <rect width="${W}" height="${H}" style="fill:var(--surf)"/>
@@ -5486,15 +5508,16 @@ function runAnalysisHTML(r){
   const bests=r.best?PB_DIST.filter(([D,l])=>r.best[D]&&pbShown(l)).map(([D,l])=>`<span class="chip${pbs.some(x=>x.D===D)?' pbchip':''}">${esc(tr(l))} ${fmtClock(r.best[D])}${pbs.some(x=>x.D===D)?' · PB':''}</span>`).join(''):'';
   const laps=(r.laps&&r.laps.length?r.laps:r.file?.laps||[]).filter(l=>l.sec>0);
   const RP=an?runReport(r):null;
-  const key4=`<div class="keynums k6">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Avg pace',pace?fmtClock(Math.round(pace)):'','/km'],['Moving time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Climb',climb!=null&&+climb>0?Math.round(+climb):null,'m'],['Avg heart rate',an?.hr||r.avgHr,'bpm'],['Avg power',+r.runW>0?Math.round(+r.runW):null,'W']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div>`;
+  const key4=`<div class="keynums k6">${[['Distance',(an?an.dist/1000:+r.distanceKm||0).toFixed(2),'km'],['Avg pace',pace?fmtClock(Math.round(pace)):'','/km'],['Moving time',an?fmtClock(an.mov):r.durationSec?fmtClock(r.durationSec):'',''],['Elevation gain',climb!=null&&+climb>0?Math.round(+climb):null,'m'],['Avg heart rate',an?.hr||r.avgHr,'bpm'],['Avg power',+r.runW>0?Math.round(+r.runW):null,'W']].filter(x=>x[1]!=null&&x[1]!=='').map(([l,v,u])=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('')}</div>`;
   const REPS=`${RP&&RP.R&&RP.R.list.length>=2?repsHTML(r,RP):RP?'':complianceHTML(r,s)}${laps.length>1?`<div class="panel stack small"><p class="lbl">Laps and reps</p><div class="scroll"><table class="t"><thead><tr><th>#</th><th>Distance</th><th>Time</th><th>Pace</th><th>HR</th></tr></thead><tbody>${laps.map((l,i)=>`<tr class="${l.intensity===1?'reclap':''}"><td class="n">${i+1}</td><td class="n">${l.km?(l.km<1?Math.round(l.km*1000)+' m':fmtKm(Math.round(l.km*100)/100)+' km'):'–'}</td><td class="n">${fmtClock(Math.round(l.sec))}</td><td class="n">${l.km?fmtClock(Math.round(l.sec/l.km)):'–'}</td><td class="n">${l.hr||''}</td></tr>`).join('')}</tbody></table></div>${laps.some(l=>l.intensity===1)?'<p class="small mut">Recovery laps are dimmed.</p>':''}</div>`:''}`, rid=r.id;
   let RT=S.rTabId===r.id&&S.rTab?S.rTab:'sum';
+  (S.repsShown||(S.repsShown={}))[r.id]=!!REPS.trim();
   const TB=[['sum','Summary'],REPS.trim()?['reps','Reps']:null,an?['charts','Charts']:null,r.route?['map','Map']:null].filter(Boolean);
   if(!TB.some(x=>x[0]===RT))RT='sum';
   return `<div class="stack runan">${key4}${TB.length<2?'':`<div class="antabs rtabs" role="tablist">${TB.map(([k,l])=>`<button role="tab" data-act="rTab" data-id="${esc(rid)}" data-v="${k}" aria-selected="${k===RT}">${tr(l)}</button>`).join('')}</div>`}
     ${RT==='sum'?`${cnFor(r).length?cnBlockHTML(cnFor(r),true):''}${RP?plannedBoxHTML(r)+reportHTML(r)+(cnFor(r).some(n=>n.hide_auto)&&!(S.notesNow||{})['auto'+r.id]?`<button class="linkbtn small" data-act="cnShowAuto" data-id="${esc(r.id)}">${tr('Your coach has hidden Tarmo’s notes for this run. Show them')}</button>`:(r.needsReview&&!(S.notesNow||{})[r.id]?coachNotesHTML(r):(()=>{const h=coachNotesHTML(r);return h?`<div class="rnotes">${h}</div>`:''})())):(isRun(r.type||'run')?coachNotesHTML(r):'')}${bests?`<div class="stack" style="gap:8px"><p class="lbl">Best efforts in this run</p><div class="row" style="gap:6px">${bests}</div></div>`:''}`:''}
     ${RT==='reps'?REPS:''}
-    ${RT==='charts'?`<div class="grid g4 anstats">${st('Max HR',an?.maxHr||r.maxHr,'bpm')}${st('Climb',climb,'m')}${st('Cadence',spm(an?.cad||r.cadence),'spm')}${st('Load',tss?tss.tss:'','')}${an?.dur?st('Durability',an.dur.pct,'%'):''}</div>
+    ${RT==='charts'?`<div class="grid g4 anstats">${st('Max HR',an?.maxHr||r.maxHr,'bpm')}${st('Cadence',spm(an?.cad||r.cadence),'spm')}${st('Load',tss?tss.tss:'','')}${an?.dur?st('Durability',an.dur.pct,'%'):''}</div>
     ${an?.tm?stackHTML(r,RP):''}
     ${an?.p&&!an.tm?`<div class="panel stack" style="gap:4px"><p class="lbl">Pace</p>${lineChart(an.x,an.p,{invert:true,clip:true,color:'var(--brand)',fmt:v=>fmtClock(Math.round(v)),minSpan:20,label:'Pace through the run'})}</div>`:''}
     ${an?.h&&!an.tm?`<div class="panel stack" style="gap:4px"><p class="lbl">Heart rate</p>${lineChart(an.x,an.h,{color:'var(--hr)',minSpan:10,label:'Heart rate through the run'})}</div>`:''}
@@ -5504,7 +5527,7 @@ function runAnalysisHTML(r){
       ${an.splits.some(x=>hrBand(x.hr)!=null||paceBand(x.km>0?x.sec/x.km:0)!=null)?hrBandKey():''}</div>`:''}
     ${an?.sm?strideHTML(r):''}
     ${an?zonesHTML(an):''}
-    ${dec!=null?`<div class="panel stack small"><p class="lbl">Aerobic decoupling${r.icuDec!=null?' · intervals.icu':''}</p><p style="font-size:15px"><strong>${dec>0?'+':''}${dec}%</strong> ${dec<5?'· well coupled':dec<10?'· some drift':'· marked drift'}</p></div>`:''}`:''}
+    ${dec!=null?`<div class="panel stack small"><p class="lbl">${tr('Heart-rate drift (decoupling)')}${r.icuDec!=null?' · intervals.icu':''}</p><p style="font-size:15px"><strong>${dec>0?'+':''}${dec}%</strong> ${dec<5?'· well coupled':dec<10?'· some drift':'· marked drift'}</p></div>`:''}`:''}
     ${RT==='map'?`${r.route?`<div class="chartx" data-title="${esc(tr('Map'))}"><div class="mapwrap">${mapSVG(r.route,an?.tm?{scrub:r.id}:{})}</div>${an?.tm?`<div class="mapscrub"><input type="range" class="mapslide" data-rid="${esc(r.id)}" min="0" max="1000" value="0" aria-label="${esc(tr('Move along the run'))}"><div class="stkread mono small" id="mapr_${esc(r.id)}"><span></span></div></div>`:''}</div>`:''}`:''}
   </div>`;
 }
@@ -6102,14 +6125,14 @@ function cnRepsHTML(ch,hasT){
     <div class="cnkey">${[['g',hasT?'On target':'On pace'],['s','A touch slow'],['q','Quicker']].filter(([k])=>ch.some(x=>x.c===k)).map(([k,t])=>`<span><i class="kc ${k}"></i>${tr(t)}</span>`).join('')}${anyU?`<span><i class="ku"></i>${tr('Uphill')}</span>`:''}${anyT?`<span><i class="kt"></i>${tr('Target')}</span>`:''}</div>`;
 }
 function coachNotesHTML(r){
-  if(r.needsReview&&!(S.notesNow||{})[r.id]&&isRun(r.type||'run')&&r.an)return `<div class="panel stack cnotes"><p class="lbl">${tr('Coach’s notes')}</p>
+  if(r.needsReview&&!(S.notesNow||{})[r.id]&&isRun(r.type||'run')&&r.an)return `<div class="panel stack cnotes"><p class="lbl">${tr('Coach’s feedback')}</p>
     <p>${tr('I’ll write your notes once you’ve done your debrief, so I can take into account how you slept, how your legs felt, the conditions and the shoes you wore.')}</p>
     <div class="row" style="gap:8px">${runReviewBtn(r)}<button class="btn sm ghost" data-act="notesNow" data-id="${esc(r.id)}">${tr('Show the notes now')}</button></div></div>`;
   const C=coachNotes(r);if(!C)return '';
   const nb=t=>esc(t).replace(/(\d) (m|km|s|s\/km|s\/mi|min)\b/g,'$1\u00a0$2');
   const good=['Spot on','Good'].includes(C.badge), more=C.manual?'':C.cr?`${cnRepsHTML(C.cr.chart,C.cr.hasT)}${C.cr.prose.slice(1).map(t=>`<p>${nb(t)}</p>`).join('')}`
     :`${C.point?`<p>${esc(C.point)}</p>`:''}${C.detail?`<p>${C.detail}</p>`:''}${C.more.map(t=>`<p>${t}</p>`).join('')}${C.eff!=null?`<p class="small mut">${tr('Efficiency')}: ${C.eff}% · ${tr('100% is your recent average; higher means the same pace cost you less.')}</p>`:''}`;
-  return `<div class="panel stack cnotes"><div class="row" style="justify-content:space-between;align-items:center"><p class="lbl">${tr('Coach’s notes')}</p><span class="cnv ${C.badge==='Spot on'?'ok':good?'':'warn'}">${tr(C.badge||C.verdict)}</span></div>
+  return `<div class="panel stack cnotes"><div class="row" style="justify-content:space-between;align-items:center"><p class="lbl">${tr('Coach’s feedback')}</p><span class="cnv ${C.badge==='Spot on'?'ok':good?'':'warn'}">${tr(C.badge||C.verdict)}</span></div>
     <p class="cnh">${nb(C.head||C.gist)}</p>
     ${C.keep?`<p class="cnl ok"><i aria-hidden="true">✓</i><span>${nb(C.keep)}</span></p>`:''}
     ${C.next?`<p class="cnl nx"><i aria-hidden="true">→</i><span>${nb(C.next)}</span></p>`:''}
@@ -6150,7 +6173,7 @@ function stkToggle(el){const k=el.dataset.k,on=stkOn(),nx=on.includes(k)?on.filt
   const r=S.reviews.find(x=>x.id===el.dataset.rid),w=el.closest('.stkwrap');if(!r||!w)return;const t=document.createElement('div');t.innerHTML=stackHTML(r,runReport(r),true);const nw=t.firstElementChild;if(w.classList.contains('cxon'))nw.classList.add('cxon');w.replaceWith(nw);if(S.cx&&S.cx.el===w)S.cx.el=nw}
 function stackHTML(r,R,full){
   const an=r.an; if(!an?.tm)return '';
-  const all=[['p',tr('Pace'),an.p,v=>fmtClock(Math.round(v)),'/km','var(--brand)',true,20],['h',tr('Heart rate'),an.h,v=>Math.round(v),' bpm','var(--hr)',false,10],['c',tr('Cadence'),an.c,v=>Math.round(v),' spm','var(--violet)',false,8],['st',tr('Step length'),an.st,v=>(+v).toFixed(2),' m','#2FD4C8',false,0.1],['gc',tr('Ground contact'),an.gc,v=>Math.round(v),' ms','#E8C547',false,15],['pw',tr('Power'),an.pw,v=>Math.round(v),' W','#FF7A00',false,20],['a',tr('Elevation'),an.a,v=>Math.round(v),' m','var(--chrome)',false,10]].filter(x=>x[2]&&x[2].some(v=>v!=null));
+  const all=[['p',tr('Pace'),an.p,v=>fmtClock(Math.round(v)),'/km','var(--brand)',true,20],['h',tr('Heart rate'),an.h,v=>Math.round(v),' bpm','var(--hr)',false,10],['c',tr('Cadence'),an.c,v=>Math.round(v),' spm','var(--violet)',false,8],['st',tr('Stride length'),an.st,v=>(+v).toFixed(2),' m','#2FD4C8',false,0.1],['gc',tr('Ground contact time'),an.gc,v=>Math.round(v),' ms','#E8C547',false,15],['pw',tr('Power'),an.pw,v=>Math.round(v),' W','#FF7A00',false,20],['a',tr('Elevation'),an.a,v=>Math.round(v),' m','var(--chrome)',false,10]].filter(x=>x[2]&&x[2].some(v=>v!=null));
   /* upright: the four lines as before; sideways or full screen: choose any line, including stride and power */
   const BASE=['p','h','c','a'], on=full?stkOn():BASE, rows=all.filter(x=>on.includes(x[0])); if(!rows.length&&all.length)rows.push(all[0]);
   const extra=all.some(x=>!BASE.includes(x[0]));
@@ -6385,7 +6408,7 @@ function devStepsHTML(d){
   const st=[[tr('Make a free account at intervals.icu'),''],[d.step,d.sub?tr(d.sub):''],[tr('In intervals.icu: Settings → Developer Settings → copy your API key'),''],[tr('Paste it here'),'']];
   return `${d.note?`<div class="devnote">${tr(d.note)}</div>`:''}<ol class="devsteps">${st.map(([a,b])=>`<li><span>${a}${b?`<small>${esc(b)}</small>`:''}</span></li>`).join('')}</ol>`}
 function syncSettingsHTML(){
-  if(!S.refs.sync)return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div><div class="panel small"><p class="mut">Automatic sync from your watch through intervals.icu works in the installed Tarmo app. Here, upload files under Import workouts.</p></div></div>`;
+  if(!S.refs.sync)return `<div class="section"><div class="hd"><h3>Devices and sync</h3></div><div class="panel small"><p class="mut">Automatic sync from your watch through intervals.icu works in the installed Tarmo app. Here, upload files under Import workouts.</p></div></div>`;
   const c=S.sync, r=c?.lastResult;
   if(!c){const d=devOf(S.devPick||S.profile?.device||'');
    return `<div class="section"><div class="hd"><h3>${tr('Connect your device')}</h3></div>
@@ -6399,7 +6422,7 @@ function syncSettingsHTML(){
      <p class="err" id="syErr" hidden></p>
      <button class="btn primary" type="submit" id="syBtn" style="align-self:flex-start">Connect and sync</button></form>
      ${det('syHow',tr(`${upF(SYNC_UNIT)}s not showing up?`),syncTroubleHTML(),false)}`:''}</div></div>`}
-  return `<div class="section"><div class="hd"><h3>Automatic sync</h3></div>
+  return `<div class="section"><div class="hd"><h3>Devices and sync</h3></div>
    <div class="panel stack small"><p><strong class="okt">Connected to intervals.icu</strong>${c.athleteId&&c.athleteId!=='0'?` · ${esc(c.athleteId)}`:''}</p>
     <p class="mut">${c.lastSyncAt?`Last checked ${esc(fmtDate(c.lastSyncAt.slice(0,10),{day:'numeric',month:'short'}))} at ${esc(new Date(c.lastSyncAt).toLocaleTimeString(LOCALE(),{hour:'2-digit',minute:'2-digit'}))}`:'Not synced yet'}${r&&r.runs?` · ${r.runs} new run${r.runs===1?'':'s'} last time`:''}</p>
     ${S.syncMsg||c.lastError?`<p class="${c.lastError&&!S.syncMsg?'err':''}">${esc(S.syncMsg||c.lastError)}</p>`:''}
@@ -6882,13 +6905,13 @@ async function archivedWeeks(id){
   return sn.docs.map(d=>Object.assign({_doc:d.id},clone(d.data()))).filter(w=>w.planId===id).sort((a,b)=>a.week-b.week);
 }
 function planEntryLabel(x){return `${x.label}${x.startDate?` · ${fmtDate(x.startDate,{day:'numeric',month:'short',year:'numeric'})}`:''} · ${x.weeks} week${x.weeks===1?'':'s'}`}
-function managePlansHTML(){
+function managePlansHTML(noCur){
   const P=S.profile||{}, past=(P.pastPlans||[]).slice().reverse();
-  return `<div class="section"><div class="hd"><h3>Your plans</h3></div>
+  return `<div class="section"><div class="hd"><h3>${noCur?tr('Archived plans'):tr('Your plans')}</h3></div>
    <div class="panel stack small">
-    ${hasPlan()?`<div class="row" style="justify-content:space-between"><div><p class="lbl">Current</p><p style="margin-top:4px"><strong>${esc(planMeta().label)}</strong> · ${planLen()} weeks from ${esc(fmtDate(P.startDate,{day:'numeric',month:'short',year:'numeric'}))}</p></div>
+    ${noCur?'':hasPlan()?`<div class="row" style="justify-content:space-between"><div><p class="lbl">Current</p><p style="margin-top:4px"><strong>${esc(planMeta().label)}</strong> · ${planLen()} weeks from ${esc(fmtDate(P.startDate,{day:'numeric',month:'short',year:'numeric'}))}</p></div>
       <button class="btn sm danger" data-act="planEnd">End this plan</button></div>`:`<p><strong>No active plan.</strong> You can still log runs, check in and see your stats.</p>`}
-    <p class="lbl" style="margin-top:6px">Archived plans</p>
+    ${noCur?'':'<p class="lbl" style="margin-top:6px">Archived plans</p>'}
     ${past.length?`<div class="list">${past.map(x=>`<div class="item type-rest" style="grid-template-columns:minmax(0,1fr) auto;cursor:default"><div><div class="t">${esc(x.label)}</div><div class="m">${esc(planEntryLabel(x).replace(x.label+' · ',''))}</div></div>
        <div class="row" style="gap:6px"><button class="btn sm" data-act="planRestore" data-id="${esc(x.id)}">Restore</button><button class="btn sm ghost" data-act="planDelete" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.label)}">Delete</button></div></div>`).join('')}</div>`
       :'<p class="mut">None yet. When you replace or end a plan it’s kept here, so you can switch back.</p>'}
@@ -6952,7 +6975,7 @@ async function endPlan(){
 }
 function vNoPlan(){
   const past=S.profile?.pastPlans||[];
-  let load='';try{load=det('npLoad','Fitness, fatigue and freshness',pmcHTML(true),false)}catch(e){}
+  let load='';try{load=det('npLoad','Fitness, fatigue and form',pmcHTML(true),false)}catch(e){}
   return `<div class="stack" style="max-width:760px">
    <div><p class="lbl">Off plan</p><h1>No active plan</h1><p class="obj">Free running: log any session, check in and keep an eye on your fitness. Start a plan whenever you’re ready.</p></div>
    ${todayRunsHTML(today())}${watchReadyHTML()}${weekSummaryHTML()}
@@ -7627,10 +7650,10 @@ async function libSave(mode){
 }
 
 const IMP_HOW={
-  coros:{l:'COROS',h:[['Automatic','Connect COROS to intervals.icu and turn on Settings → Automatic sync. New runs arrive whenever you open Tarmo.'],
+  coros:{l:'COROS',h:[['Automatic','Connect COROS to intervals.icu and turn on Settings › Devices and sync. New runs arrive whenever you open Tarmo.'],
     ['Everything at once','On a computer: COROS Training Hub → <em>Activity List</em> → <em>Export Data</em> → choose <span class="mono">.FIT</span> and enter your email. Upload the emailed <span class="mono">.zip</span> here as it is.'],
     ['One run','COROS Training Hub → open the activity → export as <span class="mono">.fit</span>. Laps fill in your interval splits.']]},
-  garmin:{l:'Garmin Connect',h:[['Automatic','Connect Garmin to intervals.icu (Settings → Connections → Garmin) and turn on Settings → Automatic sync here.'],
+  garmin:{l:'Garmin Connect',h:[['Automatic','Connect Garmin to intervals.icu (Settings → Connections → Garmin) and turn on Settings › Devices and sync here.'],
     ['Everything at once','Sign in at garmin.com/account/datamanagement → <em>Export Your Data</em> → <em>Request Data Export</em>. Garmin emails a link, usually within 48 hours. Upload the <span class="mono">.zip</span> here as it is: Tarmo looks inside the zips within it for your activity files. It can be very large, so use a computer.'],
     ['One run','Garmin Connect website → open the activity → ⚙ or ⋯ → <em>Export Original</em>. Upload the downloaded <span class="mono">.zip</span> (it holds the <span class="mono">.fit</span> file).']]},
   strava:{l:'Strava',h:[['Everything at once','strava.com → Settings → My Account → <em>Download or Delete Your Account</em> → <em>Request your archive</em>. Upload the emailed zip as it is: Tarmo reads <span class="mono">activities.csv</span>.'],
@@ -7639,7 +7662,7 @@ const IMP_HOW={
   tp:{l:'TrainingPeaks',h:[['Everything at once','TrainingPeaks → your name → <em>Settings</em> → <em>Export Data</em> → <em>Workout Files</em>. Pick up to 12 months, then <em>Export</em>. Upload the downloaded zip here; repeat for each year.'],
     ['One run','Open the workout → <em>Files</em> → download the original file and upload it here.']]},
   other:{l:'Polar, Suunto, Wahoo and others',h:[['One run','Most watch apps and websites let you export a workout as <span class="mono">.fit</span>, <span class="mono">.tcx</span> or <span class="mono">.gpx</span>. Upload any of these here.'],
-    ['Automatic','Check intervals.icu → Settings → Connections for your watch brand, then turn on Settings → Automatic sync here.']]},
+    ['Automatic','Check intervals.icu → Settings → Connections for your watch brand, then turn on Settings › Devices and sync here.']]},
   apple:{l:'Apple Watch',h:[['Best route','Apple Fitness can’t export files directly. Connect Apple Health to Strava (in the Strava app), then use the Strava steps, or use an exporter app that saves workouts as <span class="mono">.fit</span> files.']]}
 };
 function impHowHTML(){
@@ -8120,7 +8143,7 @@ function fatal(msg){hideSplash();$('#view').innerHTML=`<div class="stack" style=
 /* key: [section, guide entry]; several drop-downs about one chart become one entry with one ⓘ */
 const GUIDE_K={pmcWhat:['prog','pmc'],pmcWhatD:['prog','pmc'],pmcHow:['prog','pmc'],pmcNote:['prog','pmc'],fcWhy:['prog','fc'],predHow:['prog','pred'],pbHow:['prog','pb'],efHow:['prog','ef'],decHow:['prog','dec'],
   durHow:['prog','dur'],curveHow:['prog','curve'],emHow:['prog','em'],aprof:['prog','aprof'],csHow:['prog','cs'],recHow:['rec','rec'],smHow:['run','sm']};
-const GUIDE_T={pmc:'Training load: fitness, fatigue and freshness',fc:'Fitness forecast',pred:'Race predictor',pb:'Best efforts',ef:'Efficiency on easy runs',dec:'Decoupling on long runs',dur:'Durability',curve:'Pace curve',em:'Effort mix',
+const GUIDE_T={pmc:'Training load: fitness, fatigue and form',fc:'Fitness forecast',pred:'Race predictor',pb:'Best efforts',ef:'Efficiency on easy runs',dec:'Decoupling on long runs',dur:'Durability',curve:'Pace curve',em:'Effort mix',
   aprof:'Performance profile',cs:'Critical speed and reserve',rec:'Recovery score',sm:'Stride metrics and power'};
 /* the next session's detail line, without repeating its title */
 function nextMeta(nx){const t=nx.title||'',p=nx.paceMin&&nx.paceMax?nx.paceMin+'–'+nx.paceMax+'/km':'',k=isRun(nx.type)&&+nx.distanceKm&&!/\d\s*km/i.test(t)?fmtKm(nx.distanceKm)+' km':'',m=!isRun(nx.type)&&+nx.durationMin&&!/\d\s*(min|h)\b/i.test(t)?fmtMin(nx.durationMin):'';
@@ -8704,8 +8727,8 @@ function profileFields_P(p,setup){
   if(setup)return `<div class="fg2">${f('weightKg','Body weight (kg) <span class="mut">(optional)</span>',p.weightKg,'number','inputmode="decimal" min="30" max="200" step="0.1"','Only used to size fuelling and hydration advice.')}</div>`;
   return `<div class="fg2">${f('pb5k','5K personal best',p.pb5k,'text','inputmode="numeric" placeholder="17:30"')}
   ${f('pb10k','10K personal best',p.pb10k,'text','inputmode="numeric" placeholder="optional"')}${f('thresholdPace','Threshold pace (min/km, optional)',p.thresholdPace,'text','inputmode="numeric" placeholder="e.g. 3:45"','Improves training-load scores. Leave blank to estimate it.')}
-  ${f('weightKg','Body weight (kg)',p.weightKg,'number','inputmode="decimal" min="30" max="200" step="0.1"')}${f('weeklyKm','Recent weekly volume (km)',p.weeklyKm,'number','inputmode="numeric" min="0" max="250"')}
-  ${langSelectHTML()}${unitSelectHTML()}${themeSelectHTML()}
+  ${f('weeklyKm','Recent weekly volume (km)',p.weeklyKm,'number','inputmode="numeric" min="0" max="250"')}
+  ${langSelectHTML()}${unitSelectHTML()}
   <div class="fld"><label for="pf_tm">Treadmill speed</label><select id="pf_tm" name="tmUnits"><option value="kmh" ${p.tmUnits!=='mph'?'selected':''}>km/h</option><option value="mph" ${p.tmUnits==='mph'?'selected':''}>mph</option></select></div></div>
   <p class="small mut">Your goal, paces, runs per week and gym sessions come from your plan. Change them with Build a new plan or Update my paces.</p>`;
 }
@@ -8787,7 +8810,7 @@ function vDash(){
    <div class="grid split">${todayBlock}
      <div class="panel stack"><p class="lbl">This week</p>${strip}
        ${nx?`<div style="border-top:1px solid var(--line);padding-top:12px"><p class="lbl">Next session</p><button class="item" style="border:0;padding:8px 0" data-act="detail" data-id="${esc(nx.id)}"><div class="d">${esc(DOWS[dowIdx(nx.date)])}<small>${esc(fmtDate(nx.date,{day:'numeric',month:'short'}))}</small></div><div><div class="t">${esc(nx.title)}</div><div class="m"><i class="pdot ${dotCls(nx)}"></i>${esc(nextMeta(nx))}</div></div><span class="mut">›</span></button></div>`:''}
-       <div class="row"><button class="btn sm" data-act="logExtra">Log unscheduled session</button><button class="btn sm ghost" data-act="logRest">Log rest day</button></div></div></div>
+       <div class="row"><button class="btn sm" data-act="logExtra">${tr('Log a session')}</button><button class="btn sm ghost" data-act="logRest">Log rest day</button></div></div></div>
    <div class="grid split">${watchReadyHTML()||''}${weekSummaryHTML()}</div>
    ${det('dStats','This week in numbers',stats,false)}
    ${det('dTrends','Trends, load and recovery',`<div class="stack">${pmcHTML(true)}   <div class="section"><div class="hd"><h3>Training volume</h3><div class="legend"><span><i style="background:var(--mut)"></i>Planned</span><span><i style="background:var(--acc)"></i>Completed</span></div></div>
@@ -9009,12 +9032,14 @@ function calHTML(){if(!S.calArch)calLoadArchive();const t=today(),tw=mondayOf(t)
 function calRedraw(keep){const c=$('#cal');if(!c)return render();const y0=scrollY,h0=document.documentElement.scrollHeight;render();if(keep==='top'){const h1=document.documentElement.scrollHeight;scrollTo(0,y0+h1-h0)}}
 /* load more at either end as it comes into view, and offer a way back to today */
 function calHdr(){const h=document.querySelector('header.top'),d=document.documentElement.style;if(h)d.setProperty('--hdrh',Math.round(Math.max(0,h.getBoundingClientRect().bottom))+'px');
-  const sp=document.querySelector('.calsegsp'),f=document.querySelector('.calseg.calfix');if(sp&&f){const r=sp.getBoundingClientRect();f.style.left=r.left+'px';f.style.width=r.width+'px'}}
-addEventListener('resize',()=>{if(document.querySelector('.calfix'))calHdr()});
+  const sp=document.querySelector('.calsegsp'),f=document.querySelector('.calseg.calfix');if(sp&&f){const r=sp.getBoundingClientRect(),hb=h?Math.round(h.getBoundingClientRect().bottom):55;S.segL=Math.round(r.left);S.segW=Math.round(r.width);f.style.left=S.segL+'px';f.style.width=S.segW+'px';
+    /* one fixed place for the two buttons in both views, so switching never moves them */
+    S.segTop=hb+8;f.style.top=S.segTop+'px';if(scrollY<2){S.segSp=Math.max(0,Math.round(S.segTop+48-r.top));sp.style.height=S.segSp+'px'}}}
+addEventListener('resize',()=>{S.segTop=0;S.segL=S.segW=0;if(document.querySelector('.calfix'))calHdr()});
 function calWire(){calHdr();const c=$('#cal');if(!c||c.dataset.wired)return;c.dataset.wired=1;
   const btn=$('.caltoday'),now=c.querySelector('.calw.now');CAL_CHK=btn&&now?()=>{if(!btn.isConnected){CAL_CHK=null;return}const r=now.getBoundingClientRect();btn.hidden=r.top<innerHeight&&r.bottom>0}:null;
   /* open on this week straight away, with no animation, before anything else can move the page */
-  if(!S.calScrolled&&now){S.calScrolled=true;const y=scrollY+now.getBoundingClientRect().top-130;scrollTo({top:Math.max(0,y),behavior:'instant'})}
+  if(!S.calScrolled&&now){S.calScrolled=true;const off=(S.segTop||100)+44+10;const y=scrollY+now.getBoundingClientRect().top-off;scrollTo({top:Math.max(0,y),behavior:'instant'})}
   if(CAL_CHK)CAL_CHK();
   /* more weeks load only once you scroll yourself, one batch at a time */
   const arm=()=>{if(!c.isConnected)return;try{const io=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const B=calBounds();
@@ -9022,16 +9047,18 @@ function calWire(){calHdr();const c=$('#cal');if(!c||c.dataset.wired)return;c.da
     if(e.target.id==='calBot'&&S.calTo<B.last){S.calTo=addDays(S.calTo,CAL_STEP*7);io.disconnect();calRedraw();return}}},{rootMargin:'200px 0px'});
     ['calTop','calBot'].forEach(id=>{const el=$('#'+id);if(el)io.observe(el)})}catch(e){}};
   setTimeout(()=>addEventListener('scroll',arm,{once:true,passive:true}),350)}
+/* the bar is fixed; its last place is written inline so a re-render never flashes it full width or at another height */
+const calSegFix=()=>calSegHTML().replace('class="calseg"',`class="calseg calfix"${S.segTop?` style="top:${S.segTop}px;left:${S.segL}px;width:${S.segW}px"`:''}`);
 const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button></div>`;
-function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack"><div class="calsegsp"></div>${calSegHTML().replace('class="calseg"','class="calseg calfix"')}${calHTML()}</div>`}
+function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack"><div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
   const w=S.planWeek, W=S.weeks[w], st=weekStats(w), t=today();
   const days=Array.from({length:7},(_,i)=>addDays(st.rg[0],i));
-  return `<div class="stack pstack">${calSegHTML()}
+  return `<div class="stack pstack"><div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}
    ${planMeta().source==='free'?'':planCardHTML(w)}
-   ${wkBannerHTML(w,W,st,t,cw,N)}
    ${cycPlanFlagHTML(days)}
    ${(()=>{try{return localStorage.getItem('tarmo-dragtip')||S.readonly?'':`<p class="dragtip">${tr('Hold a session, then drag it to another day.')}</p>`}catch(e){return ''}})()}
+   <div class="wkbox${w===cw?' now':''}">${wkBannerHTML(w,W,st,t,cw,N)}
    <div class="list">${days.map(d=>{const FREE=planMeta().source==='free';const ss=sessionsOn(d);const di=dowIdx(d);return `<div class="dayrow" data-day="${d}">${(()=>{
      const miss=ss.some(x=>effStatus(x)==='missed'), dcl=`d pdd ${d===t?'today':''} ${miss?'miss':''}`;
      const addBox=S.readonly||d<t?'':`<button class="padd" data-act="addRun" data-d="${d}" aria-label="${esc(tr('Add a session on')+' '+fmtDate(d,{weekday:'long'}))}">+ ${tr('Add')}</button>`;
@@ -9044,7 +9071,7 @@ function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,
        const rq=reviewFor(s.id), tk=isSupport(s)&&!S.readonly&&s.date<=today()&&(!rq||rq.quick), bn=s.added&&!rq&&!S.readonly;
        return tk||bn?`<div class="pcw${tk?' tk':''}${tk&&bn?' two':''}">${btn}${bn?`<button class="pbin" data-act="sessDel" data-id="${esc(s.id)}" aria-label="${esc(tr('Delete')+' '+nm)}">${WB_IC.bin}</button>`:''}${tk?`<button class="pqtick${rq?' on':''}" data-act="quickDone" data-id="${esc(s.id)}" aria-pressed="${!!rq}" aria-label="${esc(tr(rq?'Done. Tap to undo':'Mark as done')+': '+nm)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></button>`:''}</div>`:btn};
      return `<div class="pdrow"><div class="${dcl}"${miss?` aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric'})+': '+tr('incomplete'))}"`:''}>${pd(d).getDate()}<small>${DOWS[di]}</small>${cycPip(d)}</div><div class="pcards${shown.length===1&&addBox?' one':shown.length===1?' solo':''}">${shown.length?shown.map(card).join(''):FREE&&!(rs&&rs.breakBy)?(addBox?addBox.replace('class="padd"','class="padd pfree"').replace('>+ '+tr('Add')+'<','>+ '+tr('Add a session')+'<'):`<div class="prest mut">${tr('Nothing logged')}</div>`):`<div class="prest">${rs&&rs.breakBy?esc(rs.title):tr('Rest')}</div>`}${shown.length===1&&addBox?addBox.replace('>+ '+tr('Add')+'<','>+<'):shown.length||FREE?'':addBox}</div></div>`;
-})()}</div>`}).join('')}</div>
+})()}</div>`}).join('')}</div></div>
    ${npBetween()?nextPlanCardHTML():nextPlanStripHTML()}
   </div>`;
 }
@@ -9633,7 +9660,7 @@ function openDetail_P(id,refresh){
   const changed=s.original&&JSON.stringify(stripMeta(s))!==JSON.stringify(stripMeta(s.original));
   const html=`<div class="bar"><span class="lbl">Week ${s.week} · ${esc(fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'}))}</span><button class="btn sm ghost" data-act="close" aria-label="Close">Close</button></div>
    <div class="kbar" style="--sc:${sessionColour(s)}"></div><div class="stack">
-    <div><div class="bfrow"><span><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="pill ${effStatus(s)}" style="margin-left:4px">${STATUS_LABEL[effStatus(s)]}</span></span>${(()=>{const b=BF[bfOf(s)];return b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b.l).toLowerCase())}</span>`:''})()}</div><h2 style="margin-top:10px">${ttl(s.title)}</h2>${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}${s.coachNotes?`: ${esc(s.coachNotes)}`:''}</p>`:''}<p class="mut" style="margin-top:8px">${esc(s.objective)}</p></div>
+    <div><div class="bfrow"><span><span class="tag dotonly ${s.type}" style="--sc:${sessionColour(s)}"><span class="sr-only">${kindLabel(s)}</span></span><span class="pill ${effStatus(s)}" style="margin-left:4px">${STATUS_LABEL[effStatus(s)]}</span></span>${(()=>{const b=BF[bfOf(s)];return b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b.l).toLowerCase())}</span>`:''})()}</div><h2 style="margin-top:10px">${ttl(s.title)}</h2>${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}. ${s.coachNotes?tr('See the notes below.'):''}</p>`:''}<p class="mut" style="margin-top:8px">${esc(s.objective)}</p></div>
     ${watchLineHTML(s)}${hillyLineHTML(s)}<div class="sesbtns"><button class="btn primary" data-act="brief" data-id="${esc(s.id)}">${tr('Full session')}</button><button class="btn" data-act="edit" data-id="${esc(s.id)}">${tr('Edit')}</button>${aiOn()&&s.type!=='rest'?`<button class="btn aiico" data-act="aiAbout" data-k="session" data-id="${esc(s.id)}" aria-label="${tr('Ask Tarmo')}" title="${tr('Ask Tarmo')}">${AI_ICON}</button>`:''}</div>
     ${isRun(s.type)?`<label class="tmswitch"><span class="tmi" aria-hidden="true">${TM_ICON}</span><span class="tmt"><b>${tr('Treadmill')}</b><small>${tr('Speed and incline for each step')}</small></span><input type="checkbox" class="swi" data-act="tmToggle" ${S.tmOn?'checked':''}></label>`:''}
     ${S.tmOn?tmHTML(s):''}
@@ -9644,10 +9671,10 @@ function openDetail_P(id,refresh){
       ${det('capWhy','Why, and when it’s OK to override',capRiskHTML(),false)}
       <button class="btn" data-act="capOverride" data-id="${esc(s.id)}" style="align-self:flex-start">Run the full ${fmtKm(s.capped.from)} km anyway</button></div>`:''}
     ${s.capOverridden?`<p class="small" style="color:var(--x-mod)">You chose to run the full distance, above the 10% guide.</p>`:''}
-    ${s.coachNotes?`<div class="prose"><p class="lbl">Coaching notes</p><p>${esc(s.coachNotes)}</p></div>`:''}
+    ${s.coachNotes?`<div class="prose"><p class="lbl">${tr('Session tips')}</p><p>${esc(s.coachNotes)}</p></div>`:''}
     ${s.notes?`<div class="prose"><p class="lbl">Your notes</p><p>${esc(s.notes)}</p></div>`:''}
     <div class="morelist">${s.type!=='rest'?(()=>{const w=warmupPlan(s);return mrow('dWarm',tr('Warm-up'),warmupHTML(s),false,`${w.title.toLowerCase()} · ${tr('about')} ${w.min} min`,'bWarm')})():''}
-    ${isRun(s.type)?`${mrowHead('dWatch',tr('Structured workout for your watch'),S.sync?.apiKey?tr('copy or send to your watch'):tr('copy into your watch app'),'bCoros')}<div class="stack" style="gap:10px">${S.sync?.apiKey?`<div class="row"><button class="btn primary sm" data-act="pushNow">Send to my watch now</button><span class="small mut">${S.sync?.push?.sent?.['tarmo-'+s.id]?'Already on your intervals.icu calendar.':'Goes to intervals.icu, then COROS or Garmin.'}</span></div>`:`<p class="small mut">Connect intervals.icu in Settings → Automatic sync to send runs to your watch automatically.</p>`}<pre class="coros" id="corosTxt">${esc(corosText(s))}</pre><p class="small mut">Recreate these steps as a structured workout: COROS Training Hub → Workouts, Garmin Connect → Training &amp; Planning → Workouts, or the TrainingPeaks workout builder. Tarmo can’t send workouts to your watch directly.</p><button class="btn sm" data-act="copy" data-src="corosTxt">Copy steps</button></div></details>`:''}
+    ${isRun(s.type)?`${mrowHead('dWatch',tr('Steps for your watch'),S.sync?.apiKey?tr('copy or send to your watch'):tr('copy into your watch app'),'bCoros')}<div class="stack" style="gap:10px">${S.sync?.apiKey?(watchLineHTML(s)?'':`<div class="row"><button class="btn primary sm" data-act="pushNow">Send to my watch now</button><span class="small mut">${S.sync?.push?.sent?.['tarmo-'+s.id]?'Already on your intervals.icu calendar.':'Goes to intervals.icu, then COROS or Garmin.'}</span></div>`):`<p class="small mut">Connect intervals.icu in Settings › Devices and sync to send sessions to your watch automatically.</p>`}<pre class="coros" id="corosTxt">${esc(corosText(s))}</pre><p class="small mut">Recreate these steps as a structured workout: COROS Training Hub → Workouts, Garmin Connect → Training &amp; Planning → Workouts, or the TrainingPeaks workout builder.${S.sync?.apiKey?'':' Without intervals.icu connected, Tarmo can’t send workouts to your watch.'}</p><button class="btn sm" data-act="copy" data-src="corosTxt">Copy steps</button></div></details>`:''}
     ${mrow('adjS',tr('Adjust this session'),adjListHTML(s,wkSess,changed),false,tr('move, swap or make it easier'),'adj')}
     ${mrow('chist',tr('Change history'),`<div id="auditBox" class="small mut">${tr('Loading…')}</div>`,false,tr('every change to this session'),'hist')}</div><div id="adjBox"></div>
    </div>`;
@@ -9701,7 +9728,7 @@ function vToday(){
   if(!list.length){
     const nx=allSessions().find(s=>s.type!=='rest'&&s.date>t), ran=S.briefId?'':todayRunsHTML(t)+missedHTML()+watchChipHTML(t);
     return `<div class="stack"><p class="lbl">${esc(label)}</p>${ran?`<h1>Today</h1>${ran}`:`<h1>Rest day</h1><p class="mut" style="max-width:56ch">No session is scheduled today. Recovery is part of the plan: walk, stretch, sleep well.</p>`}
-      <div class="row"><button class="btn" data-act="logExtra">Log unscheduled session</button><button class="btn ghost" data-act="logRest">Log rest day</button></div>
+      <div class="row"><button class="btn" data-act="logExtra">${tr('Log a session')}</button><button class="btn ghost" data-act="logRest">Log rest day</button></div>
       ${nx?`<div class="panel"><p class="lbl">Next up · ${esc(fmtDate(nx.date))}</p><span class="tag" style="--sc:${sessionColour(nx)};margin-top:10px;display:inline-block">${kindLabel(nx)}</span><h2 style="margin-top:8px">${esc(nx.title)}</h2><button class="btn sm" style="margin-top:12px" data-act="brief" data-id="${esc(nx.id)}">See the session</button></div>`:''}
       <div class="section"><div class="hd"><h3>Add a ride</h3></div>${addRunTilesHTML(t)}</div></div>`;
   }
@@ -9739,7 +9766,7 @@ function vToday(){
     s.why?mrow('bWhy',tr('Why this session'),`<p>${esc(s.why)}</p>`,false,mPrev(s.why)):'',
     ev0?mrow('bEv',tr('Evidence and progression'),`${ev0.e?`<p>${esc(ev0.e)}</p>`:''}<p class="lbl" style="margin-top:12px">How it progresses</p><p>${esc(ev0.p)}</p>`,false,mPrev(ev0.p)):'',
     (s.feel||s.mistakes||hrN)?mrow('bFeel',hrN&&(hrN.lo||hrN.note)?tr('Heart rate and how it should feel'):tr('How it should feel'),`${hrN&&(hrN.lo||hrN.note)?`<p>${hrN.lo?`<strong>${hrN.lo}–${hrN.hi} bpm</strong>${hrN.note?' · ':''}`:''}${hrN.note?esc(hrN.note):''}</p>`:''}${s.feel?`<p>${esc(s.feel)}</p>`:''}${s.mistakes?`<p class="lbl" style="margin-top:12px">Mistakes to avoid</p><p>${esc(s.mistakes)}</p>`:''}`,false,[hrN&&hrN.lo?`${hrN.lo}–${hrN.hi} bpm`:'',s.feel?mPrev(s.feel):''].filter(Boolean).join(' · ')):'',
-    s.coachNotes?mrow('bNotes',tr('Coaching notes'),`<p>${esc(s.coachNotes)}</p>`,false,mPrev(s.coachNotes)):'',
+    s.coachNotes?mrow('bNotes',tr('Session tips'),`<p>${esc(s.coachNotes)}</p>`,false,mPrev(s.coachNotes)):'',
     s.alternative?mrow('bAlt',tr('Not feeling 100%?'),`<p>${esc(s.alternative)}</p>${onBreakNow()||S.readonly?'':`<button type="button" class="btn sm" style="align-self:flex-start;margin-top:8px" data-act="brQuick" data-r="ill" data-n="3">${tr('Ill or injured for a few days?')}</button>`}`,false,tr('an easier option')):'',
     heatHTML(s,(k,t,b,d)=>mrow(k,tr('Hot or humid?'),b,d,tr('adjust your paces'))),
     mrow('bFuel',tr('Fuelling and hydration'),fuelBlockHTML(s,true),false,`${CLS[classifyDay(s.date).cls].label.toLowerCase()} ${tr('day')}`),
@@ -9754,7 +9781,7 @@ function vToday(){
     ${keyNumbers(s)}
     ${S.tmOn?tmHTML(s):''}
     ${isRun(s.type)?structureHTML(s,{chartOnly:true}):structureHTML(s)}
-    ${s.type==='test'?raceCardHTML(s)+tacticsHTML(s):''}
+    ${s.type==='test'&&(S.briefId||!raceWeekHTML())?raceCardHTML(s)+tacticsHTML(s):''}
     ${rv&&!S.briefId?'':action}
     ${S.briefId?'':`<button class="more1" data-act="brief" data-id="${esc(s.id)}"><span>${tr('Session details')}</span><span class="mut">›</span></button>${watchChipHTML(t)}${todayRunsHTML(t,s.id)}${missedHTML()}`}
     ${S.briefId?`<div class="stack" style="gap:8px"><p class="lbl" style="margin-top:8px">More about this session</p><div class="morelist">${more}</div></div>`:''}
@@ -9769,7 +9796,7 @@ function briefingHTML(s){
     <div class="stack" style="gap:10px"><p class="lbl">The session</p>${structureHTML(s,{noTm:true})}</div>
     ${s.feel?`<div class="prose"><p class="lbl">A successful session feels</p><p>${esc(s.feel)}</p></div>`:''}
     ${s.mistakes?`<div class="prose"><p class="lbl">Mistakes to avoid</p><p>${esc(s.mistakes)}</p></div>`:''}
-    ${s.coachNotes?`<div class="prose"><p class="lbl">Coaching notes</p><p>${esc(s.coachNotes)}</p></div>`:''}
+    ${s.coachNotes?`<div class="prose"><p class="lbl">${tr('Session tips')}</p><p>${esc(s.coachNotes)}</p></div>`:''}
     ${s.alternative?`<div class="panel prose" style="max-width:none"><p class="lbl">If your check-in is poor</p><p>${esc(s.alternative)}</p></div>`:''}
     ${fuelBlockHTML(s)}
   </div>`;
@@ -9804,6 +9831,22 @@ function ciDraftRestore(){if(S.ciTried||!S.weeksLoaded||!S.profileLoaded)return;
 /* the check-in result in words; the colour stays on the card */
 const CI_WORD={green:'Good to go',amber:'Take care',red:'Ease off'};
 /* is this session on the watch? (sent through intervals.icu for the next four weeks) */
+/* switching tabs keeps the tab bar where it was on screen (or just under the sheet's header if it had
+   scrolled away), so the new tab's content starts right below it instead of partway down the page */
+function pageTabKeep(tabSel,go){
+  const b0=document.querySelector('#view '+tabSel),top=b0?b0.getBoundingClientRect().top:null,hd=document.querySelector('header.top'),hb=hd?hd.getBoundingClientRect().bottom:0;
+  go();const b=document.querySelector('#view '+tabSel);if(!b||top==null)return;
+  const want=Math.max(top,hb+6);scrollTo(0,Math.max(0,scrollY+b.getBoundingClientRect().top-want));
+}
+function tabKeep(scSel,tabSel,go){
+  const sc0=document.querySelector(scSel),b0=sc0&&sc0.querySelector(tabSel),bar=document.querySelector('#sheet .bar');
+  const top=(sc0&&b0)?b0.getBoundingClientRect().top:null,hb=bar?bar.getBoundingClientRect().bottom:0;
+  const outer=document.querySelector('#sheet'),oy=outer?outer.scrollTop:0;
+  go();
+  const sc=document.querySelector(scSel),b=sc&&sc.querySelector(tabSel);if(!sc||!b||top==null)return;
+  if(outer)outer.scrollTop=oy;
+  const want=Math.max(top,hb+6),now=b.getBoundingClientRect().top;sc.scrollTop+=now-want;
+}
 function watchLineHTML(s){const c=S.sync;if(!s||!c||!c.apiKey||!isRun(s.type)||reviewFor(s.id)||s.date<today()||s.date>addDays(today(),27)||['done','skipped','rest'].includes(s.status))return '';
   const on=(c.push?.sent||{})['tarmo-'+s.id], at=c.push?.at?new Date(c.push.at).toLocaleTimeString(LOCALE(),{hour:'2-digit',minute:'2-digit'}):'';
   return on?`<div class="wline2"><i class="ok"></i>${tr('On your watch')}${at?` · ${tr('sent')} ${esc(at)}`:''}</div>`:`<div class="wline2"><i></i>${tr('Not on your watch yet')}<button type="button" data-act="pushNow">${tr('Send now')}</button></div>`}
@@ -10288,7 +10331,7 @@ function openHist_P(id){
    ${isRun(r.type||'run')&&shoes().length?(()=>{const sh=shoeOf(r);return `<div class="wline2">${SHOE_SVG}${sh?`${esc(sh.name)} · ${fmtKm(shoeKm(sh))} km`:tr('No shoes chosen')}<button type="button" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">${sh?tr('Change'):tr('Choose')}</button></div>`})():''}
    ${runAnalysisHTML(r)}
    <dl class="kv">${[['Rating',r.rating?r.rating+'/5':null],['RPE',r.rpe?r.rpe+'/10':null],['Energy after',r.energyAfter?r.energyAfter+'/5':null],['Recovery impact',r.recoveryImpact?r.recoveryImpact+'/5':null],...(!(r.an||r.route)?[['Distance',r.distanceKm?fmtKm2(r.distanceKm)+' km':null],['Duration',r.durationSec?fmtClock(r.durationSec):null],['Avg pace',r.paceSec?fmtClock(r.paceSec)+' /km':null],['Avg HR',r.avgHr],['Max HR',r.maxHr],['Cadence',r.cadence],['Elevation',r.elevation!=null?r.elevation+' m':null]]:[])].filter(x=>x[1]!=null&&x[1]!=='').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-   ${r.splits?.some(x=>x!=null)?`<div><p class="lbl" style="margin-bottom:8px">Splits${tgt?` · target ${fmtClock(tgt.lo)}–${fmtClock(tgt.hi)}`:''}</p><div class="row mono">${r.splits.map((x,i)=>`<span class="chip" style="color:${x!=null&&tgt&&x>=tgt.lo-3&&x<=tgt.hi+3?'var(--acc)':'var(--fg)'}">${i+1}: ${fmtClock(x)}</span>`).join('')}</div></div>`:''}
+   ${r.splits?.some(x=>x!=null)&&!S.repsShown?.[r.id]?`<div><p class="lbl" style="margin-bottom:8px">Splits${tgt?` · target ${fmtClock(tgt.lo)}–${fmtClock(tgt.hi)}`:''}</p><div class="row mono">${r.splits.map((x,i)=>`<span class="chip" style="color:${x!=null&&tgt&&x>=tgt.lo-3&&x<=tgt.hi+3?'var(--acc)':'var(--fg)'}">${i+1}: ${fmtClock(x)}</span>`).join('')}</div></div>`:''}
    ${r.gym?.length?`<div class="scroll"><table class="t"><thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>kg</th></tr></thead><tbody>${r.gym.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${esc(g.sets)}</td><td class="n">${esc(g.reps)}</td><td class="n">${esc(g.weight)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.plyo?.length?`<div class="scroll"><table class="t"><thead><tr><th>Exercise</th><th>Contacts</th><th>Quality</th><th>Discomfort</th></tr></thead><tbody>${r.plyo.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${esc(g.contacts??'')}</td><td class="n">${esc(g.quality??'')}</td><td>${esc(g.discomfort)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.tags?.length?`<div class="stack small"><p class="lbl">How it felt</p><div class="chips">${r.tags.map(t=>`<span class="chipc" style="cursor:default">${esc(t)}</span>`).join('')}</div></div>`:''}
@@ -10468,12 +10511,12 @@ function insights(){
   /* form: cadence, last 90 days against the 90 before, on steady runs */
   try{const C=(a,b)=>RR.filter(x=>x.date>addDays(t,-a)&&x.date<=addDays(t,-b)&&x.an?.cad&&!(repsOf(x)?.list?.length>=3)).map(x=>({d:x.date,c:spm(x.an.cad)}));
     const n1=C(90,0),n0=C(180,90);if(n1.length>=4&&n0.length>=4){const c1=Math.round(avg(n1.map(o=>o.c))),c0=Math.round(avg(n0.map(o=>o.c)));
-      if(c1-c0>=3)add({cat:'Form',tone:'good',w:3,big:`${c1}`,unit:'spm',title:`Cadence up to ${c1} steps a minute`,ev:`Your steady runs have averaged ${c1} steps a minute over the last three months, against ${c0} before. A quicker, lighter stride usually means better running economy.`,spark:[...n0,...n1].map(o=>o.c)})}}catch(e){}
+      if(c1-c0>=3)add({cat:'Technique',tone:'good',w:3,big:`${c1}`,unit:'spm',title:`Cadence up to ${c1} steps a minute`,ev:`Your steady runs have averaged ${c1} steps a minute over the last three months, against ${c0} before. A quicker, lighter stride usually means better running economy.`,spark:[...n0,...n1].map(o=>o.c)})}}catch(e){}
   /* stride metrics: ground contact on steady runs, last three months against the three before */
   try{const G=(a,b)=>RR.filter(x=>x.date>addDays(t,-a)&&x.date<=addDays(t,-b)&&x.an?.sm?.gct&&!(repsOf(x)?.list?.length>=3)).map(x=>x.an.sm.gct);
     const g1=G(90,0),g0=G(180,90);if(g1.length>=4&&g0.length>=4){const a=Math.round(avg(g1)),b=Math.round(avg(g0));
-      if(b-a>=6)add({cat:'Form',tone:'good',w:3,big:`−${b-a}`,unit:'ms',title:`Ground contact down to ${a} ms`,ev:`Your feet have spent ${b-a} ms less on the ground per step on steady runs over the last three months (${a} ms, against ${b} ms before). That usually means a lighter, more economical stride.`});
-      else if(a-b>=8)add({cat:'Form',tone:'info',w:2,big:`+${a-b}`,unit:'ms',title:`Ground contact up to ${a} ms`,ev:`Up from ${b} ms over the three months before. Tiredness, new shoes or more easy running can all do this; strides and hill reps help keep it down.`})}}catch(e){}
+      if(b-a>=6)add({cat:'Technique',tone:'good',w:3,big:`−${b-a}`,unit:'ms',title:`Ground contact time down to ${a} ms`,ev:`Your feet have spent ${b-a} ms less on the ground per step on steady runs over the last three months (${a} ms, against ${b} ms before). That usually means a lighter, more economical stride.`});
+      else if(a-b>=8)add({cat:'Technique',tone:'info',w:2,big:`+${a-b}`,unit:'ms',title:`Ground contact time up to ${a} ms`,ev:`Up from ${b} ms over the three months before. Tiredness, new shoes or more easy running can all do this; strides and hill reps help keep it down.`})}}catch(e){}
   /* consistency: weeks in a row with most of the plan done */
   try{let st=0;for(let k=1;k<=26;k++){const a=addDays(mondayOf(t),-7*k),b=addDays(a,6),pl=allSessions().filter(x=>x.type!=='rest'&&x.date>=a&&x.date<=b);if(!pl.length)break;const dn=pl.filter(x=>reviewFor(x.id)&&doneish(effStatus(x))).length;if(dn/pl.length>=0.8)st++;else break}
     if(st>=3)add({cat:'Consistency',tone:'good',w:3,big:`${st}`,unit:'weeks',title:`${st} weeks in a row at 80% of the plan or more`,ev:`Stringing good weeks together is what builds fitness, more than any single session.`})}catch(e){}
@@ -10519,7 +10562,7 @@ const INS_WHY={Fitness:{good:'The same pace is getting easier.',watch:'Tiredness
   Records:{good:'From your recent runs and races.'},Form:{good:'Usually a sign of a more economical stride.',info:'Tiredness or new shoes can do this.'},Consistency:{good:'Strings of good weeks build fitness more than any one session.'},
   Intensity:{watch:'That adds fatigue without adding fitness.',good:'That leaves more for the hard sessions.'},Load:{watch:'Jumps this big are when niggles tend to start.'},Niggles:{watch:'The same spot coming back is worth acting on early.'},
   Recovery:{info:'Worth protecting your sleep before hard sessions.'},Race:{good:'From your best recent efforts.',info:'Predictions only move with quicker runs.'}};
-const INS_TAB={Fitness:['fit','Fitness chart'],Speed:['fit','Rep pace'],Race:['fit','Prediction'],Records:['best','Your bests'],Form:['rec','Form'],Consistency:['effort','Consistency'],Intensity:['effort','Effort chart'],Load:['effort','Load chart'],Niggles:['rec','Niggles'],Recovery:['rec','Recovery']};
+const INS_TAB={Fitness:['fit','Fitness chart'],Speed:['fit','Rep pace'],Race:['fit','Prediction'],Records:['best','Your bests'],Technique:['rec','Technique'],Consistency:['effort','Consistency'],Intensity:['effort','Effort chart'],Load:['effort','Load chart'],Niggles:['rec','Niggles'],Recovery:['rec','Recovery']};
 function patternsPick(I){
   const keep=I.filter(x=>x.tone==='watch'||(x.tone==='good'&&x.w>=3)||(x.cat==='Race'&&x.w>=3));
   return keep.sort((a,b)=>(a.tone==='watch'?0:1)-(b.tone==='watch'?0:1)||b.w-a.w).slice(0,3);
@@ -10642,8 +10685,7 @@ function progHeroHTML(tab){
     hero+=pbCurveHTML();
   }else if(tab==='effort'){
     const ref=hrMaxRef(), from=addDays(t,-27); let z=[0,0];
-    if(ref)runReviews().filter(r=>r.date>=from).forEach(r=>{const hh=r.an?.hist;if(hh)hh.c.forEach((sec,i)=>{z[(hh.s+i*5+2.5)/ref.v<0.8?0:1]+=sec})});
-    const ez=z[0]+z[1]>1800?Math.round(z[0]/(z[0]+z[1])*100):null;
+    const ez=ref?easyPct4(ref):null;
     const pl=allSessions().filter(s=>s.type!=='rest'&&s.date>=from&&s.date<t), dn=pl.filter(s=>doneish(effStatus(s))).length;
     const rp=S.reviews.filter(r=>r.date>=from&&r.rpe).map(r=>r.rpe);
     hero=nums([[ez,'%',tr('Easy running,<br>last 4 weeks'),'data-to=".emix"'],pl.length?[`${dn}/${pl.length}`,'',tr('Sessions done,<br>last 4 weeks'),'data-hash="#plan"']:null,[rp.length?r1(avg(rp)):null,'/10',tr('Average effort<br>(RPE)'),'data-to="[data-chart=arpe]"']]);
@@ -10654,7 +10696,7 @@ function progHeroHTML(tab){
     hero=nums([[sl.length>=3?r1(avg(sl)):null,'h',tr('Sleep a night,<br>last 7 days'),'data-to=".wellsec"'],[w0?w0.rhr:null,'bpm',w0&&br?`${tr('Resting HR')}<br>${w0.rhr-Math.round(br)>0?'+':''}${w0.rhr-Math.round(br)} ${tr('vs usual')}`:tr('Resting<br>heart rate')],[ng,'',tr('Niggles logged,<br>last 3 weeks'),ng?'data-to=".nigsec"':'']]);
   }
   /* one line from the coach, from the strongest pattern for this tab */
-  const CAT={fit:['Fitness','Race','Speed','Form'],best:['Records','Speed'],effort:['Load','Intensity','Consistency'],rec:['Recovery','Niggles']}[tab];
+  const CAT={fit:['Fitness','Race','Speed','Technique'],best:['Records','Speed'],effort:['Load','Intensity','Consistency'],rec:['Recovery','Niggles']}[tab];
   let line='';if(CAT){let I=[];try{I=insights()}catch(e){}const hv=(hero.match(/data-v="(\w+)" aria-selected="true"/)||[])[1];const x=I.find(i=>CAT.includes(i.cat)&&!(tab==='fit'&&(i.tone==='info'||i.cat==='Race'&&hero.includes('pghero')||i.cat==='Fitness'&&hv==='aero'||i.cat==='Speed'&&hv==='reps')));
     if(x){const ti=x.title.replace(/[.!]$/,'').replace(/^./,c=>c.toUpperCase());line=x.tone==='good'?`Nice work. ${ti}. Keep it up.`:x.tone==='watch'?`${ti}. Keep an eye on it.`:`${ti}.`}}
   return hero+(line?`<div class="pcoach"><span class="stepmk"></span><span>${esc(line)}</span></div>`:'');
@@ -10731,7 +10773,7 @@ function yearHTML(){
       const r7=A(w7,'rhr'),r60=A(w60,'rhr'),h7=A(w7,'hrv'),h60=A(w60,'hrv'),s7=A(w7,'sleep');
       const msg=h7&&h60?(h7>=h60*1.03?`${tr('HRV is')} ${Math.round((h7/h60-1)*100)}% ${tr('above your normal. A good time to train hard.')}`:h7<=h60*0.9?`${tr('HRV is')} ${Math.round((1-h7/h60)*100)}% ${tr('below your normal. Keep the next day or two easy.')}`:tr('HRV is about normal for you.')):'';
       return card('From your watch · last 7 days',`<div class="yg3">${r7?stat('Resting HR',Math.round(r7),'bpm'):''}${h7?stat('HRV',Math.round(h7),'ms'):''}${s7?stat('Sleep',r1(s7),'h'):''}</div>${msg?`<p class="small mut" style="margin:8px 0 0">${msg}</p>`:''}${r60&&r7?`<p class="small mut" style="margin:4px 0 0">${tr('60-day resting HR')}: ${Math.round(r60)} bpm</p>`:''}`)
-        +`<div>${recoveryHTML()}</div>`},
+        +(isTarmo()?`<div>${recoveryHTML()}</div>`:`<button class="linkbtn small" data-act="anTab" data-v="rec">${tr('Recovery history')} ›</button>`)},
     habits:()=>{const H=habits();if(!H.length)return card('Daily habits',`<p class="small">${tr('Pick up to six daily habits, such as sleep, screen time, mobility or water. Tick them off each day and see your week at a glance.')}</p><button class="btn primary" data-act="habPick" style="align-self:flex-start;margin-top:10px">${tr('Choose your habits')}</button>`);
       const mo=mondayOf(t), wd=Array.from({length:7},(_,i)=>addDays(mo,i)), past=Array.from({length:30},(_,i)=>addDays(t,-i));
       return card('',`<div class="row ysp" style="margin:0 0 4px">${sh('Today')}<button class="linkbtn small" data-act="habPick">${tr('Change habits')}</button></div>${habRowHTML(t)}`)
@@ -10776,16 +10818,16 @@ function vAnalytics_P(){
   const hrC=hrR.length>=3?C('ahr',{type:'line',xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Avg HR, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}]}):'';
   const rhrC=ci.filter(c=>c.rhr).length>=3?C('arhr',{type:'line',xLabels:ci.filter(c=>c.rhr).map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name:'Resting HR',values:ci.filter(c=>c.rhr).map(c=>c.rhr),cls:'fg'}]}):'';
   const sel=(k,opts)=>`<select data-an="${k}" aria-label="${k==='period'?'Time period':'Workout type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
-  const TABS=[['log','Summary'],['year','Year'],['fit','Fitness'],['best','Bests'],['effort','Effort'],['rec','Recovery']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'log';
+  const TABS=[['log','Summary'],['year','Year'],['fit','Fitness'],['best','PBs'],['effort','Intensity'],['rec','Recovery']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'log';
   const tabBar=`<div class="antabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="anTab" data-v="${k}" aria-selected="${k===tab}">${tr(l)}</button>`).join('')}</div>`;
-  const P={year:()=>yearHTML(),fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><p class="small mut" style="margin:-4px 0 8px">${tr('Fitness is your training over the last six weeks, fatigue is the last week. When fatigue sits well above fitness, ease off for a day or two.')}</p><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div>${rampHTML()}</div>${moreChartsHTML()}${predictorHTML()}`,
+  const P={year:()=>yearHTML(),fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><p class="small mut" style="margin:-4px 0 8px">${tr('When fatigue sits well above fitness, ease off for a day or two.')}</p><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div></div>${moreChartsHTML()}${predictorHTML()}`,
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
    effort:()=>`${effortMixHTML()}${EFF}`,
    rec:()=>`<div class="section"><div class="hd"><h3>${tr('Recovery')}</h3></div><div class="stack">${recoveryHTML()}</div></div>${niggleHTML()}${WELL}`,
    log:()=>`${periodHTML()}<div class="row" style="gap:8px"><button class="btn sm" data-act="shareYear">${tr('Share your year')}</button>${hasPlan()&&currentWeek()>=2?`<button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button>`:''}</div>${weeklyReviewHTML(A.week)}`};
-  const EFF=`   <div class="section"><div class="hd"><h3>Filters</h3></div><div class="fg2">${sel('period',[['12w','Last 12 weeks'],['4w','Last 4 weeks'],['2w','Last 2 weeks'],['block','Current plan'],['all','All time']])}${sel('type',[['all','All workouts'],['run','Running'],['quality','Quality'],['long','Long run'],['easy','Easy run'],['strength','Strength'],['plyo','Plyometrics']])}</div></div>
+  const EFF=`   <div class="section"><div class="hd"><h3>Filters</h3></div><div class="fg2">${sel('period',[['12w','Last 12 weeks'],['4w','Last 4 weeks'],['2w','Last 2 weeks'],['block','Current plan'],['all','All time']])}${sel('type',[['all','All workouts'],['run','Running'],['quality','Hard sessions'],['long','Long run'],['easy','Easy run'],['strength','Strength'],['plyo','Plyometrics']])}</div></div>
    <div class="grid g4">
-     <div class="panel stat"><p class="lbl">Quality completed</p><div class="num">${qSess.length?Math.round(qDone/qSess.length*100):'–'}<small>${qSess.length?'%':''}</small></div><p class="sub">${qDone} of ${qSess.length} to date</p></div>
+     <div class="panel stat"><p class="lbl">Hard sessions done</p><div class="num">${qSess.length?Math.round(qDone/qSess.length*100):'–'}<small>${qSess.length?'%':''}</small></div><p class="sub">${qDone} of ${qSess.length} to date</p></div>
      <div class="panel stat"><p class="lbl">Avg RPE</p><div class="num">${r1(avg(rpeR.map(r=>r.rpe)))}</div><p class="sub">${rpeR.length} session${rpeR.length===1?'':'s'}</p></div>
      <div class="panel stat"><p class="lbl">Rest instead</p><div class="num">${restInstead}</div><p class="sub">Planned sessions</p></div>
      <div class="panel stat"><p class="lbl">Not logged</p><div class="num ${missed?'':''}">${missed}</div><p class="sub">Past sessions without a log</p></div></div>
@@ -10812,9 +10854,9 @@ function weeklyReviewHTML(w){
   const R=analyseWeek(w);
   const inProg=st.rg[1]>=t;
   return head+`<div class="panel stack">
-    <div class="keynums" style="border-top:0;padding-top:0"><div class="kr k2"><div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(st.doneKm)}<small>/ ${fmtKm(st.plannedKm)} km</small></div></div><div><p class="lbl">${tr('Sessions')}</p><div class="num">${st.done}<small>/ ${st.planned}</small></div></div></div></div>
+    ${w===cw?'':`    <div class="keynums" style="border-top:0;padding-top:0"><div class="kr k2"><div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(st.doneKm)}<small>/ ${fmtKm(st.plannedKm)} km</small></div></div><div><p class="lbl">${tr('Sessions')}</p><div class="num">${st.done}<small>/ ${st.planned}</small></div></div></div></div>`}
     <p class="anhead">${esc(R.focus)}</p>
-    <button class="btn sm" style="align-self:flex-start" data-act="weekOv" data-m="${esc(st.rg[0])}">${tr('Week in review')}</button>
+    <button class="btn sm" style="align-self:flex-start" data-act="weekOv" data-m="${esc(st.rg[0])}">${tr('Weekly review')}</button>
     <details class="rvmore"><summary>${tr('Details')}${inProg?` <span class="mut" style="font-weight:400">· ${tr('week in progress')}</span>`:''}</summary><div class="stack" style="margin:8px 0 12px">
     ${R.insufficient?`<p class="small mut">${esc(R.insufficient)}</p>`:''}${R.energy!=null&&!isNaN(R.energy)?`<p class="small">${tr('Average energy')} ${r1(R.energy)} · ${tr('soreness')} ${r1(R.soreness)} (5 = none)</p>`:''}
     ${R.quality?`<div class="prose" style="max-width:none"><p class="lbl">Quality session</p><p>${esc(R.quality)}</p></div>`:''}
@@ -10884,7 +10926,7 @@ const SET_OF={'Automatic sync':'watch','Import workouts':'imp','Training plan':'
 function vSettings(){
   const P=S.profile;
   const PG={
-   watch:['GPS device and sync',()=>S.sync?tr('Connected')+' · intervals.icu':tr('Not connected'),()=>`${syncSettingsHTML()}
+   watch:['Devices and sync',()=>S.sync?tr('Connected')+' · intervals.icu':tr('Not connected'),()=>`${syncSettingsHTML()}
 `],
    imp:['Import workouts',()=>tr('Files from your watch or Strava'),()=>`   <div class="section">
     <div class="panel stack small">
@@ -10895,11 +10937,11 @@ function vSettings(){
    look:['Appearance',()=>({auto:tr('Match my phone'),light:tr('Light'),dark:tr('Dark')})[themeMode()],()=>`<div class="section"><div class="panel stack"><p class="small mut">${tr('Tarmo can follow your phone, or stay light or dark.')}</p>
      <div class="seg3" role="radiogroup" aria-label="${tr('Appearance')}">${[['auto','Match my phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${themeMode()===k}" data-act="themeSet" data-v="${k}">${tr(l)}</button>`).join('')}</div></div>
      <div class="panel stack"><label class="bpsw"><span>${tr('Sticker pop-ups')}<small>${tr('“New sticker” banners. Stickers are still collected, and pop-ups never show during time off.')}</small></span><input type="checkbox" role="switch" data-act="popStk" ${S.profile?.popStk===false?'':'checked'}><i aria-hidden="true"></i></label></div></div>`],
-   plan:['Your plan',()=>hasPlan()?`${planMeta().label} · ${tr('week')} ${Math.max(1,Math.min(planLen(),currentWeek()))} ${tr('of')} ${planLen()}`:tr('No plan yet'),()=>`   ${hasPlan()?`   <div class="section"><div class="hd"><h3>Training plan</h3></div>
+   plan:['Your plans',()=>hasPlan()?`${planMeta().label} · ${tr('week')} ${Math.max(1,Math.min(planLen(),currentWeek()))} ${tr('of')} ${planLen()}`:tr('No plan yet'),()=>`   ${hasPlan()?`   <div class="section"><div class="hd"><h3>${tr('Current plan')}</h3></div>
     <div class="panel stack small"><p><strong>${esc(planMeta().label)}</strong> · ${planLen()} weeks from ${esc(fmtDate(P.startDate,{day:'numeric',month:'short',year:'numeric'}))}</p>
      <p class="mut">Approach: ${esc(APPROACH[planMeta().approach||'balanced']?.label||'Balanced')}${planMeta().current?` · paces from ${esc(planMeta().current.time)} for ${esc(fmtKm(planMeta().current.km))} km`:''}</p>
-     <div class="row" style="gap:8px"><button class="btn" data-act="paceUpdate">Update my paces</button><button class="btn" data-act="buildNew">Build a new plan</button></div></div></div>`:`<div class="section"><div class="hd"><h3>Training plan</h3></div><div class="panel stack small"><p>No active plan.</p><button class="btn primary" data-act="buildNew" style="align-self:flex-start">Build a plan</button></div></div>`}
-   ${managePlansHTML()}`],
+     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="paceUpdate">Update my paces</button><button class="btn" data-act="buildNew">Build a new plan</button><button class="btn danger" data-act="planEnd">End this plan</button></div></div></div>`:`<div class="section"><div class="hd"><h3>${tr('Current plan')}</h3></div><div class="panel stack small"><p>No active plan.</p><button class="btn primary" data-act="buildNew" style="align-self:flex-start">Build a plan</button></div></div>`}
+   ${managePlansHTML(true)}`],
    prefs:['Training preferences',()=>tr('Days, long-ride day, equipment'),()=>prefsSettingsHTML()],
    profile:['Profile and numbers',()=>tr('Kit, FTP, threshold heart rate, weight'),()=>`   <div class="section"><div class="hd"><h3>Athlete profile</h3></div>
    <form id="profForm" class="panel" novalidate>${profileFields(P)}
@@ -11226,12 +11268,10 @@ function fuelBrief(s){
     B.after=`Within an hour or so, have carbohydrate with 20–30 g protein: pasta with chicken or tofu, a sandwich with yoghurt and fruit, or porridge with milk and banana. Replace fluid gradually with food.${nextHard?' Another session follows within 24 hours, so eat promptly.':''}`;
     B.why='Carbohydrate on board supports interval quality, and prompt food and fluid afterwards protect the rest of the week.';
   }else if(s.type==='test'){
-    const rk=+s.raceKm||10, rmin=Math.round(rk*(paceSec(s.paceMin)||paceSec(s.paceMax)||300)/60);
+    const rk=+s.raceKm||10, rmin=Math.round((raceTarget(s)||rk*(paceSec(s.paceMin)||paceSec(s.paceMax)||300))/60);
     B.before=`Eat as you did before your best training sessions. Have a carbohydrate-rich dinner the evening before and a familiar carbohydrate breakfast 2–4 hours before the start, such as porridge with banana or toast with jam and a banana. Nothing new today.${rk>=40?' For a marathon, many runners raise carbohydrate to roughly 7–10 g/kg a day over the 36–48 hours before; only do this if you have practised it.':rk>=20?' A carbohydrate-focused day before helps; a full carb-load isn’t needed.':''}`;
     B.hyd=hydBase+' Sip with breakfast, then drink to thirst. Leave time for the toilet before your warm-up.';
-    B.during=rmin<60?`A race of about ${rmin} minutes doesn’t need carbohydrate during it. Water at a station is optional in warm weather. Only use products you have practised with.`
-      :rmin<=90?`At about ${rmin} minutes, a small amount of carbohydrate (around 20–30 g, such as one gel or a few sips of sports drink) around halfway can help. Drink to thirst at stations. Only use what you have practised with.`
-      :`At about ${Math.floor(rmin/60)} h ${pad(rmin%60)} min, aim for roughly 30–60 g carbohydrate an hour from early on (gels, sports drink or chews), and more only if you have trained your gut for it. Drink to thirst at stations; don’t force fluid.`;
+    B.during=`${tr('A race of about')} ${rmin>=60?Math.floor(rmin/60)+' h '+pad(rmin%60)+' min':rmin+' min'}. ${raceDuring(rmin)}`;
     B.after='Rehydrate and have a normal carbohydrate-rich meal with protein within a couple of hours, such as rice with chicken or beans, or a large sandwich and fruit.';
     B.why=`Starting with full carbohydrate stores and a settled stomach gives you the best chance of holding your pace for the full ${fmtKm(rk)} km.`;
   }else if(s.type==='long'){
@@ -11257,7 +11297,8 @@ function fuelBrief(s){
     const pl=sessionsOn(s.date).some(x=>x.type==='plyo');
     B.before=`If you have eaten in the last 3–4 hours and feel comfortable, your normal meals are enough. If you are hungry or it has been several hours, have a banana, toast with jam or honey, a small bowl of cereal or a granola bar.${dur>=60?` For a ${isRun(s.type)?'run':'session'} over an hour, a light carbohydrate snack 30–60 minutes before is sensible.`:''}`;
     B.hyd='A glass of water with your last meal or snack is usually enough in mild conditions. There is no need to drink extra just before you go.';
-    B.during=dur<60?'No fuel needed. Water afterwards is enough unless it is hot.':'No carbohydrate needed at easy effort. Take water if it is warm.';
+    B.during=s.type==='ride'?(dur<60?'No fuel needed. Take a bottle of water.':dur<90?'A bottle of water, and a bar or gel if you ate little beforehand.':dur<150?`About 30–60 g of carbohydrate an hour (${sweet}) and 500–750 ml of fluid an hour, more when hot.`:`About 60–90 g of carbohydrate an hour from food, drink and gels you have practised with, and 500–750 ml of fluid an hour. Start eating in the first 30 minutes.`)
+      :dur<60?'No fuel needed. Water afterwards is enough unless it is hot.':'No carbohydrate needed at easy effort. Take water if it is warm.';
     B.after=`Your next normal meal is usually enough. If it is more than an hour or two away, have a snack such as yoghurt with fruit or a sandwich.${pl?' Plyometrics follow: a banana between them is plenty.':''}`;
     B.why=isRun(s.type)?'Easy runs need little special fuelling; regular meals keep energy available for the harder sessions this week.':'Light sessions need little special fuelling; regular meals keep energy available for the harder sessions this week.';
   }
@@ -11267,7 +11308,7 @@ function fuelBlockHTML(s,bare){
   if(s.type==='rest')return '';
   const B=fuelBrief(s), d=classifyDay(s.date), t=targets(d.cls);
   const rows=[['Before',B.before],['Hydration',B.hyd],['During',B.during],['After',B.after],['Why it matters',B.why]];
-  return `<div class="${bare?'':'panel '}stack fuelb">${bare?'':`<div class="row" style="justify-content:space-between"><h3>Fuelling &amp; hydration</h3><span class="chip">${CLS[d.cls].label.toUpperCase()} DAY</span></div>`}
+  return `<div class="${bare?'':'panel '}stack fuelb">${bare?'':`<div class="row" style="justify-content:space-between"><h3>${tr('Fuelling and hydration')}</h3><span class="chip">${CLS[d.cls].label.toUpperCase()} DAY</span></div>`}
    <p class="small mut">Aim for roughly <span class="mono" style="color:var(--fg)">${t.carb[0]}–${t.carb[1]} g</span> carbohydrate and <span class="mono" style="color:var(--fg)">${t.pro[0]}–${t.pro[1]} g</span> protein across today.</p>
    <dl class="fb">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    <div class="row"><button class="btn sm" data-act="fuelDay" data-d="${esc(s.date)}">Open meal plan for this day</button></div>
@@ -11794,7 +11835,7 @@ function pmcForecast(all){
 function formGauge(v,race){
   const lo=-30,hi=30,c=Math.max(lo,Math.min(hi,v)),pc=x=>((x-lo)/(hi-lo)*100).toFixed(1);
   const Z=[[-30,-10,'Tired','var(--bad)'],[-10,5,'Neutral','var(--mut)'],[5,25,race?'Race-ready':'Fresh','var(--c-easy)'],[25,30,'Very fresh','var(--c-long)']];
-  return `<div class="fgauge" role="img" aria-label="Freshness ${v}"><div class="fgbar">${Z.map(([a,b,l,col])=>`<span style="left:${pc(a)}%;width:${(pc(b)-pc(a)).toFixed(1)}%;background:${col}"></span>`).join('')}<i style="left:${pc(c)}%"></i></div>
+  return `<div class="fgauge" role="img" aria-label="Form ${v}"><div class="fgbar">${Z.map(([a,b,l,col])=>`<span style="left:${pc(a)}%;width:${(pc(b)-pc(a)).toFixed(1)}%;background:${col}"></span>`).join('')}<i style="left:${pc(c)}%"></i></div>
     <div class="fglab">${Z.map(([a,b,l])=>`<span style="left:${pc((a+b)/2)}%">${l}</span>`).join('')}</div></div>`;
 }
 function pmcSVG(sp,W){
@@ -11835,7 +11876,7 @@ function pmcPoint(el,clientX){
   cur.querySelectorAll('circle').forEach(c=>{c.setAttribute('cx',cx);c.setAttribute('cy',c.dataset.k==='tsb'?g.YT(p.tsb):g.YL(p[c.dataset.k]))});
   let tip=el.querySelector('.pmc-tip'); if(!tip){tip=document.createElement('div');tip.className='pmc-tip';el.appendChild(tip)}
   const f=v=>(v>0?'+':'')+Math.round(v);
-  tip.innerHTML=`<strong>${esc(fmtDate(p.d,{weekday:'short',day:'numeric',month:'short'}))}</strong><br><span style="color:var(--fit)">Fitness ${Math.round(p.ctl)}</span><br><span style="color:var(--fatigue)">Fatigue ${Math.round(p.atl)}</span><br><span style="color:var(--form)">Freshness ${f(p.tsb)}</span><br><span class="mut">${p.fc?(p.src==='trend'?'Forecast · usual training':'Forecast · planned TSS'):'TSS that day'} ${p.tss||0}</span>`;
+  tip.innerHTML=`<strong>${esc(fmtDate(p.d,{weekday:'short',day:'numeric',month:'short'}))}</strong><br><span style="color:var(--fit)">Fitness ${Math.round(p.ctl)}</span><br><span style="color:var(--fatigue)">Fatigue ${Math.round(p.atl)}</span><br><span style="color:var(--form)">Form ${f(p.tsb)}</span><br><span class="mut">${p.fc?(p.src==='trend'?'Forecast · usual training':'Forecast · planned TSS'):'TSS that day'} ${p.tss||0}</span>`;
   const w=el.clientWidth; tip.style.left=(cx>w/2?Math.max(0,cx-tip.offsetWidth-12):cx+12)+'px';
 }
 /* plain-language status for each number, using the same coaching rules of thumb everywhere
@@ -11861,14 +11902,14 @@ function pmcExplain(st){
   const sec=(title,col,v,x,what,typ,speed,flags)=>`<div class="pmcx"><p><strong style="${col?`color:${col}`:''}">${title}</strong>${you(x,v)}</p><p>${what}</p><dl><dt>Typical values</dt><dd>${typ}</dd><dt>How fast it should change</dt><dd>${speed}</dd><dt>Red flags</dt><dd>${flags}</dd></dl></div>`;
   return `<div class="prose small" style="max-width:none">
     ${sec('Fitness','var(--chrome)',st?.ctl,st?.fit,'Your long-term training load: the average daily load over roughly the last six weeks. Fitness × 7 is roughly your weekly load, so a fitness of 50 means about 350 load a week.',
-      'There is no single target; compare with your own history. As a rough guide for runners: 20–40 with three or four runs a week, 40–70 for a committed club runner, 70–100 or more on high-volume training.',
+      isTarmo()?'There is no single target; compare with your own history. As a rough guide for riders: 30–50 with three or four rides a week, 50–80 for a committed club rider, 80–120 or more on high-volume training.':'There is no single target; compare with your own history. As a rough guide for runners: 20–40 with three or four runs a week, 40–70 for a committed club runner, 70–100 or more on high-volume training.',
       'About +2 to +5 a week while building (see ramp rate), dropping 5–10% in a recovery week and a little more in a taper.',
       'Falling more than 10% over four weeks without a planned break; rising more than 8 a week for more than two weeks.')}
     ${sec('Fatigue','var(--fatigue)',st?.atl,st?.fat,'Your short-term load: the average over roughly the last week. It jumps after hard days and drops within a few days of rest.',
       'Read it against fitness. In a normal building week fatigue sits 10–30 above fitness; in a recovery week it drops below.',
       'Up to 20–30 points in a big week, and back down within three to five easy days.',
       'More than 30 above fitness for five days or more; still above fitness at the end of a recovery week.')}
-    ${sec('Freshness','#FFB000',st?(st.form>0?'+':'')+st.form:'',st?.frm,'Fitness minus fatigue. Negative means you are carrying fatigue, positive means you are fresh. (The chart line plots readiness at the start of each day, so it uses the previous day’s values.)',
+    ${sec('Form','#FFB000',st?(st.form>0?'+':'')+st.form:'',st?.frm,'Fitness minus fatigue. Negative means you are carrying fatigue, positive means you are fresh. (The chart line plots readiness at the start of each day, so it uses the previous day’s values.)',
       '+5 to +25 on race day; −10 to −30 during productive training; around 0 in a steady week.',
       'Climbs by roughly 15–25 points across a one- to two-week taper.',
       'Below −30 for more than a few days; above +25 for weeks, which usually means fitness is being lost.')}
@@ -11876,12 +11917,12 @@ function pmcExplain(st){
       '+2 to +5 a week while building; negative in recovery weeks and tapers.',
       'Building blocks of three or four weeks at +2 to +5, then a recovery week.',
       'More than +8 a week, or more than +5 for several weeks in a row with no recovery week.')}
-    <div class="pmcx"><p><strong>Load score</strong></p><p>The load of one session: hours × intensity² × 100, so an hour flat out at threshold pace is 100. An easy 50-minute run is roughly 40–50; an interval session roughly 70–90; a long run of two hours roughly 110–140.</p></div>
+    <div class="pmcx"><p><strong>Load score</strong></p><p>${isTarmo()?'The load of one ride: hours × intensity² × 100, so an hour flat out at FTP is 100. An easy 90-minute ride is roughly 60–70; an interval session roughly 70–90; a four-hour endurance ride roughly 180–230.':'The load of one session: hours × intensity² × 100, so an hour flat out at threshold pace is 100. An easy 50-minute run is roughly 40–50; an interval session roughly 70–90; a long run of two hours roughly 110–140.'}</p></div>
     <p class="mut">These are estimates from your logs, not lab measures, and the cut-offs are coaching rules of thumb (TrainingPeaks, after Coggan and Friel), not thresholds proven in trials. Logged training load does not predict injury on its own; single runs much longer than your recent longest are a clearer risk (Frandsen et al., BJSM 2025).</p></div>`;
 }
 function pmcHTML(compact){
   const all=pmcSeries(), thr=thresholdPace(), fcAll=pmcForecast(all);
-  if(!all.length&&!fcAll.length)return `<div class="empty small"><p>Training load appears once you log or import sessions with a duration. Each session gets an estimated load score from its pace or effort.</p></div>`;
+  if(!all.length&&!fcAll.length)return `<div class="empty small"><p>${isTarmo()?'Training load appears once you log or import rides with a duration. Each ride gets a load score from its power, heart rate or effort.':'Training load appears once you log or import sessions with a duration. Each session gets an estimated load score from its pace or effort.'}</p></div>`;
   const span=S.an.pmcDays||90, fcOn=S.an.pmcFc!==false||!all.length, fc=fcOn?(span==='all'?fcAll:fcAll.slice(0,span)):[];
   const t0={d:today(),tss:0,ctl:0,atl:0,tsb:0}, act=all.length?all:[t0], pts=(span==='all'?act:act.slice(-span)).concat(fc), last=act[act.length-1], wk=act[Math.max(0,act.length-8)];
   const st=pmcStatus(act), ctl=st.ctl, atl=st.atl, form=st.form, ramp=st.ramp;
@@ -11892,23 +11933,23 @@ function pmcHTML(compact){
   const tiles=`<div class="grid g4">
     <div class="panel stat"><p class="lbl">Fitness</p><div class="num hl">${ctl}</div>${sub(st.fit)}</div>
     <div class="panel stat"><p class="lbl">Fatigue</p><div class="num">${atl}</div>${sub(st.fat)}</div>
-    <div class="panel stat"><p class="lbl">Freshness</p><div class="num">${form>0?'+':''}${form}</div>${sub(st.frm)}${(()=>{const w=watchReady(today());return w&&w.status!=='green'?`<p class="sub small" style="margin-top:4px">${w.status==='amber'?'Watch: recovery markers are off. Treat today as a tired day.':'Watch: one recovery marker is off.'}</p>`:''})()}</div>
+    <div class="panel stat"><p class="lbl">Form</p><div class="num">${form>0?'+':''}${form}</div>${sub(st.frm)}${(()=>{const w=watchReady(today());return w&&w.status!=='green'?`<p class="sub small" style="margin-top:4px">${w.status==='amber'?'Watch: recovery markers are off. Treat today as a tired day.':'Watch: one recovery marker is off.'}</p>`:''})()}</div>
     <div class="panel stat"><p class="lbl">Ramp rate</p><div class="num">${ramp>0?'+':''}${ramp}</div>${sub(st.rmp)}</div></div>
     ${[st.fit,st.fat,st.frm,st.rmp].some(x=>x[1]==='bad')?`<div class="banner" style="border-color:color-mix(in srgb,var(--bad) 55%,transparent);color:var(--fg)">${[st.fit,st.fat,st.frm,st.rmp].filter(x=>x[1]==='bad').map(x=>esc(x[2])).join(' ')}</div>`:''}`;
-  const legend=`<div class="legend"><button class="lgb" data-act="pmcOnly" data-v="ctl" aria-pressed="${S.pmcOnly==='ctl'}"><i class="ln" style="background:var(--fit)"></i>Fitness</button><button class="lgb" data-act="pmcOnly" data-v="atl" aria-pressed="${S.pmcOnly==='atl'}"><i class="ln" style="background:var(--fatigue)"></i>Fatigue</button><button class="lgb" data-act="pmcOnly" data-v="tsb" aria-pressed="${S.pmcOnly==='tsb'}"><i class="ln" style="background:var(--form)"></i>Freshness</button>${S.pmcOnly?'<button class="lgb lgall" data-act="pmcOnly" data-v="">Show all</button>':''}${(S.breaks||[]).length?'<span><i style="background:#3a3c40"></i>Time off</span>':''}</div>`;
+  const legend=`<div class="legend"><button class="lgb" data-act="pmcOnly" data-v="ctl" aria-pressed="${S.pmcOnly==='ctl'}"><i class="ln" style="background:var(--fit)"></i>Fitness</button><button class="lgb" data-act="pmcOnly" data-v="atl" aria-pressed="${S.pmcOnly==='atl'}"><i class="ln" style="background:var(--fatigue)"></i>Fatigue</button><button class="lgb" data-act="pmcOnly" data-v="tsb" aria-pressed="${S.pmcOnly==='tsb'}"><i class="ln" style="background:var(--form)"></i>Form</button>${S.pmcOnly?'<button class="lgb lgall" data-act="pmcOnly" data-v="">Show all</button>':''}${(S.breaks||[]).length?'<span><i style="background:#3a3c40"></i>Time off</span>':''}</div>`;
   const days=all.length, rp=fcAll.find(p=>p.d===race)||(fcAll.length?fcAll[fcAll.length-1]:null), onlyTrend=fcAll.length&&fcAll.every(p=>p.src==='trend'), anyTrend=fcAll.some(p=>p.src==='trend'), tr=anyTrend?pmcTrend():null;
   const rq=rp&&rp.d===race?(fcAll[fcAll.indexOf(rp)-1]||rp):rp, rf=rq&&Math.round(rq.ctl-rq.atl), rfL=rf==null?'':rf>=5&&rf<=25?'fresh and ready to race':rf>25?'very fresh: some fitness may be lost, so a slightly shorter taper could help':rf>=-10?'fairly neutral: a little more taper would sharpen you up':'still carrying fatigue: consider easing the final week';
-  const proj=rp?`<div class="panel stack small"><p class="lbl">Forecast · ${rp.d===race?'race morning':onlyTrend?'in six weeks':'end of plan'}, ${esc(fmtDate(rp.d,{weekday:'short',day:'numeric',month:'short'}))}</p><p style="font-size:15px"><span style="color:var(--fit)">Fitness <strong>${Math.round(rq.ctl)}</strong></span> · <span style="color:var(--fatigue)">Fatigue <strong>${Math.round(rq.atl)}</strong></span> · <span style="color:var(--form)">Freshness <strong>${rf>0?'+':''}${rf}</strong></span></p>${formGauge(rf,rp.d===race)}${det('fcWhy','What this means',`<p>${onlyTrend?`If you keep training as you have over the last four weeks (about ${Math.round(tr?.weekly||0)} load a week${tr&&Math.abs(tr.pct)>=2?`, ${tr.pct>0?'rising':'falling'} about ${Math.abs(tr.pct)}% a week`:''}), fitness would go from ${ctl} to ${Math.round(rp.ctl)}${rp.ctl>ctl+1?'.':rp.ctl<ctl-1?': it would fall.':': roughly where it is now.'}`:`If you complete the sessions still planned, you should arrive ${rfL}.${anyTrend?` Days before the plan starts use your usual training from the last four weeks (about ${Math.round(tr?.weekly||0)} load a week).`:''}`} The forecast updates as you log runs or the plan changes.</p>`,false)}</div>`:'';
+  const proj=rp?`<div class="panel stack small"><p class="lbl">Forecast · ${rp.d===race?'race morning':onlyTrend?'in six weeks':'end of plan'}, ${esc(fmtDate(rp.d,{weekday:'short',day:'numeric',month:'short'}))}</p><p style="font-size:15px"><span style="color:var(--fit)">Fitness <strong>${Math.round(rq.ctl)}</strong></span> · <span style="color:var(--fatigue)">Fatigue <strong>${Math.round(rq.atl)}</strong></span> · <span style="color:var(--form)">Form <strong>${rf>0?'+':''}${rf}</strong></span></p>${formGauge(rf,rp.d===race)}${det('fcWhy','What this means',`<p>${onlyTrend?`If you keep training as you have over the last four weeks (about ${Math.round(tr?.weekly||0)} load a week${tr&&Math.abs(tr.pct)>=2?`, ${tr.pct>0?'rising':'falling'} about ${Math.abs(tr.pct)}% a week`:''}), fitness would go from ${ctl} to ${Math.round(rp.ctl)}${rp.ctl>ctl+1?'.':rp.ctl<ctl-1?': it would fall.':': roughly where it is now.'}`:`If you complete the sessions still planned, you should arrive ${rfL}.${anyTrend?` Days before the plan starts use your usual training from the last four weeks (about ${Math.round(tr?.weekly||0)} load a week).`:''}`} The forecast updates as you log runs or the plan changes.</p>`,false)}</div>`:'';
   const chart=`<div class="panel stack">
     <div class="seg" role="group" aria-label="Time span">${[[42,'6 weeks'],[90,'3 months'],[180,'6 months'],['all','All time']].map(([v,l])=>`<button data-act="pmcSpan" data-v="${v}" aria-pressed="${String(span)===String(v)}">${l}</button>`).join('')}</div>
     <div class="row" style="justify-content:space-between">${legend}${fcAll.length&&all.length?`<button class="btn sm" data-act="pmcFc" aria-pressed="${fcOn}">${fcOn?'Hide forecast':'Show forecast'}</button>`:''}</div>
     <div class="chart pmc" data-chart="${key}"></div>
     ${det('pmcNote','About this chart',`<p class="small">Tap or hover on the chart to see any day.${fc.length?(onlyTrend?' Dashed lines show where your current training is heading.':' Dashed lines show the forecast from your planned sessions.'):''}${!days?' No sessions logged yet, so this is only the forecast from your plan.':days<42?` Based on ${days} day${days===1?'':'s'} of data: fitness builds over about six weeks, so early values read low.`:''}</p>`,false)}</div>`;
   return `${tiles}${chart}${compact?'':proj}
-   <div class="morelist">${mrow(compact?'pmcWhatD':'pmcWhat',trG('What do these numbers mean?'),pmcExplain(all.length?st:null),false,trG('fitness, fatigue and freshness'),'bWhy')}
+   <div class="morelist">${mrow(compact?'pmcWhatD':'pmcWhat',trG('What do these numbers mean?'),pmcExplain(all.length?st:null),false,trG('fitness, fatigue and form'),'bWhy')}
    ${compact?'':mrow('pmcHow',trG('How they’re worked out'),`<div class="prose small" style="max-width:none">
      <p>Each session’s load = hours × intensity² × 100. Runs use your average pace against your threshold pace${thr?` (${fmtClock(thr.sec)}/km, from ${esc(thr.src)})`:''}; interval sessions also use your RPE so recoveries don’t hide the effort; gym sessions and runs without pace use RPE.</p>
-     <p>Fitness is the 42-day exponentially weighted average of daily load, fatigue the 7-day version, and freshness is fitness minus fatigue (the chart plots it at the start of each day, from the previous day’s values), the same approach as TrainingPeaks’ Performance Management Chart.</p>
+     <p>Fitness is the 42-day exponentially weighted average of daily load, fatigue the 7-day version, and form is fitness minus fatigue (the chart plots it at the start of each day, from the previous day’s values), the same approach as TrainingPeaks’ Performance Management Chart.</p>
      <p>The forecast gives each planned session an estimated load from its prescribed duration, paces and RPE and runs the same averages forward to the end of the plan. Without a plan, or before a plan starts, it uses your last four weeks: average weekly load, its trend (capped at ±10% a week) and your usual pattern across the week, projected six weeks ahead.</p>
      <p>Set your own threshold pace in Settings for more accurate scores.</p></div>`,false,trG('the sums behind the chart'),'bEv')}</div>`;
 }
@@ -12044,7 +12085,7 @@ const ACT={
   hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
-  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{const v=+el.dataset.v||1,cur=S.bpStep||1;if(v>cur&&(route()==='builder'||$('#setupForm'))){const e=readBuilder().errs.filter(x=>BP_ERR_STEP(x)<=cur),er=$('#bpErr')||$('#setupErr');if(e.length&&er){er.textContent=e.join(' ');er.hidden=false;er.scrollIntoView({block:'center'});return}}S.bpStep=v;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k)||$('#tb_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
+  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{const v=+el.dataset.v||1,cur=S.bpStep||1;if(v>cur&&(route()==='builder'||$('#setupForm'))){const e=readBuilder().errs.filter(x=>BP_ERR_STEP(x)<=cur),er=$('#bpErr')||$('#setupErr');if(e.length&&er){er.textContent=e.join(' ');er.hidden=false;er.scrollIntoView({block:'center'});return}}S.bpStep=v;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k)||$('#tb_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{pageTabKeep('[data-act=histTab]',()=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render()});if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
   applySugg:el=>applySugg(el.dataset.k,el.dataset.id),
   export:el=>doExport(el.dataset.k),
@@ -12123,7 +12164,7 @@ const ACT={
   tacPick:el=>{const g=el.closest('.bpseg');g.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});const h=g.nextElementSibling;if(h&&h.name===el.dataset.k)h.value=el.dataset.v},
   tacAI:el=>tacAsk(el.dataset.id),
   tacStd:el=>{S.tacStd=el.dataset.v==='1';if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
-  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},brQuick:el=>{const n=Math.max(1,+el.dataset.n||3),t=today();openBreak(null,{reason:el.dataset.r||'ill',symptoms:'below',from:t,to:addDays(t,n-1),notes:''})},brQuickN:el=>{S.brQuickN=+el.dataset.n||3;const y=scrollY;render();scrollTo(0,y)},obWatch:()=>{S.obWatch=!S.obWatch;render()},obNoPlan:()=>obNoPlan(),noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
+  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},brQuick:el=>{const n=Math.max(1,+el.dataset.n||3),t=today();openBreak(null,{reason:el.dataset.r||'ill',symptoms:'below',from:t,to:addDays(t,n-1),notes:''})},brQuickN:el=>{S.brQuickN=+el.dataset.n||3;const y=scrollY;render();scrollTo(0,y)},obWatch:()=>{S.obWatch=!S.obWatch;render()},obNoPlan:()=>obNoPlan(),noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>pageTabKeep('.ytabs',()=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}render()}),yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>tabKeep('#sheetin','.rtabs',()=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;openHist(el.dataset.id)}),planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
   aiForget:el=>{S.aiMem.notes.splice(+el.dataset.i,1);aiSave();openChat()},
@@ -12242,6 +12283,10 @@ startI18n();startUnits();
 setTimeout(()=>{try{remCheck()}catch(e){}},5000);setInterval(()=>{try{remCheck()}catch(e){}},6e5);
 
 /* ================= TARMO LAYER ================= */
+/* ================= Tarmo words: riders use bike computers, not watches ================= */
+function tr(t){let x=tr_P(t);if(typeof x!=='string')return x;
+  return x.replace(/\byour watch\b/g,'your device').replace(/\bYour watch\b/g,'Your device').replace(/^Watch set-up/,'Device set-up').replace(/\bto watch app\b/g,'to device app').replace(/\byour watch app\b/g,'your device app')}
+
 /* ================= Tarmo: zones and the ride library ================= */
 /* Zones: power as % of FTP and heart rate as % of threshold heart rate (Coggan's levels),
    effort on the everyday 1–10 scale. A step can override any of p, h or r. */
@@ -12379,7 +12424,7 @@ const RIDES=[
 const RIDE_BY=Object.fromEntries(RIDES.map(r=>[r.id,r]));
 const TKIND={endurance:'Endurance',tempo:'Tempo',sweetspot:'Sweet spot',threshold:'Threshold',vo2long:'VO2 long reps',vo2short:'VO2 short reps',anaerobic:'Anaerobic',sprints:'Sprints',torque:'Torque and cadence',durability:'Fatigue resistance',hills:'Hill intervals',racesim:'Race simulation',indoor:'Indoor',test:'Tests',event:'Event'};
 const TBF={recovery:'Recovery',base:'Base',endurance:'Endurance',durability:'Durability',aerobic:'Aerobic',threshold:'Threshold',climbing:'Climbing',topend:'Top-end fitness',attacks:'Attacks',speed:'Speed',pedalling:'Pedalling',pstrength:'Pedalling strength',explosive:'Explosive power',tt:'Time trials',sportive:'Sportives',racing:'Racing',zones:'Setting zones'};
-const TLVL={b:'Beginner',m:'Moderate',e:'Experienced'};
+const TLVL={b:'Beginner',m:'Intermediate',e:'Advanced'};
 
 /* ================= Tarmo: pedalling drills =================
    Single-leg work: Abbiss et al. 2011 (J Appl Physiol), greater oxidative adaptation than two-leg riding.
@@ -12847,7 +12892,7 @@ function rideTileArt(k){return `<svg class="tart" viewBox="0 0 150 130" aria-hid
 const TGROUPS_ALL=[['pedal','Pedalling drills',['pedal']],['endurance','Endurance',['endurance']],['tempo','Tempo and sweet spot',['tempo','sweetspot']],['threshold','Threshold',['threshold']],['vo2','VO2 max',['vo2long','vo2short']],['anaerobic','Anaerobic and sprints',['anaerobic','sprints']],['torque','Torque and hills',['torque','hills']],['racing','Racing',['racesim','durability']],['indoor','Indoor and tests',['indoor','test']]];
 const TGROUPS=TGROUPS_ALL.filter(g=>g[0]!=='pedal');
 const TSUBS={racesim:'Race sim',torque:'Torque',hills:'Hills'};
-const TSUBL={vo2long:'Long reps',vo2short:'Short reps',racesim:'Race simulation',durability:'Fatigue resistance',torque:'Torque and cadence',hills:'Hill intervals',tempo:'Tempo',sweetspot:'Sweet spot',anaerobic:'Anaerobic',sprints:'Sprints',indoor:'Indoor',test:'Tests'};
+const TSUBL={vo2long:'Long reps',vo2short:'Short reps',racesim:'Race simulation',durability:'Durability',torque:'Torque and cadence',hills:'Hill intervals',tempo:'Tempo',sweetspot:'Sweet spot',anaerobic:'Anaerobic',sprints:'Sprints',indoor:'Indoor',test:'Tests'};
 const tGroupOf=k=>TGROUPS.find(g=>g[0]===k)||TGROUPS.find(g=>g[2].includes(k))||TGROUPS_ALL.find(g=>g[0]===k);
 function rideTilesHTML(date){
   const G=TGROUPS.map(g=>[g[0],g[1],g[2].filter(k=>RIDES.some(r=>r.k===k))]).filter(g=>g[2].length);
@@ -12931,7 +12976,7 @@ function builderFields(){
   if(TGYM.includes(b.goal))return `<div class="bpcards">${fill([goal1,card('Your sessions',`${seg('gdays','Sessions a week',[[2,'2'],[3,'3']])}${seg('place','Where',[['gym','Gym'],['home','Home']],b.place==='home'?tr('Little kit needed'):'&nbsp;')}`,3),card('Your week',start,4)])}</div>`;
   const ev=b.goal==='rseason'?card('Races',raceRowsHTML(b),1):card('Event',`<div class="fld"><label for="tb_event">${opt('Event date')}</label><input id="tb_event" type="date" data-bp="event" value="${esc(b.event||'')}" min="${addDays(today(),14)}"><span class="hint">${tr('Leave blank for a plan of a set length.')}</span></div>
    ${b.event?`<div class="fld"><label for="tb_eventName">${opt('Event name')}</label><input id="tb_eventName" data-bp="eventName" value="${esc(b.eventName||'')}" maxlength="60"></div>`:seg('weeks','Plan length',[[8,'8'],[10,'10'],[12,'12'],[16,'16'],[20,'20']],tr('Weeks'))}`,1);
-  const week=card('Your riding',`<div class="bppair"><div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div><div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['',R.ftp&&R.kg?`Auto (${(R.ftp/R.kg).toFixed(1)} W/kg)`:'Set it for me'],['b','Beginner'],['m','Moderate'],['e','Experienced']])}</div></div>
+  const week=card('Your riding',`<div class="bppair"><div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div><div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['',R.ftp&&R.kg?`Auto (${(R.ftp/R.kg).toFixed(1)} W/kg)`:'Set it for me'],['b','Beginner'],['m','Intermediate'],['e','Advanced']])}</div></div>
    ${seg('days','Riding days a week',[[3,'3'],[4,'4'],[5,'5'],[6,'6']])}`,2);
   const inj=card('Injuries',`${seg('injury','Any injuries or niggles in the last 3 months?',[['none','None'],['minor','Minor'],['ongoing','Ongoing']],b.injury==='ongoing'?tr('No sprints, standing starts or big-gear work in the first third of the plan. See a physio if it hurts to ride.'):b.injury==='minor'?tr('Knee or hip: no big-gear work in the first third of the plan. Back or neck: worth checking your bike fit.'):'&nbsp;')}
    ${b.injury&&b.injury!=='none'?`<div class="chips">${TINJ_AREAS.map(a=>`<label class="chipc"><input type="checkbox" data-bpinj="${a}" ${(b.injAreas||[]).includes(a)?'checked':''}> ${tr(a)}</label>`).join('')}</div>`:''}`,2);
@@ -13072,7 +13117,7 @@ function profileFields(p,setup){
   const ck=(k,l)=>`<label class="row" style="gap:8px"><input type="checkbox" name="kit_${k}" ${R[k]?'checked':''}> ${tr(l)}</label>`;
   return `<div class="stack" style="gap:6px">${ck('pm','Power meter or smart trainer')}${ck('hr','Heart-rate strap')}${ck('gps','GPS device')}</div>
    <div class="fg2">${f('ftp','FTP (watts)',R.ftp,'Update after a 20-minute test.')}${f('lthr','Threshold heart rate',R.lthr)}${f('weightKg','Weight (kg)',R.kg)}
-   ${langSelectHTML()}${themeSelectHTML()}</div>
+   ${langSelectHTML()}</div>
    <p class="small mut">${tr('Power and heart-rate targets on every ride come from these numbers.')}</p>`;
 }
 function readProfile(form){
@@ -13117,7 +13162,7 @@ function wbBlockHTML(b,i){
 }
 function wbRide(){
   const B=S.wb.blocks,R=rider(),L=[];if(!B.length)return {err:tr('Add at least one block.')};
-  for(const b of B.filter(b=>b.t==='reps'&&b.z==='W')){if(!R.ftp)return {err:tr('Set your FTP in You → Riding to use watts, or choose a zone.')};if(!(+b.w>=50&&+b.w<=2000))return {err:tr('Write the watts as a number, such as 300.')}}
+  for(const b of B.filter(b=>b.t==='reps'&&b.z==='W')){if(!R.ftp)return {err:tr('Set your FTP in Settings › Profile and numbers to use watts, or choose a zone.')};if(!(+b.w>=50&&+b.w<=2000))return {err:tr('Write the watts as a number, such as 300.')}}
   B.forEach(b=>{
     if(b.t==='reps'){const pct=b.z==='W'?Math.round(+b.w/R.ftp*100):null, rep=TS(b.u==='s'?b.v/60:+b.v,b.z==='W'?(pct>=121?'A':pct>=106?'V':pct>=95?'TH':pct>=88?'SS':pct>=76?'T':'E'):b.z,Object.assign({t:tr('Rep')},pct?{p:[pct-2,pct+2]}:{}));
       L.push(TR(+b.n,[rep,TS(b.ru==='s'?b.rv/60:+b.rv,b.rz,{t:tr('Recovery')})]))}
@@ -13226,8 +13271,8 @@ function reserveHTML(r){
   const N=W.s.length, X=i=>12+i/(N-1)*306, Yp=v=>160-Math.min(1,v/1000)*70, Yw=v=>10+(1-Math.max(-10,v)/100)*120;
   let bars='';for(let i=0;i<N;i+=Math.max(1,Math.round(N/250))){bars+=`<rect x="${X(i).toFixed(1)}" y="${Yp(W.p[i]).toFixed(1)}" width="1.1" height="${(160-Yp(W.p[i])).toFixed(1)}" fill="color-mix(in srgb,var(--fg) 22%,transparent)"/>`}
   const d=W.s.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Yw(v).toFixed(1)).join(' '), mi=Math.round(W.minT/W.step), mins=Math.round(N*W.step/60);
-  return `<div class="tres"><p class="lbl">${tr('Reserve above threshold')}</p>
-   <svg viewBox="0 0 330 170" width="100%" role="img" aria-label="${esc(`${tr('Reserve above threshold')}: ${tr('lowest')} ${W.min}%`)}">${bars}<line x1="12" x2="318" y1="${Yw(25)}" y2="${Yw(25)}" stroke="var(--brand)" stroke-dasharray="3 4" opacity=".7"/><text x="318" y="${Yw(25)-4}" fill="var(--brand)" font-size="10" text-anchor="end">25%</text><path d="${d}" fill="none" stroke="var(--fg)" stroke-width="2"/><circle cx="${X(Math.min(N-1,mi))}" cy="${Yw(W.min)}" r="4" fill="var(--brand)"/><text x="14" y="20" fill="var(--mut)" font-size="10">100%</text></svg>
+  return `<div class="tres"><p class="lbl">${tr('Reserve above critical power')}</p>
+   <svg viewBox="0 0 330 170" width="100%" role="img" aria-label="${esc(`${tr('Reserve above critical power')}: ${tr('lowest')} ${W.min}%`)}">${bars}<line x1="12" x2="318" y1="${Yw(25)}" y2="${Yw(25)}" stroke="var(--brand)" stroke-dasharray="3 4" opacity=".7"/><text x="318" y="${Yw(25)-4}" fill="var(--brand)" font-size="10" text-anchor="end">25%</text><path d="${d}" fill="none" stroke="var(--fg)" stroke-width="2"/><circle cx="${X(Math.min(N-1,mi))}" cy="${Yw(W.min)}" r="4" fill="var(--brand)"/><text x="14" y="20" fill="var(--mut)" font-size="10">100%</text></svg>
    <div class="pbl"><span>0</span><span>${Math.round(mins/2)} min</span><span>${mins} min</span></div>
    <p class="small" style="margin:6px 0 0">${tr('Lowest point')} ${Math.max(0,W.min)}% ${tr('at')} ${Math.round(W.minT/60)} min.${W.dips?` <span style="color:var(--brand)">${tr('It dropped below 25%')} ${W.dips===1?tr('once'):W.dips+' '+tr('times')}.</span>`:''}</p>
    ${det('tResHow',tr('What this shows'),`<p>${tr('Your reserve is the work you can do above critical power before you have to ease off: the capacity for attacks, bridges and sprints. It drains when you ride above')} ${W.cp} W ${tr('and refills below it. Worked out from a critical power of')} ${W.cp} W ${tr('and a reserve of')} ${Math.round(W.w0/100)/10} kJ${W.src==='est'?` ${tr('estimated from your best 3- to 20-minute power')}`:''}. ${tr('It’s a model, so treat the exact numbers as a guide.')}</p>`,false)}</div>`;
@@ -13282,10 +13327,11 @@ function rideReviewHTML(r){
     const f=reps[0].w, l=reps[reps.length-1].w, d=l-f;
     N.push(['Power',`${banded?`${inBand} of ${banded} reps in range. `:''}${Math.abs(d)<=Math.max(5,f*0.02)?'Even from first rep to last.':d<0?`The last rep was ${-d} W lower than the first.`:`The last rep was ${d} W higher than the first.`}`]);
   }else if(r.avgW||r.wAvgW)N.push(['Power',`${r.wAvgW?`Weighted power ${r.wAvgW} W`:`Average power ${r.avgW} W`}${R.ftp?`, ${Math.round((r.wAvgW||r.avgW)/R.ftp*100)}% of your FTP.`:'.'}`]);
+  let decN=false;
   if(hasH&&reps.length>=2){
     const f=reps[0].hr, l=reps[reps.length-1].hr, dw=hasW?reps[reps.length-1].w-reps[0].w:0;
     N.push(['Heart rate',l-f>=4?`Rose from ${f} to ${l}${hasW&&dw<=0?' as power held or dropped, so the later reps cost more':''}.`:`Steady across the reps (${f} to ${l}).`]);
-  }else if(r.icuDec!=null&&r.durationSec>=3600)N.push(['Heart rate',`Drifted ${Math.abs(r.icuDec)}% against power. ${Math.abs(r.icuDec)<5?'That’s low: good aerobic fitness for this length of ride.':Math.abs(r.icuDec)<=10?'Some drift; normal on a long or warm ride.':'High drift: fatigue, heat or low fuel are the usual causes.'}`]);
+  }else if(r.icuDec!=null&&r.durationSec>=3600&&(decN=true))N.push(['Heart rate',`Drifted ${Math.abs(r.icuDec)}% against power. ${Math.abs(r.icuDec)<5?'That’s low: good aerobic fitness for this length of ride.':Math.abs(r.icuDec)<=10?'Some drift; normal on a long or warm ride.':'High drift: fatigue, heat or low fuel are the usual causes.'}`]);
   else if(r.avgHr)N.push(['Heart rate',`Average ${r.avgHr}${R.lthr?`, ${Math.round(r.avgHr/R.lthr*100)}% of threshold`:''}.`]);
   const planR=plan.length?[Math.min(...plan.map(p=>p.r[0])),Math.max(...plan.map(p=>p.r[1]))]:null;
   if(r.rpe)N.push(['Feel',planR?(r.rpe>planR[1]?`${r.rpe}, harder than the ${planR[0]}–${planR[1]} planned.`:r.rpe<planR[0]-1?`${r.rpe}, easier than planned.`:`${r.rpe}, as planned.`):`${r.rpe} out of 10.`]);
@@ -13306,7 +13352,7 @@ function rideReviewHTML(r){
     ${chart}
     ${reserveHTML(r)}
     ${N.length?`<div class="tnote">${N.map(([k,t])=>`<p><span>${tr(k)}</span>${esc(t)}</p>`).join('')}</div>`:''}
-    ${zHTML||bw||r.icuDec!=null?det('tzMore',tr('Time in zones, best power and heart-rate drift'),`${zHTML}${bw?`<p class="small" style="margin:8px 0 0">${tr('Best power')}: ${esc(bw)}</p>`:''}${r.icuDec!=null?`<p class="small" style="margin:8px 0 0">${tr('Heart-rate drift')}: ${Math.abs(r.icuDec)}%</p>`:''}`,false):''}
+    ${zHTML||bw||(r.icuDec!=null&&!decN)?det('tzMore',(r.icuDec!=null&&!decN)?tr('Time in zones, best power and heart-rate drift'):tr('Time in zones and best power'),`${zHTML}${bw?`<p class="small" style="margin:8px 0 0">${tr('Best power')}: ${esc(bw)}</p>`:''}${r.icuDec!=null&&!decN?`<p class="small" style="margin:8px 0 0">${tr('Heart-rate drift (decoupling)')}: ${Math.abs(r.icuDec)}%</p>`:''}`,false):''}
     ${r.notes?`<div class="prose"><p class="lbl">${tr('Your notes')}</p><p>${esc(r.notes)}</p></div>`:''}
     <div class="row" style="gap:8px"><button class="btn" data-act="review" data-id="${esc(r.sessionId||r.id)}">${tr('Edit review')}</button>${r.distanceKm||r.durationSec?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">${tr('Share')}</button>`:''}</div>
     <button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">${tr('Delete this log')}</button>
@@ -13319,6 +13365,8 @@ function openHist(id){
 }
 
 /* ================= Tarmo: Progress for riders ================= */
+/* one FTP estimate everywhere: 95% of the best 20 minutes in the last 6 weeks */
+const ftpFromBest=w=>w?Math.round(w*0.95):null;
 function rideRevs(from){return S.reviews.filter(r=>r.type==='ride'&&r.completion!=='rest'&&(!from||r.date>=from)).sort((a,b)=>a.date.localeCompare(b.date))}
 function weeksBack(n){const m=mondayOf(today());return Array.from({length:n},(_,i)=>addDays(m,-(n-1-i)*7))}
 function barsHTML(items,fmt,label){
@@ -13331,7 +13379,7 @@ function tFitTab(){
   const load=W.map((m,i)=>({l:fmtDate(m,{day:'numeric',month:'short'}),v:S.reviews.filter(r=>r.date>=m&&r.date<addDays(m,7)).reduce((a,r)=>a+((sessionTSS(r)||{}).tss||0),0),cur:i===W.length-1}));
   const hero=tFitHero();
   const more=[tEfHTML(),tDecHTML()].filter(Boolean);
-  return `${hero}<div class="section"><div class="hd"><h3>${tr('Fitness, fatigue and freshness')}</h3></div><div class="chartx" data-title="${esc(tr('Fitness, fatigue and freshness'))}">${pmcHTML(false)}</div>${rampHTML()}
+  return `${hero}<div class="section"><div class="hd"><h3>${tr('Fitness, fatigue and freshness')}</h3></div><div class="chartx" data-title="${esc(tr('Fitness, fatigue and freshness'))}">${pmcHTML(false)}</div>
    ${det('tLoadHow',tr('How ride load is worked out'),`<p>${tr('Each ride’s load comes from power when you have a power meter and an FTP, from heart rate when you have a threshold heart rate, and otherwise from how hard it felt and how long it lasted. An hour at threshold is about 100.')}</p>`,false)}</div>
    <div class="section"><div class="hd"><h3>${tr('Ride load')}</h3><span class="small mut">${tr('Last 8 weeks')}</span></div>${load.some(x=>x.v)?`<div class="pghero" style="padding-top:6px">${lineA(load.map(x=>Math.round(x.v)),{label:tr('Ride load each week')})}<div class="pbl"><span>${esc(load[0].l)}</span><span>${esc(load[load.length-1].l)}</span></div><p class="l">${tr('This week')}: ${Math.round(load[load.length-1].v)}</p></div>`:`<p class="small mut">${tr('Appears after your first logged ride.')}</p>`}</div>${more.length?`<div class="section"><div class="hd"><h3>${tr('Endurance')}</h3></div><div class="stack">${more.join('')}</div></div>`:`<div class="section"><p class="small mut">${tr('Still to come: efficiency, after 6 steady rides with power and heart rate; decoupling, after a ride over 90 minutes synced from intervals.icu.')}</p></div>`}`;
 }
@@ -13345,7 +13393,7 @@ function tPowerTab(){
   const line=(o,c,w)=>{const pts=ks.filter(([k])=>o[k]);return pts.length>=2?`<path d="${pts.map(([k],i)=>(i?'L':'M')+X(k).toFixed(1)+' '+Y(o[k].w).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`:''};
   let gap=null;for(const [k,l] of ks){if(now[k]){const g=(all[k].w-now[k].w)/all[k].w;if(g>0.04&&(!gap||g>gap.g))gap={k,l,g,d:all[k].w-now[k].w}}}
   const M=cpModel(), lab=ks.filter(([k])=>[5,60,300,1200,3600].includes(k));
-  const est=now[1200]?Math.round(now[1200].w*0.95):null;
+  const est=now[1200]?ftpFromBest(now[1200].w):null;
   return `<div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div><div class="chartx" data-title="${esc(tr('Best power by duration'))}">
     <svg class="scrub" viewBox="0 0 ${W} ${H}" width="100%"${scrubA(W,H,ks.map(([k,l])=>[X(k),`${l}\n${tr('Last 6 weeks')} ${now[k]?now[k].w+' W':'–'}${now[k]&&R.kg?` · ${(now[k].w/R.kg).toFixed(1)} W/kg`:''}\n${tr('Best ever')} ${all[k].w} W`,Y(now[k]?now[k].w:all[k].w)]))} role="img" aria-label="${esc(ks.map(([k,l])=>`${l}: ${now[k]?now[k].w+' W':'–'} ${tr('last 6 weeks')}, ${all[k].w} W ${tr('best ever')}`).join('; '))}">${line(all,'var(--mut)',2)}${line(now,'var(--fg)',2.5)}
       ${gap?`<line x1="${X(gap.k)}" x2="${X(gap.k)}" y1="${Y(all[gap.k].w)}" y2="${Y(now[gap.k].w)}" stroke="var(--brand)" stroke-width="3"/>`:''}
@@ -13354,7 +13402,7 @@ function tPowerTab(){
     <p class="small mut" style="margin-top:22px"><span class="pck" style="background:var(--fg)"></span>${tr('Last 6 weeks')} <span class="pck" style="background:var(--mut);margin-left:12px"></span>${tr('Best ever')}</p>
     ${gap?`<p class="small"><span style="color:var(--brand)">${gap.d} W</span> ${tr('below your best at')} ${gap.l}. ${tr('That’s the duration you’ve gone hardest at least recently.')}</p>`:''}
     ${det('tPwTable',tr('All durations'),`<div class="scroll"><table class="t"><thead><tr><th></th><th>${tr('Last 6 weeks')}</th><th>${tr('Best ever')}</th></tr></thead><tbody>${ks.map(([k,l])=>`<tr><td>${l}</td><td class="n"><b>${now[k]?now[k].w+' W':'–'}</b>${now[k]&&R.kg?` <span class="mut">${(now[k].w/R.kg).toFixed(1)} W/kg</span>`:''}</td><td class="n mut">${all[k].w} W</td></tr>`).join('')}</tbody></table></div>`,false)}</div>
-   ${M?`<div class="section"><div class="hd"><h3>${tr('Critical power and reserve')}</h3></div><div class="grid g2"><div class="panel stat"><p class="lbl">${tr('Critical power')}</p><div class="num">${M.cp} W</div></div><div class="panel stat"><p class="lbl">${tr('Reserve above it')}</p><div class="num">${Math.round(M.w0/100)/10} kJ</div></div></div>
+   ${M?`<div class="section"><div class="hd"><h3>${tr('Critical power and reserve')}</h3></div><div class="grid g2"><div class="panel stat"><p class="lbl">${tr('Critical power')}</p><div class="num">${M.cp} W</div></div><div class="panel stat"><p class="lbl">${tr('Reserve above critical power')}</p><div class="num">${Math.round(M.w0/100)/10} kJ</div></div></div>
      <p class="small mut">${M.src==='est'?tr('Estimated from your best 3-, 5-, 10- and 20-minute power in the last 90 days.'):tr('From your own numbers.')} ${tr('Race reviews use these for the reserve chart.')}</p></div>`:''}
    ${est?`<div class="section"><div class="hd"><h3>${tr('Threshold')}</h3></div><p>${tr('Your best 20 minutes in the last 6 weeks suggests an FTP of about')} <b>${est} W</b>${R.ftp?` (${tr('now set at')} ${R.ftp} W)`:''}.</p>
     ${R.ftp&&Math.abs(est-R.ftp)>=R.ftp*0.03?`<button class="btn sm" data-act="tSetFtp" data-v="${est}">${tr('Use')} ${est} W</button><p class="small mut">${tr('A best 20 minutes from a normal ride is often below a true test, so a 20-minute test gives the surest number.')}</p>`:''}</div>`:''}${tProfileHTML()}`;
@@ -13365,7 +13413,7 @@ function tZonesTab(){
   const dz=[0,0,0];revs.forEach(r=>r.zt.forEach((z,i)=>{dz[i<=1?0:i<=2?1:2]+=z.secs/60}));
   const pct=a=>{const t=a[0]+a[1]+a[2];return t?a.map(v=>Math.round(v/t*100)):null}, P=pct(pz), D=pct(dz);
   const bar=(a,l)=>a?`<p class="small" style="margin:8px 0 4px">${l}</p><div class="tzb"><i style="flex:${a[0]||0.01};background:color-mix(in srgb,var(--fg) 25%,transparent)"></i><i style="flex:${a[1]||0.01};background:color-mix(in srgb,var(--fg) 55%,transparent)"></i><i style="flex:${a[2]||0.01};background:var(--fg)"></i></div><p class="small mut" style="margin:4px 0 0">${tr('Easy')} ${a[0]}% · ${tr('Moderate')} ${a[1]}% · ${tr('Hard')} ${a[2]}%</p>`:'';
-  return `<div class="section"><div class="hd"><h3>${tr('Easy and hard riding')}</h3><span class="small mut">${tr('Last 8 weeks')}</span></div>
+  return `<div class="section"><div class="hd"><h3>${tr('Easy, moderate and hard')}</h3><span class="small mut">${tr('Last 8 weeks')}</span></div>
    ${bar(P,tr('Planned'))}${D?bar(D,tr('Ridden (from intervals.icu)')):`<p class="small mut" style="margin-top:10px">${tr('Rides synced from intervals.icu show how your time actually split.')}</p>`}
    ${det('tZhow',tr('Why it matters'),`<p>${tr('In trained cyclists, mostly easy riding with a small amount of hard work raised power more than lots of moderate riding. Easy here is recovery and endurance; moderate is tempo and sweet spot; hard is threshold and above.')}</p>`,false)}</div>`;
 }
@@ -13389,7 +13437,7 @@ function tFitHero(){
   const m=planMeta(), ev=isDate(m.raceDate)&&m.raceDate>t?m.raceDate:null, wTo=ev?Math.max(1,Math.round(diffDays(t,ev)/7)):0, fc=ev?fitnessForecast(ev):null;
   const lastI=wk.map(x=>!!x.v).lastIndexOf(true), now=wk[lastI].v; let d=null; for(let i=lastI-4;i>=0;i--)if(wk[i].v){d=now-wk[i].v;break}
   /* estimated FTP each week: 95% of the best 20 minutes in the six weeks to that week */
-  const ftpW=ends.map(w=>{let b=0;for(const r of S.reviews)if(r.type==='ride'&&r.bestW&&r.bestW[1200]&&r.date<=w.d&&r.date>addDays(w.d,-42))b=Math.max(b,r.bestW[1200]);return b?Math.round(b*0.95):null});
+  const ftpW=ends.map(w=>{let b=0;for(const r of S.reviews)if(r.type==='ride'&&r.bestW&&r.bestW[1200]&&r.date<=w.d&&r.date>addDays(w.d,-42))b=Math.max(b,r.bestW[1200]);return ftpFromBest(b)});
   const hrsW=ends.map(w=>{const h=S.reviews.filter(r=>r.type==='ride'&&r.date>=w.a&&r.date<=w.d).reduce((a,r)=>a+(r.durationSec||0)/3600,0);return h?Math.round(h*10)/10:null});
   const sup=[ftpW.filter(Boolean).length>=2?`<div class="pgsup"><p><strong>${tr('Estimated FTP')}</strong> · ${ftpW.filter(Boolean).slice(-1)[0]} W</p>${lineA(ftpW,{label:tr('Estimated FTP')})}<p class="l">${tr('95% of your best 20 minutes in the six weeks to each week. A 20-minute test gives the surest number.')}</p></div>`:'',
     hrsW.filter(Boolean).length>=2?`<div class="pgsup"><p><strong>${tr('Hours ridden')}</strong> · ${hrsW.filter(x=>x!=null).slice(-1)[0]} h ${tr('this week')}</p>${lineA(hrsW.map(x=>x==null?0:x),{label:tr('Hours ridden')})}</div>`:''].join('');
@@ -13422,15 +13470,15 @@ function tDecHTML(){
   const L=rideRevs().filter(r=>+r.durationSec>=5400&&r.icuDec!=null&&isFinite(+r.icuDec)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
   if(!L.length)return null;
   const v=r=>+r.icuDec, lv=v(L[L.length-1]);
-  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Decoupling · long rides'))}"><p class="lbl">${tr('Decoupling · long rides')}</p>
+  return `<div class="panel stack small mchart chartx" data-title="${esc(tr('Heart-rate drift (decoupling) · long rides'))}"><p class="lbl">${tr('Heart-rate drift (decoupling) · long rides')}</p>
     ${decLineSVG(L,v,tr('Heart rate drift on your last long rides'),r=>`${fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'})}\n${v(r).toFixed(1)}% · ${fmtMin(Math.round(r.durationSec/60))}\n${tr('Tap to open')}`,'hist')}
     <p class="mline">${tr('Last long ride')}: <b>${lv.toFixed(1)}%</b>. ${lv<0?tr('Below zero means you finished more efficiently than you started.'):lv<=5?tr('Your heart rate stayed level with your power.'):tr('Your heart rate rose while your power held or dropped. Heat, fuelling or tiredness can all do this.')} ${tr('The dashed line is the 5% target; rides above it are in red.')}</p>
-    ${det('tDecHow',tr('What decoupling means'),`<p class="small">${tr('It compares power for each heartbeat in the first and second halves of a ride. Under 5% on a steady ride of 90 minutes or more is a sign of good aerobic endurance. Tap a point to open that ride.')}</p>`)}</div>`;
+    ${det('tDecHow',tr('What heart-rate drift means'),`<p class="small">${tr('It compares power for each heartbeat in the first and second halves of a ride. Under 5% on a steady ride of 90 minutes or more is a sign of good aerobic endurance. Tap a point to open that ride.')}</p>`)}</div>`;
 }
 const TPP={male:{5:[10.17,24.04],60:[5.64,11.5],300:[2.33,7.6],ftp:[1.86,6.4]},female:{5:[8.33,19.42],60:[4.65,9.29],300:[2.0,6.61],ftp:[1.5,5.69]}};
 function tProfileHTML(){
   const R=rider(), sex=pInfo().gender==='female'?'female':'male', A=TPP[sex];
-  if(!R.kg)return `<div class="section"><div class="hd"><h3>${tr('Power profile')}</h3></div><p class="small mut">${tr('Add your weight in You → Riding to see your power profile.')}</p></div>`;
+  if(!R.kg)return `<div class="section"><div class="hd"><h3>${tr('Power profile')}</h3></div><p class="small mut">${tr('Add your weight in Settings › Profile and numbers to see your power profile.')}</p></div>`;
   const best=k=>{let b=0;for(const r of rideRevs(addDays(today(),-365)))if(r.bestW&&r.bestW[k])b=Math.max(b,r.bestW[k]);return b||null};
   const ftp=R.ftp||(best(1200)?best(1200)*0.95:null);
   const X=[[5,'5 s',best(5)],[60,'1 min',best(60)],[300,'5 min',best(300)],['ftp','FTP',ftp]].map(([k,l,w])=>{const wk=w?w/R.kg:null,[lo,hi]=A[k];return {k,l,w:w?Math.round(w):null,wk,score:wk==null?null:Math.max(1,Math.min(10,1+9*(wk-lo)/(hi-lo)))}});
@@ -13703,7 +13751,7 @@ function weekOverviewHTML(o){
 /* FTP check on Today: when your best 20 minutes of power in the last six weeks, × 0.95, is over 3% above your set FTP (Allen and Coggan's 20-minute estimate) */
 function ftpTodayHTML(){if(S.readonly)return '';const R=rider();if(!R.pm||!R.ftp)return '';
   const from=addDays(today(),-42),best=S.reviews.filter(r=>r.type==='ride'&&r.date>=from&&r.bestW&&r.bestW[1200]).sort((a,b)=>b.bestW[1200]-a.bestW[1200])[0];if(!best)return '';
-  const est=Math.round(best.bestW[1200]*0.95/2)*2;if(est<=R.ftp*1.03||(S.profile?.ftpKept||0)>=est)return '';
+  const est=ftpFromBest(best.bestW[1200]);if(est<=R.ftp*1.03||(S.profile?.ftpKept||0)>=est)return '';
   return `<div class="panel stack pctoday"><p class="pch">${tr('Your FTP looks like')} ${est} W, ${tr('not')} ${R.ftp} W</p><p class="small mut" style="margin:0">${tr('From your best 20 minutes on')} ${esc(fmtDate(best.date,{weekday:'long'}))} (${best.bestW[1200]} W × 0.95).</p>
    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="ftpSet" data-v="${est}">${tr('Update to')} ${est} W</button><button class="btn sm" data-act="ftpKeep" data-v="${est}">${tr('Keep')} ${R.ftp} W</button></div></div>`}
 Object.assign(ACT,{
@@ -13753,7 +13801,9 @@ function tcPlan(s){
   const c=s.course;if(!c)return null;const R=rider(),ftp=R.ftp||0,m=(R.kg||75)+9,goal=s.raceGoal||planMeta().goal,P0=ftp||250;
   const segs=crsSegs(c),climbs=crsClimbs(c,CRS_RIDE);let h=c.m/1000/25,out=null;
   for(let it=0;it<3;it++){
-    const IF=goal==='tt'&&h<1.2?0.95:goal==='hillclimb'?1:Math.min(TC_IF(h),TC_CAP[goal]||1),base=IF*P0,pS=Math.min(base*1.15,P0*1.05),pL=Math.min(base*1.07,P0*0.98);
+    const hc=goal==='hillclimb',IF=goal==='tt'&&h<1.2?0.95:hc?0.9:Math.min(TC_IF(h),TC_CAP[goal]||1),base=IF*P0;
+    /* hill climbs match the event-week advice: about 105–120% of FTP for a 10–20 minute climb, nearer FTP when it is longer */
+    const pS=hc?P0*1.12:Math.min(base*1.15,P0*1.05),pL=hc?(h>0.45?P0*1.02:P0*1.08):Math.min(base*1.07,P0*0.98);
     const cl=climbs.map(k=>{let t=0;for(const q of segs)if(q.x0>=k.a&&q.x1<=k.b)t+=(q.x1-q.x0)/tcSpeed(pL,q.g,m);return Object.assign({},k,{long:t>=600})});
     cl.forEach(k=>{k.P=k.long?pL:pS;k.t=0});
     let T=0;const cum=[];
