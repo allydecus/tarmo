@@ -1892,7 +1892,7 @@ function readBuilder_P(){
   if(ct){const v=parseClock(ct);const pk=v/cfg.curKm;if(!Number.isFinite(v)||v<=0)errs.push('Recent time should look like 17:30 or 1:22:10.');else if(pk<100||pk>600)errs.push('Recent time looks off for that distance. Use h:mm:ss for a half or marathon, e.g. 1:22:10.');else cfg.curSec=v}
   const tt=(b.target||'').trim();
   if(tt&&!['fitness','base','hybrid','fitrace','season'].includes(b.goal)){const v=parseClock(tt);const pk=v/G.km;if(!Number.isFinite(v)||v<=0)errs.push('Target time should look like 34:59 or 1:19:59.');else if(pk<100||pk>(['ultra','trail'].includes(b.goal)?1000:600))errs.push('Target time looks off for that distance. Use h:mm:ss for a half or marathon, e.g. 2:59:00.');else cfg.targetSec=v}
-  if(!(cfg.baseKm>=10&&cfg.baseKm<=200))errs.push('Current weekly volume should be 10–200 km.');
+  if(!(cfg.baseKm>=10&&cfg.baseKm<=200))errs.push('Km a week should be 10–200.');
   return {cfg,errs};
 }
 function postnatalHTML(b){
@@ -1922,16 +1922,16 @@ function builderFields_P(){
   const wk2=wkOpts?seg('weeks',tr('Number of weeks'),wkOpts.map(x=>[x,x])):'';
   const tailRun=g==='c25k'?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4']]);
   const tailGym=seg('gym',tr('Strength sessions'),[['0',tr('None')],['1',tr('1 a week, light')]]);
-  const tailDates=card(4,tr('Dates'),`<div class="fld"><label for="bp_start">${tr('Start date (moves to that Monday)')}</label>${inp('start','type="date"')}</div>${wk2}<div class="fld"><label for="bp_longDay">${tr('Long-run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d.slice(0,3)]))}</div>`);
-  const goalOnly=desc=>card(1,tr('Goal'),`${goalSel}<p class="small mut" style="margin:0">${desc}</p>`);
+  const tailWhen=wk2?card(1,tr('When'),wk2):'', tailDates=card(4,tr('Your week'),`<div class="fld"><label for="bp_start">${tr('Start date (moves to that Monday)')}</label>${inp('start','type="date"')}</div><div class="fld"><label for="bp_longDay">${tr('Long-run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d.slice(0,3)]))}</div>`);
+  const goalOnly=desc=>card(1,tr('Goal'),`${goalSel}<p class="small mut" style="margin:0">${desc}</p>`)+tailWhen;
   if(GYM_GOALS.includes(g))return `<div class="bpcards">${fill([goalOnly({gstrength:'Eight weeks of whole-body strength, no running: squat, hinge, push, pull, lunge and carry. Reps drop from 10–12 to 6–8 as the weights go up, with lighter weeks 4 and 8. A short mobility session each week.',gpower:'Eight weeks of jumping and power, no running. It starts with learning to land, then builds to bounds, broad jumps and fast lifts, with one strength session a week. Lighter weeks 4 and 8.',gmob:'Eight weeks of mobility, no running: full-body, running-focused and loaded mobility on rotation. Holds build from 30 to 60 seconds.',gdrills:'Six weeks of running drills, done before your usual easy runs. It starts with the basic shapes, adds the A, B and C skips, then skips and bounds, with the reps building as you go.'}[g])+card(1,'',`<div class="fld"><label for="bp_name">${opt(tr('Plan name'))}</label>${inp('name','maxlength="60"')}</div>`),
     card(3,tr('Your sessions'),`${seg('gdays',tr('Sessions per week'),[['2','2'],['3','3']])}${g==='gmob'||g==='gdrills'?'':seg('gplace',tr('Where'),[['gym',tr('Gym')],['home',tr('Home')]],b.gplace==='home'?tr('Dumbbells, a backpack or bodyweight'):'&nbsp;')}`),
-    card(4,tr('Dates'),`<div class="fld"><label for="bp_start">${tr('Start date (moves to that Monday)')}</label>${inp('start','type="date"')}</div>`)])}</div>`;
-  if(g==='c25k')return `<div class="bpcards">${fill([goalOnly('From your first 60-second jogs to running 5 km or 30 minutes without stopping. Three runs a week, all easy, with walking breaks that shrink each week. Nine weeks, or twelve for a gentler build.'),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
+    card(4,tr('Your week'),`<div class="fld"><label for="bp_start">${tr('Start date (moves to that Monday)')}</label>${inp('start','type="date"')}</div>`)])}</div>`;
+  if(g==='c25k')return `<div class="bpcards">${fill([goalOnly('From your first 60-second jogs to running 5 km or 30 minutes without stopping. Three runs a week, all easy, with walking breaks that shrink each week. Nine weeks, or twelve for a gentler build.'),card(3,tr('Your sessions'),tailGym),tailDates])}</div>`;
   if(g==='recovery')return `<div class="bpcards">${fill([goalOnly('Two to four weeks after a race: rest first, then short easy runs. All easy, apart from strides and one light fartlek in the final week. Then build your next plan.')+card(1,tr('Your race'),`<div class="fld"><label for="bp_recFrom">${tr('Race you’re recovering from')}</label>${sel('recFrom',REC_FROM)}<span class="hint">${tr('Start on the Monday after your race.')}</span></div>`),
-    card(2,tr('Your running'),tailRun),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
+    card(2,tr('Your running'),tailRun),card(3,tr('Your sessions'),tailGym),tailDates])}</div>`;
   if(g==='return')return `<div class="bpcards">${fill([goalOnly('A gentle run/walk plan that builds your running time gradually. How far you get depends on your break and the number of weeks. When it feels comfortable, build a 5K, 10K or fitness plan.')+card(1,tr('Your break'),`<div class="fld"><label for="bp_gap">${tr('Time since you last ran regularly')}</label>${sel('gap',RTR_GAP)}</div>${b.gap==='postnatal'?postnatalHTML(b):''}`),
-    card(2,tr('Your running'),tailRun),card(3,tr('Support work'),tailGym),tailDates])}</div>`;
+    card(2,tr('Your running'),tailRun),card(3,tr('Your sessions'),tailGym),tailDates])}</div>`;
   if(!b.gymStyle)b.gymStyle='run';if(b.drillsWk==null||b.drillsWk==='')b.drillsWk='0';if(b.crossWk==null||b.crossWk==='')b.crossWk='0';if(!b.gymPlace)b.gymPlace='apart';
   const lrn=(()=>{const l=recentLongest(today());return l?tr('From your logs'):''})();
   const goalCard=card(1,tr('Goal'),`${goalSel}
@@ -1951,40 +1951,40 @@ function builderFields_P(){
    <div class="fld"><label for="bp_raceStart">${opt(tr('Race season starts'))}</label>${inp('raceStart','type="date"')}<span class="hint">${tr('Leave blank for the UK season: the first Saturday in May.')}</span></div>
    <div class="bpsws">${sw('parkrun',tr('I run a weekly 5K most Saturdays'),tr('Tarmo gives it a job for the phase you’re in.'))}</div>
    ${seasonRaceListHTML()}`:''}`}`);
-  const nowCard=sub?'':card(1,tr('Where you are now'),`
-   <div class="fld"><label for="bp_curKm">${tr('Recent race or time trial: distance')}</label>${sel('curKm',CUR_DISTS)}</div>
-   <div class="bppair"><div class="fld"><label for="bp_curTime">${tr('Your time')}</label>${inp('curTime','inputmode="decimal" data-clock placeholder="17:30"')}<span class="hint">${b.fromResult?`${tr('From')} ${esc(fmtDate(b.fromResult,{day:'numeric',month:'short'}))}`:tr('Optional')}</span></div>
+  const whenCard=sub||sea?'':card(1,tr('When'),`
+   ${noRace?'':`<div class="fld"><label for="bp_raceDate">${opt(fit?tr('5K test date'):tr('Race date'))}</label>${inp('raceDate','type="date"')}<span class="hint">${tr(fit?'If blank, the 5K test is in the last week.':'If blank, choose the number of weeks below.')}</span></div>`}
+   ${sea?'':`<div class="fld"><label for="bp_weeks">${tr('Number of weeks')}</label>${inp('weeks','type="number" inputmode="numeric" min="4" max="24"'+(b.raceDate?' disabled':''))}<span class="hint">${b.raceDate?tr('Set by the race date'):tr('4 to 24 weeks')}</span></div>`}`);
+  const nowCard=sub?'':card(2,tr('Where you are now'),`
+   <div class="fld"><label for="bp_curKm">${tr('Recent race: distance')}</label>${sel('curKm',CUR_DISTS)}</div>
+   <div class="bppair"><div class="fld"><label for="bp_curTime">${tr('Recent race: time')}</label>${inp('curTime','inputmode="decimal" data-clock placeholder="17:30"')}<span class="hint">${b.fromResult?`${tr('From')} ${esc(fmtDate(b.fromResult,{day:'numeric',month:'short'}))}`:tr('Optional')}</span></div>
    ${fit?'':`<div class="fld"><label for="bp_target">${tr('Target time')}</label>${inp('target',`inputmode="decimal" data-clock placeholder="${ph}"`)}<span class="hint">${tr('Optional')}</span></div>`}</div>
-   ${noRace?'':`<div class="fld"><label for="bp_raceDate">${opt(fit?tr('5K test date'):tr('Race date'))}</label>${inp('raceDate','type="date"')}<span class="hint">${tr(fit?'If blank, the 5K test is in the last week.':'If blank, set the number of weeks on step 4.')}</span></div>`}`);
-  const runCard=card(2,tr('Your recent running'),`
-   <div class="bppair">${sub?'':`<div class="fld"><label for="bp_baseKm">${tr('Km a week')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}<span class="hint">${b.fromKm?tr('Your 4-week average'):tr('At least 10')}</span></div>`}
-   <div class="fld"><label for="bp_longestKm">${opt('Longest run')}</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="km"')}<span class="hint">${lrn?tr('Last 30 days, from your logs'):tr('In the last 30 days')}</span></div></div>
-   ${sub?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4'],['5','5'],['6','6']])+seg('experience',tr('How long have you run regularly?'),[['new',tr('Under 1 year')],['intermediate',tr('1–2 years')],['experienced',tr('3 years +')]])}`);
-  const hardCard=sub?'':card(2,tr('How hard it builds'),`
-   ${seg('approach',tr('How quickly it builds'),Object.entries(APPROACH).map(([k,o])=>[k,o.label.replace(/ \(.*\)$/,'')]),esc(APPROACH[b.approach]?.desc||'')+(b.approach==='ambitious'&&b.experience==='new'?' <span style="color:var(--x-mod)">Ambitious is a big step for a newer runner; Balanced or Conservative is safer.</span>':''))}
-   <div class="fld"><label for="bp_level">${tr('How hard the sessions are')}</label>${sel('level',[['auto',`Automatic (${LEVELS[autoLevel({experience:b.experience,baseKm:+b.baseKm})].l})`],...Object.entries(LEVELS).map(([k,o])=>[k,`${k} · ${o.l}`])])}<span class="hint">${tr('Automatic picks this from your experience and km a week.')}</span></div>
-   ${['track','xc'].includes(g)?'':`<div class="fld"><label for="bp_runWalk">${tr('Walk breaks')}</label>${sel('runWalk',RW_OPTS)}<span class="hint">${tr(noRace?'Walk breaks on easy and long runs.':'Walk breaks on easy runs, long runs and the race.')}</span></div>`}`);
-  const swCard=card(2,'',`<div class="bpsws">${sub?'':sw('masters',tr('Masters (50+)'),tr('More recovery and a gentler build. Overrides an ambitious build.'))}${sw('capOverride',tr('Allow big jumps in run length'),tr('Runs can be over 10% longer than your longest in the last 30 days. Not recommended.'))}</div>${b.capOverride?`<div class="panel small" style="border-color:var(--x-mod);margin-top:6px"><p style="color:var(--x-mod)"><strong>Higher injury risk.</strong></p>${capRiskHTML()}</div>`:''}`,'bpswc');
+   <div class="bppair"><div class="fld"><label for="bp_baseKm">${tr('Km a week')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}<span class="hint">${b.fromKm?tr('Your 4-week average'):tr('At least 10')}</span></div>
+   <div class="fld"><label for="bp_longestKm">${opt('Longest run')}</label>${inp('longestKm','type="number" inputmode="decimal" step="0.1" min="1" max="100" placeholder="km"')}<span class="hint">${lrn?tr('Last 30 days, from your logs'):tr('In the last 30 days')}</span></div></div>`);
+  const runCard=card(2,tr('How it builds'),`
+   ${sub?'':seg('runs',tr('Runs per week'),[['3','3'],['4','4'],['5','5'],['6','6']])+seg('experience',tr('How long have you run regularly?'),[['new',tr('Under 1 year')],['intermediate',tr('1–2 years')],['experienced',tr('3 years +')]])}
+   ${sub?'':seg('approach',tr('How quickly it builds'),Object.entries(APPROACH).map(([k,o])=>[k,o.label.replace(/ \(.*\)$/,'')]),esc(APPROACH[b.approach]?.desc||'')+(b.approach==='ambitious'&&b.experience==='new'?' <span style="color:var(--x-mod)">Ambitious is a big step for a newer runner; Balanced or Conservative is safer.</span>':''))}
+   ${sub?'':`<div class="fld"><label for="bp_level">${tr('How hard the sessions are')}</label>${sel('level',[['auto',`Automatic (${LEVELS[autoLevel({experience:b.experience,baseKm:+b.baseKm})].l})`],...Object.entries(LEVELS).map(([k,o])=>[k,`${k} · ${o.l}`])])}<span class="hint">${tr('Automatic picks this from your experience and km a week.')}</span></div>`}
+   <div class="bpsws">${sub?'':sw('masters',tr('Masters (50+)'),tr('More recovery and a gentler build. Overrides an ambitious build.'))}${sw('capOverride',tr('Allow big jumps in run length'),tr('Runs can be over 10% longer than your longest in the last 30 days. Not recommended.'))}</div>${b.capOverride?`<div class="panel small" style="border-color:var(--x-mod);margin-top:6px"><p style="color:var(--x-mod)"><strong>Higher injury risk.</strong></p>${capRiskHTML()}</div>`:''}`);
   const gymCard=sub?'':card(3,tr('Gym'),`
-   ${hyb||g==='fitrace'?'':seg('gym',tr('Gym per week'),[['0',tr('None')],['1',tr('Strength')],['2',tr('Strength + jumps')]],+b.gym===2?tr('One strength and one jumps session a week'):+b.gym===1?tr('One strength session a week'):'&nbsp;')}
+   ${hyb||g==='fitrace'?'':seg('gym',tr('Gym per week'),[['0',tr('None')],['1',tr('Strength')],['2',tr('Plus jumps')]],+b.gym===2?tr('One strength and one jumps session a week'):+b.gym===1?tr('One strength session a week'):'&nbsp;')}
    ${(+b.gym>0||hyb)&&g!=='fitrace'?seg('gymStyle',tr('Gym work'),[['run',tr('Running-specific')],['general',tr('Full body')]]):''}
    ${hyb?`<div class="fld"><label for="bp_gymPlace">${tr('When to do strength')}</label>${sel('gymPlace',GYM_PLACE)}<span class="hint">${tr('Same day keeps hard days hard and easy days easy, but leave three or more hours between the run and the gym.')}</span></div>`:''}
    ${!hyb&&+b.gym>0&&g!=='fitrace'?seg('gymPlace',tr('Gym day'),[['apart',tr('Own day')],['same',tr('With a hard run')]],tr(b.gymPlace==='same'?'Gym after your key run, ideally three or more hours later.':'Gym and jumps get their own days where the week has room.')):''}`);
-  const extraCard=sub?'':card(3,tr('Extras'),`
-   ${seg('drillsWk',tr('Drills per week'),[['0',tr('None')],['1','1'],['2','2']],+b.drillsWk>0?tr('Before an easy run'):'&nbsp;')}
+  const crossCard=sub?'':card(3,tr('Cross-training'),`
    ${seg('crossWk',tr('Easy runs to swap for cross-training'),[['0',tr('None')],['1','1'],['2','2']],'&nbsp;')}
    ${+b.crossWk>0?`<div class="fld"><label for="bp_crossMode">${tr('Type of cross-training')}</label>${sel('crossMode',Object.entries(CROSS_MODES).map(([k,M])=>[k,M[0]]))}</div>`:''}`);
-  const mobCard=card(3,'',`<div class="bpsws">${sw('mobWk',tr('Weekly mobility'),tr('20 minutes, once a week'))}</div>`,'bpswc');
-  const dateCard=card(4,tr('Dates'),`
+  const dayCard=card(4,tr('Days'),`
    <div class="fld"><label for="bp_start">${tr('Start date (moves to that Monday)')}</label>${inp('start','type="date"')}</div>
-   ${sub||sea?'':`<div class="fld"><label for="bp_weeks">${tr('Number of weeks')}</label>${inp('weeks','type="number" inputmode="numeric" min="4" max="24"'+(b.raceDate?' disabled':''))}<span class="hint">${b.raceDate?tr('Set by the race date'):'&nbsp;'}</span></div>`}
-   ${TEST_GOALS.includes(g)?`<div class="fld"><label for="bp_tests">${tr('Fitness tests')}</label>${sel('tests',[['sme',tr('Start, middle and end')],['me',tr('Middle and end only')],['none',tr('No tests')]])}<span class="hint">${tr('A 3-minute and a 12-minute effort on separate days. They set your paces and show your progress. Needs a plan of about 7 weeks or more.')}</span></div>`:''}`);
-  const weekCard=sub?'':card(4,tr('Your week'),`
-   <div class="bppair"><div class="fld"><label for="bp_longDay">${tr('Long-run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d.slice(0,3)]))}</div>
+   ${sub?'':`<div class="bppair"><div class="fld"><label for="bp_longDay">${tr('Long-run day')}</label>${sel('longDay',DAYS.map((d,i)=>[String(i),d.slice(0,3)]))}</div>
    <div class="fld"><label for="bp_keyDay">${tr('Main hard session day')}</label>${sel('keyDay',[['auto',tr('Automatic')],...DAYS.map((d,i)=>[String(i),d.slice(0,3)]).filter(([v])=>v!==String(b.longDay))])}</div></div>
-   <span class="hint">${tr('Automatic puts it two days after the long run. Any second hard session goes two to four days from it.')}</span>`);
+   <span class="hint">${tr('Automatic puts it two days after the long run. Any second hard session goes two to four days from it.')}</span>`}`);
+  const extraCard=sub?'':card(4,tr('Extras'),`
+   <div class="bpsws">${sw('mobWk',tr('Weekly mobility'),tr('20 minutes, once a week'))}</div>
+   ${seg('drillsWk',tr('Running drills per week'),[['0',tr('None')],['1','1'],['2','2']],+b.drillsWk>0?tr('Before an easy run'):'&nbsp;')}
+   ${TEST_GOALS.includes(g)?`<div class="fld"><label for="bp_tests">${tr('Fitness tests')}</label>${sel('tests',[['sme',tr('Start, middle and end')],['me',tr('Middle and end only')],['none',tr('No tests')]])}<span class="hint">${tr('A 3-minute and a 12-minute effort on separate days. They set your paces and show your progress. Needs a plan of about 7 weeks or more.')}</span></div>`:''}
+   ${['track','xc'].includes(g)?'':`<div class="fld"><label for="bp_runWalk">${tr('Walk breaks')}</label>${sel('runWalk',RW_OPTS)}<span class="hint">${tr(noRace?'Walk breaks on easy and long runs.':'Walk breaks on easy runs, long runs and the race.')}</span></div>`}`);
   const likeCard=sub?'':card(4,opt(tr('Sessions you enjoy')),`<fieldset class="fld"><legend class="sr-only">${tr('Sessions you enjoy')}</legend><div class="chips">${LIKE_OPTS.map(([v,l])=>`<label class="chipc"><input type="checkbox" data-bplike="${v}" ${(b.likes||[]).includes(v)?'checked':''}> ${l}</label>`).join('')}</div></fieldset>`);
-  return `<div class="bpcards">${goalCard}${nowCard}${runCard}${hardCard}${swCard}${gymCard}${extraCard}${mobCard}${dateCard}${weekCard}${likeCard}</div>`;
+  return `<div class="bpcards">${fill([goalCard,whenCard,nowCard,runCard,gymCard,crossCard,dayCard,extraCard,likeCard])}</div>`;
 }
 function previewHTML_P(plan,cfg){
   cfg._plan=plan; const m=plan.meta, notes=assessPlan(cfg), pc=m.paces||{};
@@ -2003,7 +2003,9 @@ function phaseStripHTML(){
   const P=[['Base','Easy volume','--c-easy',3],['Build','Harder sessions','--c-thr',4],['Race-specific','Goal-pace work','--c-int',3],['Taper','Less, still sharp','--c-long',1.5]];
   return `<div class="phstrip" role="img" aria-label="Plan phases: base, build, race-specific, taper">${P.map(([a,b,c,w])=>`<div style="flex:${w}"><i style="background:var(${c})"></i><strong>${a}</strong><span>${b}</span></div>`).join('')}</div>`;
 }
-const BP_STEPS=[['Your goal',['goal','name','seasonDist','raceStart','trackKm','ultraKm','xcKm','trailKm','frDiv','recFrom','gap','curKm','curTime','target','raceDate'],['parkrun']],['Your running',['baseKm','longestKm','runs','experience','level','approach','runWalk'],['capOverride','masters']],['Support work',['gym','gymPlace','gymStyle','crossWk','crossMode','drillsWk','gdays','gplace'],['mobWk']],['Dates and extras',[]]];
+const BP_STEPS=[['Your goal',['goal','name','seasonDist','raceStart','trackKm','ultraKm','xcKm','trailKm','frDiv','recFrom','gap','raceDate','weeks'],['parkrun']],['Your running',['curKm','curTime','target','baseKm','longestKm','runs','experience','level','approach'],['capOverride','masters']],['Your sessions',['gym','gymPlace','gymStyle','crossWk','crossMode','gdays','gplace'],[]],['Your week',[]]];
+/* which step each builder message belongs to, so it shows before you move on */
+const BP_ERR_STEP=e=>/goal|Race date|race date gives|weeks/i.test(e)&&!/start date/i.test(e)?1:/Recent time|Target time|race target|Km a week|weekly volume|Longest/i.test(e)?2:4;
 function bpStepCSS(){
   const sel=(st)=>[...st[1].map(k=>`[data-bp="${k}"]`),...(st[2]||[]).map(k=>`[data-bpcheck="${k}"]`)].join(',');
   const all=BP_STEPS.slice(0,3).map(sel).join(',');
@@ -11692,7 +11694,7 @@ const ACT={
   hist:el=>openHist(el.dataset.id), devPick:el=>{S.devPick=el.dataset.v;render()}, devClear:()=>{S.devPick=null;if(S.profile)S.profile.device=null;render();setTimeout(()=>{const i=$('#dev_q');if(i)i.focus()},50)},
   pairOpen:el=>openPair(el.dataset.id), pairPick:el=>{S.pairSel=el.dataset.v||'';openPair(el.dataset.id)}, pairSave:el=>{el.disabled=true;pairSave(el.dataset.id)},
   delReview:el=>delReview(el.dataset.id),
-  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{S.bpStep=+el.dataset.v||1;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k)||$('#tb_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
+  histMore:()=>{S.hist.lim=(S.hist.lim||15)+15;render()},bpStep:el=>{const v=+el.dataset.v||1,cur=S.bpStep||1;if(v>cur&&route()==='builder'){const e=readBuilder().errs.filter(x=>BP_ERR_STEP(x)<=cur),er=$('#bpErr');if(e.length&&er){er.textContent=e.join(' ');er.hidden=false;er.scrollIntoView({block:'center'});return}}S.bpStep=v;render();scrollTo(0,0)},bpSeg:el=>{const x=$('#bp_'+el.dataset.k)||$('#tb_'+el.dataset.k);if(!x)return;x.value=el.dataset.v;S.bpTouched=1;el.parentNode.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});x.dispatchEvent(new Event('change',{bubbles:true}))},bpGoal:el=>{const g=$('#bp_goal');if(g){g.value=el.dataset.v;g.dispatchEvent(new Event('change',{bubbles:true}))}},histTab:el=>{S.hist.tab=el.dataset.v;if(el.dataset.v!=='search')S.hist.q='';render();if(el.dataset.v==='search')setTimeout(()=>{const i=document.getElementById('h_q');i&&i.focus()},50)},
   clearHist:()=>{S.hist={q:'',type:'all',status:'all',tab:'all'};render()},
   applySugg:el=>applySugg(el.dataset.k,el.dataset.id),
   export:el=>doExport(el.dataset.k),
