@@ -3943,6 +3943,143 @@ async function crsLoad(sid,file){
   fr.onerror=()=>toast(tr('Couldn’t read that file.'),true);fr.readAsText(file);
 }
 
+
+/* ================= race tactics: the coach's (or team car's) plan for how to race it =================
+   Built from what the athlete tells us (goal, strengths, rivals, how it was won before) and the course.
+   The standard plan is rules only; "Ask the coach" has the assistant write one from the same notes. */
+const TAC_GOAL=[['time','A time'],['place','A place'],['win','To win']];
+const TAC_STR_RUN=[['finish','Fast finish'],['hills','Strong on hills'],['steady','Steady pacer']];
+const TAC_STR_RIDE=[['sprint','Sprinter'],['climb','Climber'],['rouleur','Rouleur'],['all','All-rounder']];
+function tacInfo(s){
+  const ride=s.type==='ride',c=s.course&&s.course.e?s.course:null,sc=c&&!ride?crsScale(s,c):1;
+  const cl=c?crsClimbs(c,ride?CRS_RIDE:CRS_RUN).map(k=>({a:k.a*sc,b:k.b*sc,g:k.g,rise:k.rise})):[];
+  const L=c?c.m*sc:(+s.raceKm||+s.distanceKm||0)*1000;
+  const big=cl.slice().sort((x,y)=>y.rise*y.g-x.rise*x.g)[0],last=cl[cl.length-1];
+  return {ride,c,cl,L,big,last,lastNear:!!(last&&L&&L-last.b<L*0.2),goal:s.raceGoal||(ride?planMeta().goal:'')};
+}
+function tacPast(t){const x=String(t||'').toLowerCase();return /sprint|bunch|kick|last (k|km|mile|lap|400|200)/.test(x)?'kick':/break|escape|got away|stayed away|solo/.test(x)?'break':/climb|hill|attack/.test(x)?'climb':''}
+function tacRivals(t){return String(t||'').split(/\n|;/).map(l=>l.trim()).filter(Boolean).slice(0,8).map(l=>{const m=l.match(/\s+[–—-]\s+|:\s+|\s*\(|,\s+/);const n=m?l.slice(0,m.index):l,note=m?l.slice(m.index+m[0].length):'';return {n:n.trim().slice(0,40),note:note.replace(/\)\s*$/,'').trim().slice(0,90)}}).filter(r=>r.n)}
+const tacKm=m=>kmTxt(m);
+function tacPlanRun(s,t,I){
+  const P=[],ifs=[],riv=tacRivals(t.field),past=tacPast(t.past),rn=riv.slice(0,2).map(r=>r.n).join(' and '),race=t.goal!=='time';
+  if(I.L&&I.L<2000){
+    P.push([tr('Start'),[race?tr('Get a place on the inside in the first 100 m, then settle. Avoid running wide on the bends.'):tr('Find your pace in the first 200 m and let the fast starters go.')]]);
+    P.push([tr('Middle laps'),[tr('Sit on a shoulder, not boxed in on the kerb. Move up on the straights, never on the bends.')]]);
+    P.push([tr('The bell'),[race?tr('Be in the top three with a lap to go and on the outside of lane 1, so you can go when it starts.'):tr('Lift with 300 m to go and keep your arms driving down the straight.')]]);
+    ifs.push([tr('You get boxed in'),tr('Ease back half a stride and step out, rather than pushing through.')],[tr('Someone goes very early'),tr('Let them go unless they are the one you have to beat. Most early moves fade.')]);
+    return {P,ifs,riv};
+  }
+  const k1=I.c?crsSpan(coursePlan(s,raceTarget(s)||I.L/1000*300)||{seg:[],sc:1},I.c,0,1000):null;
+  P.push([tr('Start'),[race?tr('Start near the front so you are not boxed in, but don’t lead. Settle into your rhythm within the first km.'):tr('Settle on your target pace by 400 m. Let people go: most who pass you now come back.'),
+    ...(k1&&k1.up<=-8?[tr('The first km runs downhill: it will feel easy, so hold back to target.')]:[])]]);
+  P.push([I.big?`${tr('To km')} ${tacKm(I.big.a)}`:tr('First half'),[tr('Find a group running your pace and sit in it. Lead only when the wind is behind you.'),
+    ...(race&&rn?[`${tr('Keep')} ${rn} ${tr('in sight, but don’t race them yet.')}`]:[tr('Run your splits, not the people around you.')]),...(I.big?[]:[tr('Check your split at halfway: within 15 seconds of plan is on plan.')])]]);
+  if(I.big)P.push([`${tr('The climb at km')} ${tacKm(I.big.a)}`,[t.str==='hills'?tr('This is your move. Even effort to the top, then press for 200 m over the crest while others recover.'):tr('Even effort up. Let gaps open and close them on the descent, not on the climb.')]]);
+  const fin=[];
+  if(t.str==='hills'&&I.lastNear)fin.push(`${tr('The last climb at km')} ${tacKm(I.last.a)} ${tr('is where to make it hurt: attack near the top.')}`);
+  else if(t.str==='finish')fin.push(tr('Stay on a shoulder until 400–600 m to go, then go hard once and don’t look back.'));
+  else fin.push(tr('Wind it up from 3 km to go, a few seconds per km at a time. A long run-in suits you more than a kick.'));
+  if(past==='kick')fin.push(tr('It has been won with a late kick before: stay in contact at 1 km to go.'));
+  if(past==='break')fin.push(tr('Runners have got away and stayed away before: don’t let a gap grow past 10 seconds.'));
+  if(race&&riv[0])fin.push(`${tr('If')} ${riv[0].n} ${tr('goes, cover it within 10 seconds.')}`);
+  P.push([tr('Last 3 km'),fin]);
+  ifs.push([tr('You’re behind your splits at halfway'),tr('Stay on plan. Chasing now costs more at the end.')],
+    [tr('A rival goes early'),past==='break'?tr('Early moves have worked here: go with it if you feel good.'):tr('Let it go and close it over a few km.')],
+    [tr('You feel bad on a climb'),tr('Ease to even effort and take it back on the descent.')],
+    [tr('It’s windy'),tr('Tuck in behind others on the exposed parts.')]);
+  return {P,ifs,riv};
+}
+function tacPlanRide(s,t,I){
+  const P=[],ifs=[],riv=tacRivals(t.field),past=tacPast(t.past),g=I.goal,race=t.goal!=='time',top=I.cl.slice().sort((x,y)=>y.rise-x.rise).slice(0,3).sort((x,y)=>x.a-y.a);
+  if(g==='tt'||g==='hillclimb'){
+    P.push([tr('Start'),[tr('No harder than your target power for the first minute: the adrenaline makes it feel easy.')]]);
+    P.push([tr('The race'),[tr('Pacing wins this. Ride the power plan for each section of the course.')]]);
+    P.push([tr('Finish'),[tr('Empty it in the last 2 minutes, not before.')]]);
+    ifs.push([tr('You’re over target early'),tr('Ease off now. Every minute too hard early costs more later.')]);return {P,ifs,riv};
+  }
+  if(['sportive','audax','multiday'].includes(g)&&!race){
+    P.push([tr('Start'),[tr('Ride your own pace, not the fast groups that go off at the start.')]]);
+    P.push([tr('Flats'),[tr('Join a group riding at your flat power. Take turns only if it feels comfortable.')]]);
+    if(top.length)P.push([tr('Climbs'),top.map(k=>`Km ${tacKm(k.a)}: ${tacKm(k.b-k.a)} km ${tr('at')} ${pctTxt(k.g)}. ${tr('Your own power; rejoin a group over the top.')}`)]);
+    P.push([tr('Finish'),[tr('Lift your effort in the last 15 km if you feel good.')]]);
+    ifs.push([tr('You lose the group'),tr('Don’t chase over your climb power. Another group will come.')],[tr('Cramp or a low patch'),tr('Eat and drink, ease off for 10 minutes, then build again.')]);return {P,ifs,riv};
+  }
+  const crit=g==='crit';
+  P.push([tr('Start'),[crit?tr('Start on the front row if you can. Top 10 into the first corner.'):tr('Top 20 from the gun and stay out of the wind, on the sheltered side of the bunch.')]]);
+  if(crit)P.push([tr('Corners'),[tr('Be in the top 10 into the technical corners. Brake before, not in the corner, and sprint out of it with the riders ahead.')]]);
+  if(top.length)P.push([tr('Climbs'),top.map((k,i)=>`Km ${tacKm(k.a)}: ${tacKm(k.b-k.a)} km ${tr('at')} ${pctTxt(k.g)}. ${i===0?(t.str==='climb'?tr('Top 5 at the foot; ride hard enough to thin the group.'):tr('Top 10 at the foot, ride your pace, don’t chase the first accelerations.')):k===I.cl.slice().sort((x,y)=>y.rise-x.rise)[0]&&t.str==='climb'?tr('The big one: set a pace that drops the sprinters.'):tr('Same again: near the front at the foot.')}`)]);
+  P.push([tr('Breaks'),[past==='break'?tr('Breaks have stayed away here: if a move with 3–6 strong riders goes, be in it.'):past==='kick'?tr('This race usually comes back together: don’t waste energy on early moves.'):tr('Watch the moves after the first big climb. That’s when the race usually splits.'),
+]]);
+  const fin=[];
+  if(t.str==='sprint')fin.push(crit?tr('Top 5 before the last corner. Go at 150–200 m.'):tr('Save everything. In the last 3 km stay in the top 15, find a fast wheel, go at 200 m.'));
+  else if(t.str==='climb')fin.push(I.lastNear?`${tr('Attack on the climb at km')} ${tacKm(I.last.a)}, ${tr('in its last third.')}`:tr('Make the race hard on the climbs to drop the sprinters before the finish.'));
+  else if(t.str==='rouleur')fin.push(tr('Go clear in the last 5–10 km when the group looks at each other, ideally on a drag or out of a corner.'));
+  else fin.push(tr('Follow the decisive moves, then choose: sprint if it’s together, attack if it’s small.'));
+  const key={sprint:/sprint|fast finish|kick/i,climb:/climb|hill/i,rouleur:/rouleur|tt|time trial|strong|break/i}[t.str],mk=(key&&riv.find(r=>key.test(r.note)))||riv[0];
+  if(race&&t.goal==='win'&&mk)fin.push(`${tr('Mark')} ${mk.n}: ${tr('if they go, you go.')}`);
+  P.push([crit?tr('Last lap'):tr('Finish'),fin]);
+  ifs.push([tr('The bunch splits in a crosswind'),tr('Move up now and ride on the front group’s sheltered side.')],
+    [tr('A break goes with a rival in it'),tr('Go across now or get others to chase. It is harder later.')],
+    [tr('You puncture'),tr('Hand up, wheel change, then ride back steadily through the cars. No full gas.')]);
+  return {P,ifs,riv};
+}
+function tacParse(txt){
+  const P=[],ifs=[];let cur=null,inIf=false;
+  for(const raw of String(txt||'').split('\n')){const l=raw.trim();if(!l)continue;
+    const h=l.match(/^#{1,4}\s*(.+)$/)||l.match(/^\*\*(.+?)\*\*:?$/);
+    if(h){const t=h[1].replace(/\*+/g,'').trim();inIf=/^if\b/i.test(t);if(!inIf){cur=[t,[]];P.push(cur)}continue}
+    const b=l.replace(/^[-*•\d.)\s]+/,'').replace(/\*\*/g,'').trim();if(!b)continue;
+    if(inIf){const m=b.match(/^(?:if\s+)?(.+?)(?:\s*[:→—-]+\s*|,\s*then\s+)(.+)$/i);ifs.push(m?[m[1].replace(/^./,x=>x.toUpperCase()),m[2]]:[b,''])}
+    else if(cur)cur[1].push(b);else{cur=[tr('Plan'),[b]];P.push(cur)}}
+  return P.length?{P,ifs}:null;
+}
+function tacPlan(s){const t=s.tac;if(!t)return null;const I=tacInfo(s),base=I.ride?tacPlanRide(s,t,I):tacPlanRun(s,t,I);
+  if(s.tacAI&&!S.tacStd){const a=tacParse(s.tacAI.text);if(a)return Object.assign({},base,a,{ai:true})}return base}
+function tacKeyCalls(s){const p=tacPlan(s);return p?p.P.map(([h,c])=>[h,c[0]]).slice(0,4):[]}
+function tacticsHTML(s){
+  const t=s.tac,ride=s.type==='ride',p=tacPlan(s),seg=(k,opts,v)=>`<div class="bpseg sm" role="radiogroup" data-tk="${k}">${opts.map(([a,l])=>`<button type="button" role="radio" aria-checked="${v===a}" class="${v===a?'on':''}" data-act="tacPick" data-k="${k}" data-v="${a}">${tr(l)}</button>`).join('')}</div><input type="hidden" name="${k}" value="${esc(v||'')}">`;
+  const strs=ride?TAC_STR_RIDE:TAC_STR_RUN;
+  const form=`<form id="tacForm" class="stack" data-id="${esc(s.id)}" novalidate>
+    <div class="fld"><label>${tr('Your goal')}</label>${seg('goal',TAC_GOAL,t?.goal||'time')}</div>
+    <div class="fld"><label>${tr('You are')}</label>${seg('str',strs,t?.str||strs[strs.length-1][0])}</div>
+    <div class="fld"><label for="tac_f">${ride?tr('Riders to watch or the start list'):tr('Runners to watch or the start list')}</label><textarea id="tac_f" name="field" rows="3" maxlength="1200" placeholder="${esc(ride?tr('One per line: name – how they race. E.g. Ben Hall – fast sprinter, team of four'):tr('One per line: name – how they race. E.g. Sam Reid – 1:12 PB, goes off fast'))}">${esc(t?.field||'')}</textarea></div>
+    <div class="fld"><label for="tac_p">${tr('How it was won before')}</label><textarea id="tac_p" name="past" rows="2" maxlength="800" placeholder="${esc(ride?tr('E.g. 2025: break of five caught at 5 km, bunch sprint'):tr('E.g. 2025: a group of five to 10 km, won with a kick from 400 m'))}">${esc(t?.past||'')}</textarea></div>
+    <div class="fld"><label for="tac_n">${tr('Anything else')}</label><textarea id="tac_n" name="notes" rows="2" maxlength="600" placeholder="${esc(ride?tr('Wind, weather, your team, how you feel'):tr('Wind, weather, how you feel'))}">${esc(t?.notes||'')}</textarea></div>
+    <button class="btn primary block" type="submit">${t?tr('Update my race plan'):tr('Make my race plan')}</button></form>`;
+  const body=p?`${p.ai?`<p class="small mut">${tr('Written by the coach from your notes.')} <button class="lnk" data-act="tacStd" data-v="1">${tr('Show the standard plan')}</button></p>`:s.tacAI?`<p class="small mut"><button class="lnk" data-act="tacStd" data-v="0">${tr('Show the coach’s plan')}</button></p>`:''}
+    <div class="tacph">${p.P.map(([h,c])=>`<div><p class="lbl">${esc(h)}</p>${c.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`).join('')}</div>
+    ${p.riv&&p.riv.length?`<div class="tacriv">${p.riv.map(r=>`<span class="chip" title="${esc(r.note)}"><b>${esc(r.n)}</b>${r.note?' · '+esc(r.note):''}</span>`).join('')}</div>`:''}
+    ${p.ifs.length?det('tacIf',`${tr('If this happens')} · ${p.ifs.length}`,`<div class="crsl">${p.ifs.map(([a,b])=>`<div style="display:block"><b>${esc(a)}</b>${b?`<br><span class="mut">${esc(b)}</span>`:''}</div>`).join('')}</div>`,false):''}
+    ${aiOn()?`<button class="btn block" data-act="tacAI" data-id="${esc(s.id)}" ${S.tacBusy?'disabled':''}>${S.tacBusy?tr('The coach is writing…'):s.tacAI?tr('Ask the coach again'):tr('Ask the coach to write it')}</button><p class="small mut" style="margin-top:-4px">${tr('Sends your notes and a course summary to the assistant.')}</p>`:''}`
+    :`<p class="small mut">${ride?tr('Tell the team car about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.'):tr('Tell your coach about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.')}</p>`;
+  return `<div class="panel stack tac"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Race tactics')}</p><span class="small mut">${ride?tr('From the team car'):tr('From your coach')}</span></div>
+    ${body}${det('tacForm',t?tr('Change what the coach knows'):tr('Tell the coach about the race'),form,!t)}</div>`;
+}
+async function tacSave(f){
+  const id=f.dataset.id,v=k=>String(f[k]?.value||'').trim(),t={goal:v('goal')||'time',str:v('str'),field:v('field'),past:v('past'),notes:v('notes')};
+  try{await mutateSession(id,x=>{x.tac=t},'',{noAudit:true});S.open.tacForm=false;S.tacStd=false;if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render();toast(tr('Race plan ready'))}catch(e){toast(errMsg(e),true)}
+}
+function tacPrompt(s){
+  const t=s.tac||{},I=tacInfo(s),T=I.ride?null:raceTarget(s);
+  const course=I.c?`Course: ${tacKm(I.L)} km, +${I.c.gain} m. Climbs: ${I.cl.map(k=>`km ${tacKm(k.a)}, ${tacKm(k.b-k.a)} km at ${pctTxt(k.g)}`).join('; ')||'none'}.`:`Distance: ${I.L?tacKm(I.L)+' km':'unknown'}. No course file.`;
+  return [`Write my race tactics for ${s.title} on ${fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'})}. Speak as my ${I.ride?'directeur sportif in the team car':'running coach'}: direct, practical, British English, no hype.`,
+    `${I.ride?'Race type: '+(I.goal||'road race')+'. ':''}My goal: ${t.goal==='win'?'to win':t.goal==='place'?'a place':'a time'+(T?' of '+fmtClock(T):'')}. My strength: ${((I.ride?TAC_STR_RIDE:TAC_STR_RUN).find(x=>x[0]===t.str)?.[1]||'all-rounder').toLowerCase()}.`,
+    course,t.field?`Rivals or start list:\n${t.field}`:'',t.past?`How it was won before: ${t.past}`:'',t.notes?`Other notes: ${t.notes}`:'',
+    'Use only these facts; do not invent riders, runners or results. Reply only in this format, 4 to 6 phases in race order, 1 to 3 short bullets each:\n## Phase name (e.g. Start, To km 8, The climb at km 11, Finish)\n- instruction\n## If this happens\n- If situation: what to do'].filter(Boolean).join('\n\n');
+}
+async function tacAsk(id){
+  if(S.tacBusy)return;const s=sessionById(id);if(!s||!s.tac)return;S.tacBusy=true;if(S.sheetKind==='detail')openDetail(id,true);
+  try{const q=tacPrompt(s);const {data,error}=await SB.functions.invoke('coach-chat',{body:{messages:[{role:'user',content:q}],context:aiContext(q)}});
+    if(error||!data||!data.text)throw new Error(tr('The coach couldn’t answer just now. Try again later.'));
+    if(!tacParse(data.text))throw new Error(tr('The coach’s reply didn’t come back as a plan. Try again.'));
+    await mutateSession(id,x=>{x.tacAI={at:new Date().toISOString(),text:String(data.text).slice(0,6000)}},'',{noAudit:true});S.tacStd=false}
+  catch(e){toast(e.message||errMsg(e),true)}
+  S.tacBusy=false;if(S.sheetKind==='detail')openDetail(id,true);else render();
+}
+/* race-morning briefing: one line per phase, in race week */
+function tacWeekRow(s,d){const k=tacKeyCalls(s);if(!k.length)return '';
+  return mrow('rwTac',tr('Race tactics'),`<div class="tacph">${k.map(([h,c])=>`<div><p class="lbl">${esc(h)}</p><p>${esc(c)}</p></div>`).join('')}</div><button class="btn sm" style="margin-top:8px" data-act="detail" data-id="${esc(s.id)}">${tr('Full plan')}</button>`,d===0,`${k.length} ${tr('parts')}`,'bSteps')}
+
 /* ================= trust: methods, privacy, disclaimer ================= */
 const METHODS=[
  ['How plans are built','Plans follow principles agreed across coaching science: most running easy and a smaller share hard (around 80/20; Seiler 2010), gradual increases in volume with the long run capped at about 10% over your recent longest, a lighter week every three to four weeks, and a taper of roughly 40–60% less volume while keeping some intensity before goal races (Bosquet 2007).'],
@@ -4847,6 +4984,7 @@ function raceWeekHTML_P(){
       ${mrow('rwTrain','This week',`<p>${esc(train)}</p>`,false,mPrev(train),'bSteps')}
       ${mrow('rwFood','Food and drink',`<p class="lbl">The day before</p><p>${esc(before)}</p><p class="lbl" style="margin-top:12px">Race morning</p><p>${esc(morning)}</p><p class="lbl" style="margin-top:12px">During</p><p>${esc(during)}</p><p class="small mut" style="margin-top:10px">Based on the ACSM and IOC sports nutrition guidance (Thomas et al. 2016; Burke et al. 2011). Amounts use your body weight of ${kg} kg.</p>`,false,tr('the day before and race morning'),'bFuel')}
       ${mrow('rwTime','Race-morning timeline',`<ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">${raceTimeline(km).map(([a,b])=>`<li><strong>${esc(a)}</strong>: ${esc(b)}</li>`).join('')}</ol>`,d===0,raceTimeline(km).length+' '+tr('steps'),'clock')}
+      ${tacWeekRow(s,d)}
       ${mrow('rwKit','Kit list',`<div class="opts">${kit.map((k,i)=>`<label><input type="checkbox" data-kit="${i}" ${kitDone(s.id).includes(i)?'checked':''}> ${esc(k)}</label>`).join('')}</div>`,d===0,`${kitDone(s.id).length} ${tr('of')} ${kit.length} ${tr('packed')}`,'bag')}
     </div>
     <div class="row"><button class="btn" data-act="detail" data-id="${esc(s.id)}">Pacing and splits</button><button class="btn ghost" data-act="aiChip" data-t="${esc('Help me plan my race on '+fmtDate(s.date,{weekday:'long'}))}">Ask Tarmo</button></div></div>`;
@@ -9500,7 +9638,7 @@ function openDetail_P(id,refresh){
     ${isRun(s.type)?`<label class="tmswitch"><span class="tmi" aria-hidden="true">${TM_ICON}</span><span class="tmt"><b>${tr('Treadmill')}</b><small>${tr('Speed and incline for each step')}</small></span><input type="checkbox" class="swi" data-act="tmToggle" ${S.tmOn?'checked':''}></label>`:''}
     ${S.tmOn?tmHTML(s):''}
     ${structureHTML(s,{noTm:true})}
-    ${s.type==='test'?raceCardHTML(s):''}
+    ${s.type==='test'?raceCardHTML(s)+tacticsHTML(s):''}
     ${s.fitTest&&reviewFor(s.id)?`<div class="panel stack small"><p>${tr('Test done. Turn your 3- and 12-minute results into new training paces.')}</p><button class="btn primary" style="align-self:flex-start" data-act="testPaces" data-w="${s.week}">${tr('Update my paces from the tests')}</button></div>`:''}
     ${s.capped&&!s.capOverridden&&s.status==='planned'?`<div class="panel stack small" style="border-color:var(--x-mod)"><p><strong>Shortened by the 10% rule</strong> from ${fmtKm(s.capped.from)} km to ${fmtKm(s.capped.to)} km, to stay within 10% of your longest run in the previous 30 days.</p>
       ${det('capWhy','Why, and when it’s OK to override',capRiskHTML(),false)}
@@ -9616,7 +9754,7 @@ function vToday(){
     ${keyNumbers(s)}
     ${S.tmOn?tmHTML(s):''}
     ${isRun(s.type)?structureHTML(s,{chartOnly:true}):structureHTML(s)}
-    ${s.type==='test'?raceCardHTML(s):''}
+    ${s.type==='test'?raceCardHTML(s)+tacticsHTML(s):''}
     ${rv&&!S.briefId?'':action}
     ${S.briefId?'':`<button class="more1" data-act="brief" data-id="${esc(s.id)}"><span>${tr('Session details')}</span><span class="mut">›</span></button>${watchChipHTML(t)}${todayRunsHTML(t,s.id)}${missedHTML()}`}
     ${S.briefId?`<div class="stack" style="gap:8px"><p class="lbl" style="margin-top:8px">More about this session</p><div class="morelist">${more}</div></div>`:''}
@@ -11982,6 +12120,9 @@ const ACT={
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsView:async el=>{S.open.rpSplits=true;await setRaceField(el.dataset.id,'courseView',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsHilly:el=>crsHilly(el.dataset.id,el.dataset.on==='1'),
+  tacPick:el=>{const g=el.closest('.bpseg');g.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});const h=g.nextElementSibling;if(h&&h.name===el.dataset.k)h.value=el.dataset.v},
+  tacAI:el=>tacAsk(el.dataset.id),
+  tacStd:el=>{S.tacStd=el.dataset.v==='1';if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},brQuick:el=>{const n=Math.max(1,+el.dataset.n||3),t=today();openBreak(null,{reason:el.dataset.r||'ill',symptoms:'below',from:t,to:addDays(t,n-1),notes:''})},brQuickN:el=>{S.brQuickN=+el.dataset.n||3;const y=scrollY;render();scrollTo(0,y)},obWatch:()=>{S.obWatch=!S.obWatch;render()},obNoPlan:()=>obNoPlan(),noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}const y=scrollY;render();scrollTo(0,y)},yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},pmcOnly:el=>{const v=el.dataset.v||null;S.pmcOnly=S.pmcOnly===v?null:v;document.body.dataset.pmc=S.pmcOnly||'';const y=scrollY;render();scrollTo(0,y)},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;const y=0;openHist(el.dataset.id);const b=document.querySelector('#sheetin .rtabs');if(b)b.scrollIntoView({block:'start'})},planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
@@ -12048,7 +12189,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden&&$('#confirm').hidden)closeSheet()});
 const busy=new WeakSet();
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(busy.has(f))return;busy.add(f);
-  try{const h={authForm:submitAuth,setupForm:submitSetup,shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
+  try{const h={authForm:submitAuth,setupForm:submitSetup,shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
 function clockField(t){return t&&t.tagName==='INPUT'&&t.type!=='time'&&t.type!=='date'&&(t.hasAttribute('data-clock')||/\d:\d\d/.test(t.placeholder||''))}
 document.addEventListener('focusin',e=>{const t=e.target;if(clockField(t)&&t.inputMode!=='decimal')t.inputMode='decimal'});
 document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return;
@@ -12604,7 +12745,7 @@ function rideDetailHTML(s){
     <div class="bfrow"><h2 class="tdh">${esc(s.title)}</h2>${b?`<span class="bfx bfxi">${tr('Best for')} ${esc(tr(b).toLowerCase())}</span>`:''}</div>
     <p class="small mut" style="margin-top:-6px">${[s.durationMin?fmtMin(s.durationMin):'',TLVL[s.lvl]||'',rideKindLabel(s),s.indoor?tr('Indoor'):'',STATUS_LABEL[effStatus(s)]].filter(Boolean).map(esc).join(' · ')}</p>
     ${rideBodyHTML(s)}
-    ${s.kind==='event'?rideCourseHTML(s):''}
+    ${s.kind==='event'?rideCourseHTML(s)+tacticsHTML(s):''}
     ${s.coachNotes?`<p class="small" style="color:var(--warn)">${esc(s.coachNotes)}</p>`:''}
     ${s.why&&s.kind!=='event'?det('tWhy',tr('Why this works'),`<p>${esc(s.why)}</p>`,false):''}
     ${s.notes?`<div class="prose"><p class="lbl">${tr('Your notes')}</p><p>${esc(s.notes)}</p></div>`:''}
@@ -13594,6 +13735,7 @@ function raceWeekHTML(){
     <div class="morelist">
       ${mrow('evFuel',tr('Fuel and drink'),`<p>${esc(fuel)}</p><p class="small mut" style="margin-top:8px">${tr('Based on sports nutrition guidance (Thomas et al. 2016; Jeukendrup 2014). Nothing new on the day.')}</p>`,false,h<1?tr('water is enough'):h<2.5?'30–60 g/h':'60–90 g/h','bFuel')}
       ${mrow('evTime',tr('Event-day timeline'),`<ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px">${time.map(([a,b])=>`<li><strong>${esc(tr(a))}</strong>: ${esc(tr(b))}</li>`).join('')}</ol>`,d===0,time.length+' '+tr('steps'),'clock')}
+      ${tacWeekRow(s,d)}
       ${mrow('evKit',tr('Bike and kit'),`<div class="opts">${kit.map((k,i)=>`<label><input type="checkbox" data-evkit="${i}" data-sid="${esc(s.id)}" ${done.includes(i)?'checked':''}> ${esc(tr(k))}</label>`).join('')}</div>`,d===0,`${done.length} ${tr('of')} ${kit.length} ${tr('ready')}`,'bag')}
     </div>
     <div class="row"><button class="btn" data-act="detail" data-id="${esc(s.id)}">${s.course?tr('Course and power plan'):tr('Add the course')}</button></div></div>`;
