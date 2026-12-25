@@ -3587,7 +3587,7 @@ function shoesHTML(){
   return `<div class="section"><div class="hd"><h3>Shoes</h3></div><div class="panel stack small">
    <p class="mut">Track kilometres on each pair. Most running shoes are worth checking for wear somewhere around 500–800 km; set your own limit.</p>
    ${L.length?`<div class="list">${L.map(s=>{const km=shoeKm(s),lim=+s.limit||600,pc=Math.min(100,Math.round(km/lim*100));
-     return `<div class="item shoe" style="cursor:default;grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${esc(s.name)}${S.profile?.defaultShoe===s.id?' <span class="tag">Default</span>':''}${s.retired?' <span class="tag">Retired</span>':''}</div>
+     return `<div class="item shoe" style="cursor:default"><div><div class="t">${esc(s.name)}${S.profile?.defaultShoe===s.id?' <span class="tag">Default</span>':''}${s.retired?' <span class="tag">Retired</span>':''}</div>
        <div class="m">${fmtKm(km)} of ${fmtKm(lim)} km</div><div class="meter"><i style="width:${pc}%;background:${pc>=90?'var(--brand)':'var(--chrome)'}"></i></div></div>
        <div class="row" style="gap:6px">${s.retired?'':`<button class="btn sm ghost" data-act="shoeRace" data-id="${esc(s.id)}" aria-pressed="${isRaceShoe(s)}">${isRaceShoe(s)?'Racing shoe ✓':'Racing shoe?'}</button>${S.profile?.defaultShoe===s.id?'':`<button class="btn sm" data-act="shoeDef" data-id="${esc(s.id)}">Make default</button>`}<button class="btn sm ghost" data-act="shoeRetire" data-id="${esc(s.id)}">Retire</button>`}</div></div>`}).join('')}</div>`:''}
    <form id="shoeForm" class="stack" novalidate><div class="fld"><label for="sh_n">Add a pair</label><input id="sh_n" name="name" placeholder="e.g. Pegasus 41, blue"></div>
@@ -11271,7 +11271,7 @@ function vFuel(){
     <div class="fld"><label for="fuel_ov" class="small">Training-day level</label><select id="fuel_ov" data-fuelov>${[['','Automatic ('+CLS[day.auto].label+')'],['low','Low'],['moderate','Moderate'],['high','High']].map(([v,l])=>`<option value="${v}" ${(plan.nd.override||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div class="morelist">${mrow('fMeals',tr('Example meal plan'),`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
     <p class="small mut">Training time: ${esc(NP().trainingTime)}. Values are estimates and vary with brand, recipe and portion size. Swap anything; nothing here is compulsory.</p>
-    <div class="grid g2">${plan.slots.map(slot).join('')}</div></div>`,false,`≈ ${plan.carb} g ${tr('carbs')} · ${plan.pro} g ${tr('protein')}`,'meal')}
+    <div class="grid g2 mealgrid">${plan.slots.map(slot).join('')}</div></div>`,false,`≈ ${plan.carb} g ${tr('carbs')} · ${plan.pro} g ${tr('protein')}`,'meal')}
    ${mrow('fLog',tr('Log what you ate'),`   <div class="section"><div class="hd"><h3>Log (optional)</h3><span class="small mut">Skip it any time</span></div>
     <form id="nutLog" class="panel" novalidate><div class="fg2 fg3">
       <div class="fld"><label for="nl_c">Carbohydrate (g)</label><input id="nl_c" name="carbs" type="number" inputmode="numeric" min="0" max="1500" value="${log.carbs??''}"></div>

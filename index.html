@@ -1121,6 +1121,11 @@ body[data-pmc=ctl] .lgb:not([aria-pressed=true]):not(.lgall),body[data-pmc=atl] 
 .calseg button.on{background:var(--fg)!important;color:var(--bg)!important;border-color:var(--fg)!important}
 .calw{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:2px 14px 6px;margin:12px 0 0!important}.calw .calwh{padding:12px 0 8px}.calw>.calday:last-child .calr:last-child,.calw>.calday:last-child .cals:last-child{border-bottom:0}
 @media (max-width:959px){header.top{position:sticky}header.top .brand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}header.top{justify-content:flex-end!important}}
+/* text never gets squeezed by buttons beside it: on phones the buttons go underneath */
+.item.shoe{grid-template-columns:minmax(0,1fr)}@media (min-width:600px){.item.shoe{grid-template-columns:minmax(200px,1fr) auto}}
+@media (max-width:560px){.mealgrid{grid-template-columns:minmax(0,1fr)!important}}
+/* tab rows wrap rather than hide tabs off the edge */
+.antabs,.ytabs{flex-wrap:wrap;overflow:visible}
 .crsprof{display:block;margin:2px 0}.crsl>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.crsl>div:first-child{border-top:0}
 .crstips{display:flex;flex-direction:column;gap:6px}.crstips .small{margin:0}.crsready{border-top:1px solid var(--line);padding-top:12px}.hillyln{margin:4px 0 0}
 .crs .num small{font-size:13px;color:var(--mut)}
