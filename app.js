@@ -4690,7 +4690,7 @@ function vGuide(){
   const sec=([id,l])=>{const items=id==='plan'?GUIDE_PLAN.map(([k,t,h])=>item(k,esc(tr(t)),`<p>${esc(tr(h))}</p>`)):Object.keys(GUIDE_T).filter(g=>G[g]&&G[g].sec===id).map(g=>{const P=Object.values(G[g].parts);
       return item(g,esc(tr(GUIDE_T[g])),P.map(([t,h])=>P.length>1?`<p class="lbl" style="margin:12px 0 4px">${t}</p>${h}`:h).join(''))});
     return items.length?`<div class="section"><div class="hd"><h3>${tr(l)}</h3></div><div class="glist">${items.join('')}</div></div>`:''};
-  if(open)setTimeout(()=>{const e=document.getElementById('g-'+open);if(e){e.scrollIntoView({block:'start'});S.guideOpen=''}},60);
+  if(open)setTimeout(()=>{const e=document.getElementById('g-'+open);if(e){jumpTo(e);S.guideOpen=''}},60);
   return `<div class="stack" style="max-width:720px"><button type="button" class="linkbtn small mut" data-act="profGo" data-r="profile" data-h="" style="align-self:flex-start">‹ ${tr('You')}</button>
    <h1 class="h1">${tr('Guide')}</h1><p class="small mut">${tr('What each chart, number and setting means. Charts link here with')} <span class="ginfo ginl" aria-hidden="true"><span>i</span></span></p>
    ${GUIDE_SECS.map(sec).join('')}
@@ -10596,7 +10596,7 @@ function progHeroHTML(tab){
     const rows=pbTable(pbEfforts(),'all'), all=rows.filter(x=>x.isAll), latest=all.slice().sort((a,b)=>String(b.b.date).localeCompare(String(a.b.date)))[0];
     const from=hasPlan()&&S.profile?.startDate&&S.profile.startDate<=t?S.profile.startDate:addDays(t,-84), recent=all.filter(x=>x.b.date>=from&&!x.b.profile).length;
     let strong=null;try{const P=athleteProfile(),g=P.A.filter(a=>a.score!=null).sort((a,b)=>b.score-a.score)[0];if(g)strong=g.label}catch(e){}
-    hero=nums([latest?[fmtClock(latest.b.sec),'',`${tr('Latest best')}<br>${esc(tr(latest.label))}${latest.b.date?' · '+esc(fmtDate(latest.b.date,{day:'numeric',month:'short'})):''}`,latest.b.rid?`data-run="${esc(latest.b.rid)}"`:'']:null,[recent,'',hasPlan()&&from===S.profile?.startDate?tr('Bests set<br>this plan'):tr('Bests set,<br>last 12 weeks'),'data-to=".pbt"'],strong?[tr(strong),'',tr('Your strongest<br>distance'),'data-to=".radar,.profradar,svg.radar"']:[all.length||null,'',tr('Distances with<br>a best'),'data-to=".pbt"']]);
+    hero=nums([latest?[fmtClock(latest.b.sec),'',`${tr('Latest best')}<br>${esc(tr(latest.label))}${latest.b.date?' · '+esc(fmtDate(latest.b.date,{day:'numeric',month:'short'})):''}`,latest.b.rid?`data-run="${esc(latest.b.rid)}"`:'']:null,[recent,'',hasPlan()&&from===S.profile?.startDate?tr('Bests set<br>this plan'):tr('Bests set,<br>last 12 weeks'),'data-to=".pbt"'],strong?[tr(strong),'',tr('Your strongest<br>distance'),'data-to=".radar|.pbt"']:[all.length||null,'',tr('Distances with<br>a best'),'data-to=".pbt"']]);
     hero+=pbCurveHTML();
   }else if(tab==='effort'){
     const ref=hrMaxRef(), from=addDays(t,-27); let z=[0,0];
@@ -11973,7 +11973,7 @@ const ACT={
   pweek:el=>{if(S.sheetKind==='planov')closeSheet();S.planWeek=+el.dataset.w;if(route()!=='plan')location.hash='#plan';render()},
   planOv:()=>openPlanOverview(),planView:el=>{S.planView=el.dataset.v==='cal'?'cal':'week';S.calFrom=S.calTo=null;S.calScrolled=false;render();if(S.planView!=='cal')scrollTo(0,0)},calToday:()=>{S.calFrom=S.calTo=null;S.calScrolled=false;render()},
   pgBar:el=>{S.pgSel=+el.dataset.i;render()},pgView:el=>{S.pgView=el.dataset.v;S.pgSel=null;render()},pgRun:el=>{S.rTabId=el.dataset.id;S.rTab='sum';openHist(el.dataset.id)},
-  pgGo:el=>{if(el.dataset.run){S.rTabId=el.dataset.run;S.rTab='sum';openHist(el.dataset.run);return}if(el.dataset.hash){location.hash=el.dataset.hash;return}const t=el.dataset.to&&document.querySelector(el.dataset.to);if(t){const sec=t.closest('.section,.panel')||t;sec.scrollIntoView({block:'start'});scrollBy(0,-70)}},seasonDates:()=>openSeasonDates(),seasonDatesSave:()=>saveSeasonDates(),unqueue:()=>unqueuePlan(),
+  pgGo:el=>{if(el.dataset.run){S.rTabId=el.dataset.run;S.rTab='sum';openHist(el.dataset.run);return}if(el.dataset.hash){location.hash=el.dataset.hash;return}const t=el.dataset.to&&el.dataset.to.split('|').map(q=>document.querySelector(q)).find(Boolean);if(t){const sec=t.closest('.section,.panel')||t;jumpTo(sec)}},seasonDates:()=>openSeasonDates(),seasonDatesSave:()=>saveSeasonDates(),unqueue:()=>unqueuePlan(),
   queueNew:()=>{S.bp=null;S.bpTouched=0;S.bpPreview=null;S.bpStep=1;closeSheet();if(route()==='builder')render();else location.hash='#builder'},
   adj:el=>adjForm(el.dataset.k,el.dataset.id),
   markRest:el=>markRest(el.dataset.id),
@@ -12140,7 +12140,21 @@ function fillExtra(r){const f=$('#rvForm');if(!f)return;f.date.value=r.date;f.ty
   $$('input[name=completion]',f).forEach(i=>i.checked=i.value===r.completion);
   ['rating','rpe','energyAfter','recoveryImpact'].forEach(k=>{if(r[k]){const b=$(`.pick[data-name=${k}] button[data-v="${r[k]}"]`,f);b&&ACT.pick(b)}})}
 function typeSwitch(t){const f=$('#rvForm');if(!f)return;$$('[data-sec=run]',f).forEach(e=>e.hidden=!isRun(t));$('[data-sec=strength]',f).hidden=t!=='strength';$('[data-sec=plyo]',f).hidden=t!=='plyo'}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=ACT[el.dataset.act];if(fn){/* tick boxes and radio buttons must keep their new state */if(!(el.tagName==='INPUT'&&(el.type==='checkbox'||el.type==='radio')))e.preventDefault();fn(el,e)}});
+/* a button that redraws the page in place keeps its place on screen: if the redraw replaced it, the new copy is
+   scrolled back to where the finger was. Buttons that open pages or jump to a section manage their own scrolling. */
+const NOHOLD=new Set('setPg anTab rTab yrTab histTab pgGo guideGo calToday profGo goSet anJump planView detail brief hist review checkin edit openSheet closeSheet close cxClose weekOv stickers badges methods personal goProfile goSettingsPlans libBack wbBack coWBBack obNext obBack obSkip fuelGo'.split(' '));
+/* jump to a section so it sits just under the fixed header, not hidden behind it */
+function jumpTo(el){if(!el)return;const hd=document.querySelector('header.top'),hb=hd&&getComputedStyle(hd).position!=='static'?hd.getBoundingClientRect().bottom:0;scrollTo(0,Math.max(0,el.getBoundingClientRect().top+scrollY-hb-12))}
+function holdPlace(el){
+  if(NOHOLD.has(el.dataset.act))return;const inSheet=!!el.closest('#sheetin'),sc=inSheet?document.getElementById('sheetin'):null;
+  const key=['act','id','v','n','k','d'].map(k=>el.dataset[k]==null?'':`[data-${k}="${CSS.escape(el.dataset[k])}"]`).join(''),top=el.getBoundingClientRect().top,r0=location.hash,k0=S.sheetKind,c0=S.sheetCtx,t0=Date.now();let moved=false;
+  const onScroll=()=>{if(Date.now()-t0>80)moved=true};(sc||window).addEventListener('scroll',onScroll,{passive:true});
+  const fix=()=>{if(moved||el.isConnected||location.hash!==r0||S.sheetKind!==k0||S.sheetCtx!==c0)return;const root=inSheet?document.getElementById('sheetin'):document.getElementById('view');if(!root)return;
+    const c=[...root.querySelectorAll('[data-act]'+key)];if(!c.length)return;const n=c.sort((a,b)=>Math.abs(a.getBoundingClientRect().top-top)-Math.abs(b.getBoundingClientRect().top-top))[0],d=n.getBoundingClientRect().top-top;
+    if(Math.abs(d)>3){if(sc)sc.scrollTop+=d;else scrollTo(0,scrollY+d)}t1=Date.now()};let t1=0;
+  [0,60,250,700].forEach(ms=>setTimeout(fix,ms));setTimeout(()=>(sc||window).removeEventListener('scroll',onScroll),900);
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=ACT[el.dataset.act];if(fn){/* tick boxes and radio buttons must keep their new state */if(!(el.tagName==='INPUT'&&(el.type==='checkbox'||el.type==='radio')))e.preventDefault();try{holdPlace(el)}catch(x){}fn(el,e)}});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden&&$('#confirm').hidden)closeSheet()});
 const busy=new WeakSet();
