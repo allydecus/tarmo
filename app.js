@@ -2785,7 +2785,7 @@ function todayRunsHTML(date,skipSessionId){
     <h2 class="runh">${esc(r.title||'Run')}</h2>
     ${r.route?todayMapHTML(r):''}
     ${runStatsHTML(r)}
-    <div class="row" style="gap:8px">${runReviewBtn(r)}<button class="btn" data-act="hist" data-id="${esc(r.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button></div></div>`).join('');
+    <div class="row" style="gap:8px">${runReviewBtn(r)}<button class="btn" data-act="hist" data-id="${esc(r.id)}">Analysis</button>${shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this run')}</div></div>`).join('');
 }
 
 
@@ -3039,7 +3039,7 @@ function periodHTML(){
   if(k!=='w'){const F=pmcSeries(), f0=F.find(x=>x.d>=a), f1=[...F].reverse().find(x=>x.d<=end);
     if(f0&&f1&&f1.d>f0.d){const u=Math.round(f0.ctl),v=Math.round(f1.ctl),d=v-u;H2.push([tr('Fitness'),`${u} → ${v} (${d>0?'+':''}${d})`,null])}}
   const head=k==='y'?'Your year':k==='w'?'Your week':'Your month';
-  return `<div class="section"><div class="hd"><h3>${tr(head)}</h3><div class="perk" role="tablist">${[['w','Week'],['m','Month'],['y','Year']].map(([v,l])=>`<button type="button" role="tab" class="chipc${k===v?' on':''}" aria-selected="${k===v}" data-act="perK" data-v="${v}">${tr(l)}</button>`).join('')}</div></div>
+  return `<div class="section"><div class="hd"><h3>${tr(head)}</h3><div class="perk" role="tablist">${[['w','Week'],['m','Month'],['y','Year']].map(([v,l])=>`<button type="button" role="tab" class="chipc${k===v?' on':''}" aria-selected="${k===v}" data-act="perK" data-v="${v}">${tr(l)}</button>`).join('')}</div>${P.n?(k==='w'?shIco('shareWeek',`data-a="${a}"`,'Share this week'):k==='m'?shIco('shareMonth',`data-m="${a.slice(0,7)}"`,'Share this month'):shIco('shareYear',`data-y="${a.slice(0,4)}"`,'Share this year')):''}</div>
    <div class="rcap">
     <div class="rcnav"><button type="button" class="rcarr" data-act="perGo" data-v="-1" ${canBack?'':'disabled'} aria-label="${tr('Earlier')}">‹</button><p class="rclab">${esc(label)}</p><button type="button" class="rcarr" data-act="perGo" data-v="1" ${off<0?'':'disabled'} aria-label="${tr('Later')}">›</button></div>
     <div class="rcbig"><span class="rcn">${bigKm}</span><span class="rcu">km</span>${side?`<span class="rcside">${esc(side)}</span>`:''}</div>
@@ -3376,9 +3376,9 @@ function weekOverviewHTML0(o){
       <p class="small mut">${zl[0]}% ${tr('easy')}, ${zl[1]}% ${tr('moderate')}, ${zl[2]}% ${tr('hard')}. ${tr('Aim for about 80% easy.')}</p></div>`:''}
     ${o.P.length?`<div class="rnotes">${det('wovSum',tr('Coach’s summary'),`<div class="cnotes">${o.P.map(t=>`<p>${t}</p>`).join('')}</div>`,false)}</div>`:''}
     ${nx?`<div class="stack" style="gap:8px"><p class="h17w">${tr('Next week')} <span class="mut">· ${fmtKm(Math.round(o.nkm))} km</span></p>${nx}</div>`:''}
-    <div class="row" style="gap:8px"><button class="btn sm" data-act="shareWeek" data-a="${o.a}">${tr('Share my week')}</button><a class="btn sm ghost" href="#analytics" data-act="close">${tr('Full weekly review')}</a></div></div>`;
+    <div class="row" style="gap:8px"><a class="btn sm ghost" href="#analytics" data-act="close">${tr('Full weekly review')}</a></div></div>`;
 }
-function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';showSheet(`<div class="bar"><span class="lbl">${tr('Weekly review')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>${weekOverviewHTML(weekOverview(a))}`)}
+function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';showSheet(`<div class="bar"><span class="lbl">${tr('Weekly review')}</span><span class="barr">${shIco('shareWeek',`data-a="${a}"`,'Share this week')}<button class="btn sm ghost" data-act="close">${tr('Close')}</button></span></div>${weekOverviewHTML(weekOverview(a))}`)}
 /* Today card: Sunday from 5 pm for the week just run, then Monday and Tuesday for last week */
 function weekOvCardHTML(){
   const t=today(), m=mondayOf(t), dw=dowIdx(t), a=dw===6&&new Date().getHours()>=17?m:dw<=1?addDays(m,-7):null; if(!a)return '';
@@ -3399,10 +3399,10 @@ function lastWeekSummary(a0){
 function weekSummaryHTML(){
   const w=lastWeekSummary(), streak=weekStreak(); if(!w&&!streak)return '';
   const show=w&&dowIdx(today())>=1&&dowIdx(today())<=2;
-  return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${show?'Last week':'Consistency'}</p>${streak?`<span class="streak" title="${esc(tr('Weeks in a row with at least two runs'))}">${streakFlame(streak)}${streak}-${tr('week streak')}</span>`:''}</div>
+  return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${show?'Last week':'Consistency'}</p><span class="row" style="gap:8px;align-items:center">${show?shIco('shareWeek','','Share last week'):''}${streak?`<span class="streak" title="${esc(tr('Weeks in a row with at least two runs'))}">${streakFlame(streak)}${streak}-${tr('week streak')}</span>`:''}</span></div>
     ${show?`<div class="row" style="gap:22px"><div class="stat"><p class="lbl">Runs</p><div class="num" style="font-size:28px">${w.n}</div></div><div class="stat"><p class="lbl">Distance</p><div class="num" style="font-size:28px">${fmtKm(Math.round(w.km*10)/10)}<small>km</small></div></div><div class="stat"><p class="lbl">Time</p><div class="num" style="font-size:28px">${fmtClock(w.sec)}</div></div><div class="stat"><p class="lbl">Longest</p><div class="num" style="font-size:28px">${fmtKm(Math.round(w.long*10)/10)}<small>km</small></div></div></div>
       ${w.planned?`<p>${w.done} of ${w.planned} planned sessions done.</p>`:''}${w.pbs.length?`<p><strong class="acc">New PB${w.pbs.length>1?'s':''}:</strong> ${esc(w.pbs.map(x=>tr(x)).join(', '))}</p>`:''}
-      <button class="btn sm" style="align-self:flex-start" data-act="shareWeek">Share my week</button>`
+`
      :''}</div>`;
 }
 
@@ -3434,7 +3434,6 @@ function shareCanvas(o,opt){
   const F=getComputedStyle(document.body).fontFamily||'system-ui,sans-serif', FD="'Anton',sans-serif";
   if(style==='card'){
     g.fillStyle='#0B0B0C';g.fillRect(0,0,W,H);
-    g.fillStyle='#F2A007';g.fillRect(0,0,W,14);
     const y0=story?200:0;
     drawWordmark(g,80,y0+90,1.5,'#F4F4F2');
     g.fillStyle='#8A8F96';g.font=`600 30px ${F}`;g.textAlign='left';g.fillText(String(o.kicker||''),80,y0+260);
@@ -3445,13 +3444,13 @@ function shareCanvas(o,opt){
     /* lay out from the bottom up so the stats, badge and footer never overlap: the route gets whatever space is left */
     const statsH=(rows?(rows-1)*165+118:0)+(o.zbar?110:0), tailH=(o.badge?80:0)+60, bottom=H-(story?220:50);
     const room=bottom-top-50-statsH-tailH;
-    const rh=Math.min(o.bars?(story?420:300):(story?560:400),room);
+    const rh=Math.min(o.bars?(story?760:520):(story?640:440),room);
     if(o.bars&&rh>=160){const B=o.bars,n=B.v.length,gp=n>8?12:18,bw=(W-160-gp*(n-1))/n,mx=Math.max(1,...B.v),bh=rh-46;
       B.v.forEach((v,i)=>{const h=v>0?Math.max(6,v/mx*bh):0,x=80+i*(bw+gp);g.fillStyle=(B.col&&B.col[i])||(i===B.hl?'#F2A007':'#5B5D61');if(h)g.fillRect(x,top+bh-h,bw,h);
         if(B.lab){g.fillStyle='#8A8F96';g.font=`500 24px ${F}`;g.textAlign='center';g.fillText(String(B.lab[i]),x+bw/2,top+bh+36);g.textAlign='left'}});
       top+=rh+40}
     else if(o.route&&rh>=180&&opt.mapBox){g.fillStyle='#18181a';g.fillRect(80,top,W-160,rh);c._box=[80,top,W-160,rh];top+=rh+50}
-    else if(o.route&&rh>=180&&drawRoute(g,o.route,80,top,W-160,rh,'#F2A007',10))top+=rh+50; else top+=40;
+    else if(o.route&&rh>=180&&drawRoute(g,o.route,80,top,W-160,rh,'#F2A007',10))top+=rh+50; else top+=Math.max(40,Math.round(room*0.45));
     st.forEach((s,i)=>{const col=i%cols,row=Math.floor(i/cols),x=80+col*cw,y=top+row*165;
       g.fillStyle='#8A8F96';g.font=`500 28px ${F}`;g.fillText(String(s[0]),x,y);
       g.font=`500 34px ${F}`;const uw=s[2]?g.measureText(s[2]).width+12:0;
@@ -3462,7 +3461,7 @@ function shareCanvas(o,opt){
       const pc=o.zbar.map(v=>Math.round(v/tot*100));g.fillStyle='#8A8F96';g.font=`500 26px ${F}`;g.fillText(`${pc[0]}% ${tr('easy')} · ${pc[1]}% ${tr('moderate')} · ${pc[2]}% ${tr('hard')}`,80,zy+60)}
     let by=Math.max(top+statsH+40,bottom-tailH);
     if(o.badge){g.font=`700 36px ${F}`;let t=String(o.badge);while(t.length>4&&g.measureText(t).width>W-200)t=t.slice(0,-2).trimEnd()+'…';if(t.endsWith('……'))t=t.slice(0,-1);
-      g.fillStyle='#F2A007';g.fillRect(80,by+10,22,22);g.fillStyle='#F4F4F2';g.fillText(t,118,by+32);by+=80}
+      g.fillStyle='#C9A24A';g.fillRect(80,by+10,22,22);g.fillStyle='#F4F4F2';g.fillText(t,118,by+32);by+=80}
     g.fillStyle='#8A8F96';g.font=`500 26px ${F}`;g.textAlign='right';g.fillText(o.foot||'',W-80,by+40);g.textAlign='left';
     return c;
   }
@@ -3495,7 +3494,9 @@ function shareCanvas(o,opt){
   return c;
 }
 function wrapText(g,t,x,y,mw,lh,max){const w=String(t).split(' ');let line='',n=0;for(let i=0;i<w.length;i++){const test=line?line+' '+w[i]:w[i];if(g.measureText(test).width>mw&&line){g.fillText(line,x,y);y+=lh;line=w[i];if(++n>=max-1){line=w.slice(i).join(' ');break}}else line=test}g.fillText(line,x,y)}
-const SHARE_STYLES=[['card','Card'],['photo','On a photo'],['clear','Transparent'],['green','Green screen']];
+/* one share button, the same icon in the same place (top right) on every run, week, month, year and plan summary */
+const shIco=(act,attrs,label)=>S.readonly?'':`<button type="button" class="shico" data-act="${act}" ${attrs||''} aria-label="${esc(tr(label))}" title="${esc(tr(label))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg></button>`;
+const SHARE_STYLES=[['card','Card'],['photo','Photo'],['clear','Clear'],['green','Green']];
 function openShare(o,name){
   if(isMi()){o=Object.assign({},o,{title:uText(o.title||''),kicker:uText(o.kicker||''),stats:(o.stats||[]).map(([l,v,u])=>u==='km'?[l,miNum(parseFloat(String(v).replace(/,/g,''))),'mi']:u==='/km'?[l,miPace(v),'/mi']:[l,v,u]),big:o.big&&o.big[1]==='km'?[miNum(parseFloat(String(o.big[0]).replace(/,/g,''))),'mi']:o.big})}
   S.share={o,name,style:(S.share&&S.share.style)||'card',ratio:(S.share&&S.share.ratio)||'post',photo:null};
@@ -3517,14 +3518,13 @@ function shareDraw(){
   const url=c.toDataURL('image/png');
   S.shareBlob={c,name:x.name+'-'+x.style+'-'+x.ratio};
   const tip={card:x.o.route?'A finished card with your route on the map, ready to post.':'A finished card, ready to post.',photo:'Your photo with the route and stats on top.',clear:'Transparent background: save it, then add it over any photo as a sticker or layer (Instagram Stories: add it with the photo or sticker tool).',green:'Bright green background for video and photo apps with a green-screen or chroma-key tool (CapCut, InShot and others): place it over your clip and key out the green.'}[x.style];
-  showSheet(`<div class="bar"><span class="lbl">Share</span><button class="btn sm ghost" data-act="close">Close</button></div>
-    <div class="weektabs sharetabs sharestyles" role="group" aria-label="${esc(tr('Style'))}">${SHARE_STYLES.map(([k,l])=>`<button data-act="shareStyle" data-v="${k}" aria-pressed="${x.style===k}">${esc(tr(l))}</button>`).join('')}</div>
-    <div class="row" style="gap:8px;margin:10px 0 14px;justify-content:center"><div class="weektabs sharetabs" role="group" aria-label="${esc(tr('Size'))}">${[['post','Post 4:5'],['story','Story 9:16']].map(([k,l])=>`<button data-act="shareRatio" data-v="${k}" aria-pressed="${x.ratio===k}">${esc(tr(l))}</button>`).join('')}</div></div>
-    ${x.style==='photo'?`<div class="row" style="justify-content:center;margin-bottom:12px"><label class="btn sm" for="sharePhoto">${x.photo?'Change photo':'Choose a photo'}</label><input type="file" id="sharePhoto" accept="image/*" class="sr"></div>`:''}
-    <div class="sharepv ${x.style==='clear'?'checker':''}" style="aspect-ratio:${x.ratio==='story'?'9/16':'4/5'}"><img src="${url}" alt="${esc(x.o.title||'Share image')}"></div>
-    <p class="small mut" style="text-align:center;margin:12px auto;max-width:46ch">${esc(tr(tip))}</p>
-    <div class="row" style="gap:8px;justify-content:center"><button class="btn primary" data-act="shareGo">Share</button><a class="btn" href="${url}" download="${esc(S.shareBlob.name)}.png">Save image</a></div>
-    <p class="small mut" style="text-align:center;margin-top:10px">On a phone you can also press and hold the image to save it.</p>`,true);
+  showSheet(`<div class="bar"><span class="lbl">${esc(tr(x.o.shareTitle||'Share'))}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+    <div class="sharepv ${x.style==='clear'?'checker':''}" style="aspect-ratio:${x.ratio==='story'?'9/16':'4/5'};width:min(100%,calc((100dvh - 300px)*${x.ratio==='story'?0.5625:0.8}))"><img src="${url}" alt="${esc(x.o.title||'Share image')}"></div>
+    <div class="seg shseg shseg4" role="group" aria-label="${esc(tr('Style'))}">${SHARE_STYLES.map(([k,l])=>`<button type="button" data-act="shareStyle" data-v="${k}" aria-pressed="${x.style===k}">${esc(tr(l))}</button>`).join('')}</div>
+    <div class="seg shseg" role="group" aria-label="${esc(tr('Size'))}">${[['post','Post'],['story','Story']].map(([k,l])=>`<button type="button" data-act="shareRatio" data-v="${k}" aria-pressed="${x.ratio===k}">${esc(tr(l))}</button>`).join('')}</div>
+    ${x.style==='photo'?`<div class="row" style="justify-content:center;margin-top:10px"><label class="btn sm" for="sharePhoto">${x.photo?tr('Change photo'):tr('Choose a photo')}</label><input type="file" id="sharePhoto" accept="image/*" class="sr"></div>`:''}
+    ${x.style==='card'?'':`<details class="shtip"><summary>${tr('How to use it')}</summary><p class="small mut">${esc(tr(tip))}</p></details>`}
+    <div class="wbfoot shfoot"><a class="btn" href="${url}" download="${esc(S.shareBlob.name)}.png">${tr('Save image')}</a><button class="btn primary" data-act="shareGo">${tr('Share')}</button></div>`,true);
 }
 function sharePhotoLoad(file){
   if(!file||!S.share)return; const u=URL.createObjectURL(file), im=new Image();
@@ -3552,7 +3552,7 @@ function shareWeek(a){
   const dk=days.map(d=>YR.acts().filter(r=>r.date===d).reduce((x,r)=>x+(+r.distanceKm||0),0));
   const dc=days.map(d=>{const r=YR.acts().find(x=>x.date===d);return r?sessionColour(sessionById(r.sessionId)||r):null});
   openShare({kicker:`${tr('Week of')} ${fmtDate(w.a,{day:'numeric',month:'long'})}`,big:[fmtKm(Math.round(w.km*10)/10),'km'],title:`${fmtKm(Math.round(w.km*10)/10)} km`,cols:3,
-    bars:{v:dk,lab:DOWS.map(x=>x.slice(0,1)),col:dc.map(cssCol)},stats:[[YR.noun,w.n,''],['Time',fmtClock(w.sec),''],['Streak',weekStreak(),'wk']],zbar:O&&O.zt?O.z:null,
+    bars:{v:dk,lab:DOWS.map(x=>x.slice(0,1)),hl:dk.indexOf(Math.max(...dk))},stats:[[YR.noun,w.n,''],['Time',fmtClock(w.sec),''],['Streak',weekStreak(),'wk']],zbar:O&&O.zt?O.z:null,
     badge:w.pbs.length?`${tr('New PB')}: ${w.pbs.slice(0,3).join(', ')}`:'',foot:'Trained with Tarmo'},'tarmo-week-'+w.a);
 }
 function yearSummary(y){
@@ -3576,7 +3576,7 @@ function shareMonth(m){m=m||today().slice(0,7);const rs=YR.acts().filter(r=>r.da
   const dc=days.map(d=>{const r=rs.find(x=>x.date===d);return r?cssCol(sessionColour(sessionById(r.sessionId)||r)):null});
   const pbs=pbTable(pbEfforts(),'all').filter(x=>x.b.date.slice(0,7)===m).map(x=>x.label);
   openShare({kicker:fmtDate(m+'-01',{month:'long',year:'numeric'}),big:[fmtKm(Math.round(km)),'km'],title:`${fmtKm(Math.round(km))} km`,cols:3,
-    bars:{v:dk,lab:days.map((d,i)=>i%7===0?String(i+1):''),col:dc},stats:[[YR.noun,rs.length,''],['Time',sec>=3600?Math.floor(sec/3600)+' h '+String(Math.round(sec%3600/60)).padStart(2,'0'):Math.round(sec/60)+' min',''],['Active days',act,'']],
+    bars:{v:dk,lab:days.map((d,i)=>i%7===0?String(i+1):''),hl:dk.indexOf(Math.max(...dk))},stats:[[YR.noun,rs.length,''],['Time',sec>=3600?Math.floor(sec/3600)+' h '+String(Math.round(sec%3600/60)).padStart(2,'0'):Math.round(sec/60)+' min',''],['Active days',act,'']],
     badge:pbs.length?`${tr('New PB')}: ${pbs.slice(0,3).join(', ')}`:'',foot:'Trained with Tarmo'},'tarmo-month-'+m)}
 function planSummary(){
   if(!hasPlan())return null; const M=planMeta(), N=planLen(); if(!N)return null;
@@ -3589,6 +3589,8 @@ function planSummary(){
 }
 function sharePlan(){
   const P=planSummary(); if(!P)return; const tg=P.M.targetTime?parseClock(P.M.targetTime):null, rt=P.race?.durationSec;
+  if(!rt&&weekRange(1)[0]>today())return openShare({kicker:`${P.M.label} · ${P.N} ${tr('weeks')}`,big:[P.planned,tr('sessions planned')],title:P.M.label,cols:3,
+    stats:[['Weeks',P.N,''],['Starts',fmtDate(weekRange(1)[0],{day:'numeric',month:'short'}),''],['Goal',P.M.targetTime||'–','']],foot:'Trained with Tarmo'},'tarmo-plan-'+(P.M.id||'plan'));
   openShare({kicker:`${P.M.label} · ${P.N} ${tr('weeks')}${currentWeek()>P.N?' '+tr('complete'):''}`,big:rt?[fmtClock(rt),`${tr('race')}${P.pb?' · PB':''}`]:[fmtKm(Math.round(P.km)),'km'],title:P.M.label,cols:3,
     bars:{v:P.ws.map(w=>w.doneKm||0),lab:P.ws.map((_,i)=>i+1),col:P.ws.map((_,i)=>i===P.N-1&&rt?'#F2A007':['deload','taper'].includes(wkLoad(i+1))?'#2C2E31':null)},
     stats:[['Distance',fmtKm(Math.round(P.km)),'km'],['Sessions',P.done,`/ ${P.planned}`],['Gym',P.gym,'']],
@@ -6264,7 +6266,7 @@ function maybePromptRun(){
   markSeen(r.id);
   if(needsStreams(r))ensureRoute(r).then(()=>{if(S.sheetKind==='newrun'&&S.sheetCtx?.rid===r.id){const m=$('#nrMap');if(m&&r.route)m.innerHTML=routeSVG(r.route);const q=$('#nrRep');if(q)q.innerHTML=nrReportHTML(r)}});
   S.sheetKind='newrun';S.sheetCtx={rid:r.id};
-  showSheet(`<div class="bar"><span class="lbl">${tr('New run synced')}</span><button class="btn sm ghost" data-act="close">${tr('Later')}</button></div>
+  showSheet(`<div class="bar"><span class="lbl">${tr('New run synced')}</span><span class="barr">${shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this run')}<button class="btn sm ghost" data-act="close">${tr('Later')}</button></span></div>
    <div class="stack" style="padding-top:6px">
     <div><p class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long'}))}</p><h2 style="margin-top:6px">${esc(r.title||'Run')}</h2></div>
     <div id="nrMap">${r.route?routeSVG(r.route):''}</div>
@@ -6272,7 +6274,6 @@ function maybePromptRun(){
     <div id="nrRep">${nrReportHTML(r)}</div>
     <p class="mut">${tr('How did it go? Two minutes now makes next week’s review far more useful.')}</p>
     ${runReviewBtn(r,'block')}
-    <button class="btn block" data-act="shareRun" data-id="${esc(r.id)}">Share this run</button>
    </div>`);
 }
 
@@ -6293,12 +6294,12 @@ function icuTarget(lbl,P,s,dur){const L=String(lbl||'').toLowerCase(),hill=/hill
 function icuWorkoutText_P(s){
   const P=libPaces(), easy=P.easy?icuPace(fmtClock(P.easy[0]),fmtClock(P.easy[1])):'Z2 HR';
   const steps=courseSteps(s)||(s.steps&&s.steps.length?s.steps:buildSteps(s)), L=[];
-  const name=st=>String(st.label||'').replace(/\d+(\.\d+)?\s*(s|m|km|min)\b/gi,' ').replace(/[^A-Za-z ]/g,' ').replace(/\s+/g,' ').trim();
+  const name=st=>String(st.label||'').replace(/·?\s*HR zone \d/gi,' ').replace(/\d+(\.\d+)?\s*(s|m|km|min)\b/gi,' ').replace(/[^A-Za-z ]/g,' ').replace(/\s+/g,' ').trim();
   for(const st of steps){
     if(st.kind==='warmup')L.push('Warmup',`- ${icuDist(st.distKm)} ${easy}`,'');
     else if(st.kind==='cooldown')L.push('Cooldown',`- ${icuDist(st.distKm)} ${easy}`,'');
     else if(st.kind==='run'){const len=st.distKm?icuDist(st.distKm):icuDur(st.durSec||600), pc=icuPace(st.paceMin,st.paceMax);
-      L.push(`- ${name(st)&&!pc&&!st.rec?name(st)+' ':''}${len} ${pc||(st.rec?easy:icuTarget(st.label,P,s,st.durSec))}`)}
+      L.push(`- ${name(st)&&!pc&&!st.rec?name(st)+' ':''}${len} ${pc||(st.hrz?`Z${st.hrz} HR`:st.rec?easy:icuTarget(st.label,P,s,st.durSec))}`)}
     else if(st.kind==='repeat'){
       L.push(`Main set ${st.count}x`);
       for(const x of st.steps){
@@ -7459,11 +7460,14 @@ function briefUse(){if(!S.briefX)return briefPreview();const x=clone(S.briefX);S
 const WB_T={wu:'Warm-up',steady:'Steady',reps:'Reps',hills:'Hills',strides:'Strides',drills:'Drills',cd:'Cool-down'};
 function wbPaceOpts(){const P=libPaces(),f=p=>p?fmtClock(Math.round((p[0]+p[1])/2)):'';
   return [['easy','Easy',P.easy],['steady','Steady',P.steady],['thr','Threshold',P.thr],['int','5K pace',P.int],['goal','Goal pace',P.goal]].filter(x=>x[2]).map(([k,l,p])=>[k,`${tr(l)} · ${f(p)}`,p])}
+/* heart-rate zones as a target: same edges as the zone chart (HRZ) */
+function wbHrOpts(){const m=hrMaxRef()?.v;return HRZ.map((q,i)=>{const lo=Math.round(q[1]*(m||0)),hi=Math.round(Math.min(q[2],1)*(m||0));return ['z'+(i+1),`${tr('HR zone')} ${i+1}${m?` · ${i?lo:'<'+hi}${i&&i<4?'–'+hi:i?'+':''}`:''}`]})}
+const wbHrz=k=>/^z[1-5]$/.test(k||'')?+k[1]:0;
 function wbNew_P(t){const P=libPaces(),E=P.easy?'easy':'';
   return t==='wu'?{t,v:10,u:'min',p:E}:t==='cd'?{t,v:10,u:'min',p:E}:t==='steady'?{t,v:20,u:'min',p:P.steady?'steady':E}
     :t==='reps'?{t,n:3,v:5,u:'min',p:P.thr?'thr':'',c:'4:30',rv:2,ru:'min',rk:'Easy jog'}:t==='hills'?{t,n:6,v:60,u:'s',rk:'Jog back down'}
     :t==='strides'?{t,n:5,v:20}:{t:'drills',v:10}}
-function wbPace(b,key){const k=b[key||'p'];if(!k)return null;if(k==='custom'){const s=paceSec(b[key==='rp'?'rc':'c']);return s?[s-3,s+3]:null}const P=libPaces();return P[k]||null}
+function wbPace(b,key){const k=b[key||'p'];if(!k||wbHrz(k))return null;if(k==='custom'){const s=paceSec(b[key==='rp'?'rc':'c']);return s?[s-3,s+3]:null}const P=libPaces();return P[k]||null}
 function wbSecs(b,p){const ps=p?(p[0]+p[1])/2:(libPaces().easy?avg(libPaces().easy):360);return b.u==='km'?b.v*ps:b.u==='m'?b.v/1000*ps:b.u==='s'?+b.v:b.v*60}
 /* the session as flat steps for the shape and the totals */
 function wbSteps(B){const out=[],ez=libPaces().easy;
@@ -7480,34 +7484,36 @@ function wbShapeHTML_P(B){const S2=wbSteps(B);if(!S2.length)return `<div class="
   return `<div class="wbshape" aria-hidden="true">${S2.map(s=>`<i class="${s.w?'w':''}" style="flex:${Math.max(0.35,s.sec/60).toFixed(2)};height:${Math.round(18+(sp(s)-mn)/((mx-mn)||1)*78)}%"></i>`).join('')}</div>`}
 function wbBlockHTML_P(b,i){
   const units=(cur,list)=>list.map(u=>`<option ${u===cur?'selected':''} value="${u}">${u}</option>`).join('');
-  const PO=wbPaceOpts(), pace=(key)=>{const k=b[key];return `<select data-wb="${i}:${key}" aria-label="${tr('Pace')}"><option value="" ${!k?'selected':''}>${tr('By feel')}</option>${PO.map(([v,l])=>`<option value="${v}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}<option value="custom" ${k==='custom'?'selected':''}>${tr('Set a pace')}</option></select>${k==='custom'?`<input data-wb="${i}:${key==='p'?'c':'rc'}" value="${esc(b[key==='p'?'c':'rc']||'')}" placeholder="4:30" inputmode="numeric" class="wbpc" aria-label="${tr('Pace per km')}">`:''}`};
+  const PO=wbPaceOpts(), HO=wbHrOpts(), pace=(key)=>{const k=b[key];return `<select data-wb="${i}:${key}" aria-label="${tr('Target')}"><option value="" ${!k?'selected':''}>${tr('By feel')}</option><optgroup label="${esc(tr('Pace'))}">${PO.map(([v,l])=>`<option value="${v}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}<option value="custom" ${k==='custom'?'selected':''}>${tr('Set a pace')}</option></optgroup><optgroup label="${esc(tr('Heart rate'))}">${HO.map(([v,l])=>`<option value="${v}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</optgroup></select>${k==='custom'?`<input data-wb="${i}:${key==='p'?'c':'rc'}" value="${esc(b[key==='p'?'c':'rc']||'')}" placeholder="4:30" inputmode="numeric" class="wbpc" aria-label="${tr('Pace per km')}">`:''}`};
   const num=(k,mn,mx,lab)=>`<input type="number" inputmode="decimal" data-wb="${i}:${k}" value="${esc(b[k])}" min="${mn}" max="${mx}" class="wbn" aria-label="${esc(tr(lab))}">`;
   const grip=`<button type="button" class="wbgrip" data-wbi="${i}" aria-label="${tr('Move')} ${esc(tr(WB_T[b.t]))}">⋮⋮</button>`, del=`<button type="button" class="wbdel" data-act="wbDel" data-i="${i}" aria-label="${tr('Remove')} ${esc(tr(WB_T[b.t]))}">×</button>`;
-  if(b.t==='reps')return `<div class="wbrep" data-wbrow="${i}"><div class="wbhd">${grip}<span class="wbx">${num('n',1,40,'Number of reps')}×</span><span class="mut small">${tr('repeat')}</span>${del}</div>
-    <div class="wbblk"><b>${tr('Rep')}</b><div class="wbf">${num('v',1,999,'Rep length')}<select data-wb="${i}:u" aria-label="${tr('Unit')}">${units(b.u,['min','s','km','m'])}</select>${pace('p')}</div></div>
-    <div class="wbblk"><b>${tr('Recovery')}</b><div class="wbf">${num('rv',0,600,'Recovery length')}<select data-wb="${i}:ru" aria-label="${tr('Unit')}">${units(b.ru,['min','s'])}</select><select data-wb="${i}:rk" aria-label="${tr('Recovery type')}">${['Easy jog','Walk','Standing rest'].map(x=>`<option ${x===b.rk?'selected':''}>${tr(x)}</option>`).join('')}</select></div></div></div>`;
-  const body=b.t==='hills'?`${num('n',1,30,'Number of hills')}<span class="mut small">×</span>${num('v',10,300,'Seconds uphill')}<span class="mut small">${tr('s uphill, jog back down')}</span>`
-    :b.t==='strides'?`${num('n',1,12,'Number of strides')}<span class="mut small">×</span>${num('v',10,40,'Seconds')}<span class="mut small">${tr('s fast and relaxed, walk back')}</span>`
-    :b.t==='drills'?`${num('v',3,30,'Minutes')}<span class="mut small">${tr('min of drills')}</span>`
-    :`${num('v',1,999,'Length')}<select data-wb="${i}:u" aria-label="${tr('Unit')}">${units(b.u,['min','km','m'])}</select>${pace('p')}`;
-  return `<div class="wbblk wbone" data-wbrow="${i}"><div class="wbhd">${grip}<b>${tr(WB_T[b.t])}</b>${del}</div><div class="wbf">${body}</div></div>`;
+  const stepper=(k,mn,mx,lab)=>`<span class="wbstep" role="group" aria-label="${esc(tr(lab))}"><button type="button" data-act="wbStep" data-i="${i}" data-k="${k}" data-d="-1" aria-label="${tr('Fewer')}"${+b[k]<=mn?' disabled':''}>−</button><b>${esc(b[k])}</b><button type="button" data-act="wbStep" data-i="${i}" data-k="${k}" data-d="1" aria-label="${tr('More')}"${+b[k]>=mx?' disabled':''}>+</button></span>`;
+  if(b.t==='reps')return `<div class="wbblk wbone" data-wbrow="${i}"><div class="wbhd">${grip}<b>${tr('Reps')}</b>${stepper('n',1,40,'Number of reps')}<span class="mut small">${tr('times')}</span>${del}</div>
+    <div class="wbrow"><span class="wbrl">${tr('Rep')}</span>${num('v',1,999,'Rep length')}<select data-wb="${i}:u" aria-label="${tr('Unit')}">${units(b.u,['min','s','km','m'])}</select><span class="wbt3">${pace('p')}</span></div>
+    <div class="wbrow"><span class="wbrl">${tr('Recovery')}</span>${num('rv',0,600,'Recovery length')}<select data-wb="${i}:ru" aria-label="${tr('Unit')}">${units(b.ru,['min','s'])}</select><span class="wbt3"><select data-wb="${i}:rk" aria-label="${tr('Recovery type')}">${['Easy jog','Walk','Standing rest'].map(x=>`<option ${x===b.rk?'selected':''}>${tr(x)}</option>`).join('')}</select></span></div></div>`;
+  const cnt=b.t==='hills'||b.t==='strides';
+  const row=b.t==='hills'?`${num('v',10,300,'Seconds uphill')}<span class="wbu">s</span><span class="wbt3 mut small">${tr('uphill, jog back down')}</span>`
+    :b.t==='strides'?`${num('v',10,40,'Seconds')}<span class="wbu">s</span><span class="wbt3 mut small">${tr('fast and relaxed, walk back')}</span>`
+    :b.t==='drills'?`${num('v',3,30,'Minutes')}<span class="wbu">min</span><span class="wbt3 mut small">${tr('of running drills')}</span>`
+    :`${num('v',1,999,'Length')}<select data-wb="${i}:u" aria-label="${tr('Unit')}">${units(b.u,['min','km','m'])}</select><span class="wbt3">${pace('p')}</span>`;
+  return `<div class="wbblk wbone" data-wbrow="${i}"><div class="wbhd">${grip}<b>${tr(WB_T[b.t])}</b>${cnt?`${stepper('n',1,b.t==='hills'?30:12,b.t==='hills'?'Number of hills':'Number of strides')}<span class="mut small">${tr('times')}</span>`:''}${del}</div><div class="wbrow">${row}</div></div>`;
 }
 /* the summary line uses the finished session's own numbers, so it matches what goes in the plan */
 function wbSumTxt_P(){const W=S.wb;if(!W.blocks.length)return tr('Tap a block to add it, or drag it into place.');let R=null;try{R=wbSession()}catch(e){}
   if(R&&R.x)return `${fmtDurMin((R.x.durationMin||0)*60)} · ${tr('about')} ${fmtKm(R.x.distanceKm)} km${R.x.type==='quality'?' · '+tr('Key session'):''}`;const T=wbTotals(W.blocks);return `${fmtDurMin(T.sec)} · ${tr('about')} ${fmtKm(T.km)} km`}
 function wbBodyHTML(){const W=S.wb;
   return `<p class="small mut wbsum">${wbSumTxt()}</p>${wbShapeHTML(W.blocks)}
-   <div class="wbpal">${Object.keys(WB_T).map(t=>`<button type="button" class="wbchip" data-wbadd="${t}">+ ${tr(WB_T[t])}</button>`).join('')}</div>
+   <p class="lbl wbpl">${tr('Add a block')}</p><div class="wbpal">${Object.keys(WB_T).map(t=>`<button type="button" class="wbchip" data-wbadd="${t}">+ ${tr(WB_T[t])}</button>`).join('')}</div>
    <div class="wblist" id="wbList">${W.blocks.map(wbBlockHTML).join('')||`<div class="wbdrop">${tr('Drop a block here')}</div>`}</div>`}
 const fmtDurMin=s=>{const m=Math.round(s/60);return m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`};
 function openWB_P(date,saved,o){
   o=o||{};S.wb={date:date||S.lib?.date||today(),name:saved?.name||'',id:saved?.id||null,coach:!!o.coach,blocks:saved?clone(saved.blocks):[wbNew('wu'),wbNew('reps'),wbNew('cd')]};
   S.sheetKind='wb';
-  showSheet(`<div class="bar"><button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':o.from==='mine'?'data-act="mySess"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr('Back')}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+  showSheet(`<div class="bar">${o.from==='plan'?`<span class="lbl">${esc(fmtDate(S.wb.date,{weekday:'short',day:'numeric',month:'short'}))}</span>`:`<button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':o.from==='mine'?'data-act="mySess"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr('Back')}</button>`}<button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <h2 class="libh">${tr('Build a session')}</h2><div id="wbBody">${wbBodyHTML()}</div>
    <div class="fld" style="margin-top:12px"><label for="wb_name">${tr('Name')}</label><input id="wb_name" maxlength="40" value="${esc(S.wb.name)}" placeholder="${esc(tr('e.g. Tuesday 3 × 5 min'))}"></div>
    <p class="err" id="wbErr" hidden></p>
-   <div class="stack" style="margin-top:10px">${o.coach?`<button class="btn primary block" type="button" data-act="coWBSave">${tr('Save to their plan')} · ${esc(fmtDate(S.wb.date,{weekday:'short',day:'numeric',month:'short'}))}</button>`:`<button class="btn primary block" type="button" data-act="wbUse">${tr('Next: choose the day')}</button>${S.readonly?'':`<button class="btn block" type="button" data-act="wbSave">${tr(saved?'Save changes to my session':'Save to my sessions')}</button>`}`}</div>`);
+   <div class="wbfoot">${o.coach?`<button class="btn primary block" type="button" data-act="coWBSave">${tr('Save to their plan')} · ${esc(fmtDate(S.wb.date,{weekday:'short',day:'numeric',month:'short'}))}</button>`:`${S.readonly?'':`<button class="btn" type="button" data-act="wbSave">${tr(saved?'Save changes':'Save')}</button>`}<button class="btn primary" type="button" data-act="wbUse">${tr('Next: choose the day')}</button>`}</div>`);
 }
 function wbRefresh(){const b=$('#wbBody');if(b){const y=$('#sheetin')?.scrollTop;b.innerHTML=wbBodyHTML();if($('#sheetin')&&y!=null)$('#sheetin').scrollTop=y}}
 function wbAddAt(t,at){const B=S.wb.blocks;if(B.length>=20)return;const nb=wbNew(t);let i=at;if(i==null){i=B.length;if(t!=='cd'){const c=B.findIndex(x=>x.t==='cd');if(c>=0)i=c}if(t==='wu')i=0}B.splice(i,0,nb);wbRefresh()}
@@ -7520,9 +7526,10 @@ function wbSession_P(){
   const kmOf=b=>{const p=wbPace(b);return b.u==='km'?+b.v:b.u==='m'?b.v/1000:wbSecs(b,p)/(p?avg(p):dp)};
   const seg=[];const lenOf=b=>b.u==='km'?{km:+b.v}:b.u==='m'?{km:b.v/1000}:{sec:Math.round(wbSecs(b,null))};
   main.forEach((b,j)=>{const p=wbPace(b);
-    if(b.t==='reps'){for(let i=0;i<b.n;i++){seg.push(Object.assign(lenOf(b),P2(p),{label:`${tr('Rep')} ${i+1}`}));if(i<b.n-1||j<main.length-1)seg.push(Object.assign({sec:b.ru==='s'?+b.rv:b.rv*60,rec:true,label:tr(b.rk)},P2(/jog/i.test(b.rk)&&ez?[ez[1],ez[1]+30]:null)))}}
+    const hz=wbHrz(b.p), HZ=hz?{hrz:hz}:{}, hzl=hz?` · ${tr('HR zone')} ${hz}`:'';
+    if(b.t==='reps'){for(let i=0;i<b.n;i++){seg.push(Object.assign(lenOf(b),P2(p),HZ,{label:`${tr('Rep')} ${i+1}${hzl}`}));if(i<b.n-1||j<main.length-1)seg.push(Object.assign({sec:b.ru==='s'?+b.rv:b.rv*60,rec:true,label:tr(b.rk)},P2(/jog/i.test(b.rk)&&ez?[ez[1],ez[1]+30]:null)))}}
     else if(b.t==='hills'){for(let i=0;i<b.n;i++){seg.push({sec:+b.v,label:`${tr('Hill')} ${i+1}`,paceMin:'',paceMax:''});if(i<b.n-1||j<main.length-1)seg.push({sec:Math.round(b.v*1.5),rec:true,label:tr('Jog back down'),paceMin:'',paceMax:''})}}
-    else seg.push(Object.assign(lenOf(b),P2(p),{label:b.t==='steady'?tr('Steady'):tr(WB_T[b.t])}))});
+    else seg.push(Object.assign(lenOf(b),P2(p),HZ,{label:(b.t==='steady'?tr('Steady'):tr(WB_T[b.t]))+hzl}))});
   const T=wbTotals(B), wuKm=Math.round(wu.reduce((a,b)=>a+kmOf(b),0)*10)/10, cdKm=Math.round(cd.reduce((a,b)=>a+kmOf(b),0)*10)/10;
   const hard=T.hard, segKm=seg.reduce((a,g)=>a+(g.km||(g.sec/((g.paceMin?paceSec(g.paceMin):dp)||dp))),0);
   let x;
@@ -7798,7 +7805,7 @@ function buildSteps(s){
   const st=[]; const wu=+s.warmup?.km||0, cd=+s.cooldownKm||0;
   if(wu)st.push({kind:'warmup',distKm:wu,note:s.warmup.text||'Easy'});
   if(s.segments&&s.segments.length){
-    for(const g of s.segments)st.push({kind:'run',distKm:g.km||null,durSec:g.km?null:(g.sec||null),paceMin:g.paceMin,paceMax:g.paceMax,label:g.label,rec:!!g.rec});
+    for(const g of s.segments)st.push({kind:'run',distKm:g.km||null,durSec:g.km?null:(g.sec||null),paceMin:g.paceMin,paceMax:g.paceMax,label:g.label,rec:!!g.rec,hrz:g.hrz||0});
   }else if(s.reps&&(s.intervalKm||s.intervalSec)){
     const inner=[{kind:'work',distKm:s.intervalKm||null,durSec:s.intervalKm?null:s.intervalSec,paceMin:s.paceMin,paceMax:s.paceMax}];
     const rv=recOf(s);
@@ -8858,7 +8865,7 @@ function openPlanOverview(){
   const line=cw<1?`Your plan starts on ${fmtDate(S.profile.startDate,{weekday:'long',day:'numeric',month:'long'})}. Get ready to ramp it up.`
     :`${past.length&&pd>=past.length*0.85?`Nice work${nm?', '+nm:''}. You’ve completed ${pd} of ${past.length} sessions so far. `:past.length?`You’ve completed ${pd} of ${past.length} sessions so far. Don’t dwell on the ones you missed. `:''}${nx?nx.load==='deload'?`Next week is lighter so your body can absorb the work.`:nx.load==='taper'?`Next week you start to taper, so the volume comes down and the hard sessions stay.`:nx.km>Math.max(...D.filter(x=>x.w<=cw).map(x=>x.km))?`Week ${nx.w} is your biggest yet at ${planMeta().sport==='ride'?fmtMin(nx.km*60):fmtKm(Math.round(nx.km))+' km'}. Keep it steady.`:'Keep it steady.':'This is the last week of the plan.'}`;
   S.sheetKind='planov';
-  showSheet(`<div class="bar"><span class="lbl">${tr('Plan overview')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
+  showSheet(`<div class="bar"><span class="lbl">${tr('Plan overview')}</span><span class="barr">${shIco('sharePlan','','Share this plan')}<button class="btn sm ghost" data-act="close">${tr('Close')}</button></span></div>
     <div class="stack povsheet"><h2 class="povh">${esc(M.label||tr('Your plan'))} · ${N} ${tr('weeks')}</h2>
     <div>${planBarsHTML(D,cw,true)}<div class="povph">${ph.filter(x=>x.p).map(x=>`<span style="flex:${x.n}">${esc(tr(x.p))}</span>`).join('')}</div></div>
     <div class="povkey"><span><i class="e"></i>${tr('Easy')}</span><span><i class="m"></i>${tr('Moderate')}</span><span><i class="h"></i>${tr('Hard')}</span><span>${tr('Solid = done, faded = to do')}</span></div>
@@ -8997,7 +9004,9 @@ function calWire(){calHdr();const c=$('#cal');if(!c||c.dataset.wired)return;c.da
   setTimeout(()=>addEventListener('scroll',arm,{once:true,passive:true}),350)}
 /* the bar is fixed; its last place is written inline so a re-render never flashes it full width or at another height */
 const calSegFix=()=>calSegHTML().replace('class="calseg"',`class="calseg calfix"${S.segTop?` style="top:${S.segTop}px;left:${S.segL}px;width:${S.segW}px"`:''}`);
-const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button></div>`;
+const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" role="tab" aria-selected="${S.planView!=='cal'}" class="${S.planView!=='cal'?'on':''}" data-act="planView" data-v="week">${tr('This week')}</button><button type="button" role="tab" aria-selected="${S.planView==='cal'}" class="${S.planView==='cal'?'on':''}" data-act="planView" data-v="cal">${tr('Calendar')}</button>${S.readonly?'':`<button type="button" class="calbuild" data-act="wbNext">+ ${tr('Build')}</button>`}</div>`;
+/* "+ Build" on Plan: the builder for the next day with nothing planned but rest (today if it's free) */
+function wbNextDay(){const L=allSessions(),t=today();for(let i=0;i<21;i++){const d=addDays(t,i);if(!L.some(s=>s.date===d&&s.type!=='rest'))return d}return t}
 function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack"><div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
   const w=S.planWeek, W=S.weeks[w], st=weekStats(w), t=today();
@@ -9710,7 +9719,7 @@ function vToday(){
     action=`<div class="panel stack"><p class="lbl">Session logged${imported?' · imported, add your ratings':''}</p>${isRun(rv.type||s.type)?runMetaHTML(rv):''}${rv.route?(isRun(rv.type||s.type)?todayMapHTML(rv):routeSVG(rv.route)):''}
       <div class="row" style="gap:28px">${rv.rating?`<div class="stat"><p class="lbl">Rating</p><div class="num" style="font-size:30px">${rv.rating}<small>/5</small></div></div>`:''}${rv.rpe?`<div class="stat"><p class="lbl">RPE</p><div class="num" style="font-size:30px">${rv.rpe}<small>/10</small></div></div>`:''}${rv.distanceKm?`<div class="stat"><p class="lbl">Distance</p><div class="num" style="font-size:30px">${fmtKm(rv.distanceKm)}<small>km</small></div></div>`:''}${rv.paceSec?`<div class="stat"><p class="lbl">Pace</p><div class="num" style="font-size:30px">${fmtClock(rv.paceSec)}<small>/km</small></div></div>`:''}</div>
       ${rv.completion&&rv.completion!=='done'?`<p><span class="pill ${rv.completion}">${esc(STATUS_LABEL[rv.completion])}</span></p>`:''}
-      <div class="row" style="gap:8px"><button class="btn ${imported?'primary':''}" data-act="review" data-id="${esc(s.id)}">${imported?'Complete review':'Edit review'}</button>${isRun(s.type)&&rv.distanceKm?`<button class="btn" data-act="hist" data-id="${esc(rv.id)}">Analysis</button><button class="btn" data-act="shareRun" data-id="${esc(rv.id)}">Share</button>`:''}</div></div>`;
+      <div class="row" style="gap:8px"><button class="btn ${imported?'primary':''}" data-act="review" data-id="${esc(s.id)}">${imported?'Complete review':'Edit review'}</button>${isRun(s.type)&&rv.distanceKm?`<button class="btn" data-act="hist" data-id="${esc(rv.id)}">Analysis</button>${shIco('shareRun',`data-id="${esc(rv.id)}"`,'Share this run')}`:''}</div></div>`;
   }else if(ci){
     action=`<div class="status ${ci.status}"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">Check-in</p><span class="st" style="font-size:26px">${tr(CI_WORD[ci.status]||ci.status)}</span></div>
       <p>${esc(ci.summary)}</p>${ci.flag&&!onBreakNow()&&!S.readonly?brOfferHTML(ci):''}
@@ -10225,7 +10234,7 @@ function feedHTML(rows){
   const pbs=pbHolders(), lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='';
   const out=show.map(r=>{
     const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);
-      return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">· ${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}</span>${n?`<button type="button" class="fmshare" data-act="shareMonth" data-m="${m}" aria-label="${esc(tr('Share this month'))}">${tr('Share')}</button>`:''}</p>`})()):'';
+      return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">· ${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}</span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</p>`})()):'';
     const run=isRun(r.type||'run'), c=sessionColour(r), np=(pbs[r.id]||[]).length;
     const st=r.type==='ride'?[[r.distanceKm?fmtKm(Math.round(r.distanceKm*10)/10):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[(r.wAvgW||r.avgW)?(r.wAvgW||r.avgW):r.distanceKm&&r.durationSec?Math.round(r.distanceKm/(r.durationSec/3600)*10)/10:'',(r.wAvgW||r.avgW)?'W':'km/h']]
       :run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[r.paceSec?fmtClock(r.paceSec):'','/km']]
@@ -10263,7 +10272,7 @@ function openHist_P(id){
   const r=S.reviews.find(x=>x.id===id); if(!r)return; if(!S.readonly&&needsStreams(r))ensureRoute(r,true).then(()=>{if(S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)});
   else if(!S.readonly&&!(r.icuSum&&r.icuPw)&&/^icu-/.test(r.extId||''))ensureIcuSummary(r).then(ch=>{if(ch&&S.sheetKind==='hist'&&S.sheetCtx===id)openHist(id)}); const ci=r.sessionId?checkinFor(r.sessionId):null; const s=r.sessionId?sessionById(r.sessionId):null;
   S.sheetKind='hist';S.sheetCtx=id; const tgt=s?splitTarget(s):null;
-  showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><button class="btn sm ghost" data-act="close">Close</button></div>
+  showSheet(`<div class="bar"><span class="lbl">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><span class="barr">${isRun(r.type||'run')&&(r.distanceKm||r.route)?shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this run'):''}<button class="btn sm ghost" data-act="close">${tr('Close')}</button></span></div>
    <div class="stack"><div>${r.startTime||r.device||r.place?`<p class="rmw small mut" style="margin:0 0 6px">${[r.startTime?`${tr('Started')} ${esc((String(r.startTime).match(/(\d{1,2}:\d{2})(?::\d{2})?(?!.*\d{1,2}:\d{2})/)||[,''])[1]||String(r.startTime))}`:'',r.device?`<span data-notr>${esc(r.device)}</span>`:''].filter(Boolean).join(' · ')}${r.place?` · ${PIN_SVG}<span data-notr>${esc(r.place)}</span>`:''}</p>`:''}<span class="tag dotonly ${r.type}" style="--sc:${sessionColour(r)}"><span class="sr-only">${kindLabel(r)}</span></span><h2 style="margin-top:8px">${esc(r.title)}</h2>${r.completion&&r.completion!=='done'?`<p style="margin-top:8px"><span class="pill ${r.completion}">${esc(STATUS_LABEL[r.completion])}</span></p>`:''}</div>
    ${pairRowHTML(r,s)}
    ${isRun(r.type||'run')&&shoes().length?(()=>{const sh=shoeOf(r);return `<div class="wline2">${SHOE_SVG}${sh?`${esc(sh.name)} · ${fmtKm(shoeKm(sh))} km`:tr('No shoes chosen')}<button type="button" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">${sh?tr('Change'):tr('Choose')}</button></div>`})():''}
@@ -10279,7 +10288,7 @@ function openHist_P(id){
    ${r.fuelLog||r.fuel?`<div class="stack small"><p class="lbl">${tr('Fuelling')}</p>${r.fuelLog?fuelChipsHTML(r.fuelLog):''}${r.fuel?`<p>${esc(r.fuel)}</p>`:''}</div>`:''}
    ${r.hydration?hydrationSummary(r.hydration):''}
    ${ci?`<div class="status ${ci.status}"><p class="lbl">Check-in</p><div class="st" style="font-size:26px">${tr(CI_WORD[ci.status]||ci.status)}</div><p class="small mono">Sleep ${ci.sleepQ}/5${ci.sleepHrs!=null?` (${ci.sleepHrs} h)`:''} · Energy ${ci.energy} · Soreness ${ci.soreness} · Motivation ${ci.motivation} · Stress ${ci.stress}${ci.rhr?` · RHR ${ci.rhr}`:''}${ci.hrv?` · HRV ${ci.hrv}`:''}</p>${ci.notes?`<p class="small">${esc(ci.notes)}</p>`:''}</div>`:''}
-   <div class="row"><button class="btn" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">Edit</button>${isRun(r.type||'run')&&(r.distanceKm||r.route)?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">Share</button>`:''}${aiOn()&&isRun(r.type||'run')?`<button class="btn" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${AI_ICON} Ask Tarmo</button>`:''}</div>${isRun(r.type||'run')&&r.distanceKm?`<label class="bpsw nobest"><span>${tr('Leave out of best efforts')}<small>${tr('Use it when the GPS was wrong. Bests and predictions update.')}</small></span><input type="checkbox" role="switch" data-act="noBest" data-id="${esc(r.id)}" ${r.noBest?'checked':''}><i aria-hidden="true"></i></label>`:''}<button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">Delete this log</button></div>`,true);
+   <div class="row"><button class="btn" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">Edit</button>${aiOn()&&isRun(r.type||'run')?`<button class="btn" data-act="aiAbout" data-k="run" data-id="${esc(r.id)}">${AI_ICON} Ask Tarmo</button>`:''}</div>${isRun(r.type||'run')&&r.distanceKm?`<label class="bpsw nobest"><span>${tr('Leave out of best efforts')}<small>${tr('Use it when the GPS was wrong. Bests and predictions update.')}</small></span><input type="checkbox" role="switch" data-act="noBest" data-id="${esc(r.id)}" ${r.noBest?'checked':''}><i aria-hidden="true"></i></label>`:''}<button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">Delete this log</button></div>`,true);
 }
 /* ---------- which plan session a run counts as: shown on the run, changed by hand ---------- */
 function pairRowHTML(r,s){
@@ -10818,7 +10827,7 @@ function vAnalytics_P(){
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
    effort:()=>`${effortMixHTML()}${EFF}`,
    rec:()=>`<div class="section"><div class="hd"><h3>${tr('Recovery')}</h3></div><div class="stack">${recoveryHTML()}</div></div>${niggleHTML()}${WELL}`,
-   log:()=>`${periodHTML()}<div class="row" style="gap:8px"><button class="btn sm" data-act="shareYear">${tr('Share your year')}</button>${hasPlan()&&currentWeek()>=2?`<button class="btn sm" data-act="sharePlan">${tr('Share this plan')}</button>`:''}</div>${weeklyReviewHTML(A.week)}`};
+   log:()=>`${periodHTML()}${weeklyReviewHTML(A.week)}`};
   const EFF=`   <div class="section"><div class="hd"><h3>Filters</h3></div><div class="fg2">${sel('period',[['12w','Last 12 weeks'],['4w','Last 4 weeks'],['2w','Last 2 weeks'],['block','Current plan'],['all','All time']])}${sel('type',[['all','All workouts'],['run','Running'],['quality','Hard sessions'],['long','Long run'],['easy','Easy run'],['strength','Strength'],['plyo','Plyometrics']])}</div></div>
    <div class="grid g4">
      <div class="panel stat"><p class="lbl">Hard sessions done</p><div class="num">${qSess.length?Math.round(qDone/qSess.length*100):'–'}<small>${qSess.length?'%':''}</small></div><p class="sub">${qDone} of ${qSess.length} to date</p></div>
@@ -12135,7 +12144,7 @@ const ACT={
   coEdit:el=>openCoachEdit(el.dataset.id||null,el.dataset.w?+el.dataset.w:null),coWB:()=>coachWB(),
   coWBBack:()=>{const E=S.coEdit;if(E)openCoachEdit(E.id,E.week)},
   coWBSave:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}coachEditSubmit('save',R.x)},coRest:()=>coachEditSubmit('rest'),coRemove:async()=>{if(await confirmBox(tr('Remove this session from their plan?'),tr('Remove'),'danger'))coachEditSubmit('remove')},
-  shRun:el=>openHist(el.dataset.id),stkTog:el=>stkToggle(el),stcMode:el=>{S.stcMode=el.dataset.m;const c=S.cx;if(c&&c.el.classList.contains('stc')){c.el=stcSwap(c.el,true);c.el.classList.add('cxon')}},stkShow:el=>{const k=el.dataset.k.split(',').filter(x=>x!=='c');try{localStorage.setItem('tarmo-stk',JSON.stringify(['p','h',...k.length?k:['c']]))}catch(e){}const w=[...document.querySelectorAll('.stkwrap')].find(x=>x.dataset.rid===el.dataset.rid);if(w)cxOpen(w)},coSeen:el=>{try{localStorage.setItem('tarmo-coachseen',el.dataset.at)}catch(e){}render()},
+  shRun:el=>openHist(el.dataset.id),stkTog:el=>stkToggle(el),wbStep:el=>{const b=S.wb?.blocks[+el.dataset.i];if(!b)return;const k=el.dataset.k,mx=k==='n'?(b.t==='reps'?40:b.t==='hills'?30:12):40;b[k]=Math.max(1,Math.min(mx,(+b[k]||1)+(+el.dataset.d)));wbRefresh()},stcMode:el=>{S.stcMode=el.dataset.m;const c=S.cx;if(c&&c.el.classList.contains('stc')){c.el=stcSwap(c.el,true);c.el.classList.add('cxon')}},stkShow:el=>{const k=el.dataset.k.split(',').filter(x=>x!=='c');try{localStorage.setItem('tarmo-stk',JSON.stringify(['p','h',...k.length?k:['c']]))}catch(e){}const w=[...document.querySelectorAll('.stkwrap')].find(x=>x.dataset.rid===el.dataset.rid);if(w)cxOpen(w)},coSeen:el=>{try{localStorage.setItem('tarmo-coachseen',el.dataset.at)}catch(e){}render()},
   shNote:el=>openShNote(el.dataset.run||null,el.dataset.w?+el.dataset.w:null),
   shNoteDel:async el=>{if(!(await confirmBox(tr('Delete this note?'),tr('Delete'),'danger')))return;await SB.rpc('coach_note_delete',{p_token:S.shTok,p_id:el.dataset.id});S.cnShared=(S.cnShared||[]).filter(n=>n.id!==el.dataset.id);S.sharedDraw&&S.sharedDraw()},
   cxOpen:el=>cxOpen(el.closest('.chartx')),cxClose:()=>cxClose(),
@@ -12197,7 +12206,7 @@ const ACT={
   mealNote:el=>{const k=el.dataset.k;const nd=S.nutrition[S.fuelDate]||{};const st=Object.assign({},nd.status);st[k]=Object.assign({state:'replaced'},st[k]||{},{note:$(`[data-mealnote="${k}"]`).value.trim()});setNDay(S.fuelDate,{status:st}).then(ok=>ok&&toast('Note saved'))},
 };
 Object.assign(ACT,{
-  wbOpen:el=>openWB(el.dataset.d),
+  wbOpen:el=>openWB(el.dataset.d),wbNext:()=>openWB(wbNextDay(),null,{from:'plan'}),
   mySess:()=>openMySessions(),
   goSet:el=>{S.setPage=el.dataset.v;S.setFrom=el.dataset.from||'';if(location.hash==='#settings')render();else location.hash='#settings'},
   themeSet:el=>{setThemeMode(el.dataset.v);render()},
@@ -12223,7 +12232,7 @@ function fillExtra(r){const f=$('#rvForm');if(!f)return;f.date.value=r.date;f.ty
 function typeSwitch(t){const f=$('#rvForm');if(!f)return;$$('[data-sec=run]',f).forEach(e=>e.hidden=!isRun(t));$('[data-sec=strength]',f).hidden=t!=='strength';$('[data-sec=plyo]',f).hidden=t!=='plyo'}
 /* a button that redraws the page in place keeps its place on screen: if the redraw replaced it, the new copy is
    scrolled back to where the finger was. Buttons that open pages or jump to a section manage their own scrolling. */
-const NOHOLD=new Set('stcMode setPg anTab rTab yrTab histTab pgGo guideGo calToday profGo goSet anJump planView detail brief hist review checkin edit openSheet closeSheet close cxClose weekOv stickers badges methods personal goProfile goSettingsPlans libBack wbBack coWBBack obNext obBack obSkip fuelGo'.split(' '));
+const NOHOLD=new Set('stcMode wbStep setPg anTab rTab yrTab histTab pgGo guideGo calToday profGo goSet anJump planView detail brief hist review checkin edit openSheet closeSheet close cxClose weekOv stickers badges methods personal goProfile goSettingsPlans libBack wbBack coWBBack obNext obBack obSkip fuelGo'.split(' '));
 /* jump to a section so it sits just under the fixed header, not hidden behind it */
 function jumpTo(el){if(!el)return;const hd=document.querySelector('header.top'),hb=hd&&getComputedStyle(hd).position!=='static'?hd.getBoundingClientRect().bottom:0;scrollTo(0,Math.max(0,el.getBoundingClientRect().top+scrollY-hb-12))}
 function holdPlace(el){
@@ -13364,7 +13373,7 @@ function rideReviewHTML(r){
     ${N.length?`<div class="tnote">${N.map(([k,t])=>`<p><span>${tr(k)}</span>${esc(t)}</p>`).join('')}</div>`:''}
     ${zHTML||bw||(r.icuDec!=null&&!decN)?det('tzMore',(r.icuDec!=null&&!decN)?tr('Time in zones, best power and heart-rate drift'):tr('Time in zones and best power'),`${zHTML}${bw?`<p class="small" style="margin:8px 0 0">${tr('Best power')}: ${esc(bw)}</p>`:''}${r.icuDec!=null&&!decN?`<p class="small" style="margin:8px 0 0">${tr('Heart-rate drift (decoupling)')}: ${Math.abs(r.icuDec)}%</p>`:''}`,false):''}
     ${r.notes?`<div class="prose"><p class="lbl">${tr('Your notes')}</p><p>${esc(r.notes)}</p></div>`:''}
-    <div class="row" style="gap:8px"><button class="btn" data-act="review" data-id="${esc(r.sessionId||r.id)}">${tr('Edit review')}</button>${r.distanceKm||r.durationSec?`<button class="btn" data-act="shareRun" data-id="${esc(r.id)}">${tr('Share')}</button>`:''}</div>
+    <div class="row" style="gap:8px"><button class="btn" data-act="review" data-id="${esc(r.sessionId||r.id)}">${tr('Edit review')}</button>${r.distanceKm||r.durationSec?shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this ride'):''}</div>
     <button class="linkbtn small" style="color:var(--bad);align-self:flex-start" data-act="delReview" data-id="${esc(r.id)}">${tr('Delete this log')}</button>
   </div>`;
 }
