@@ -1686,7 +1686,13 @@ details.misscard{border:1px solid var(--line);border-radius:16px;background:var(
 .antv b{font-weight:800;font-size:29px}.yst b,.rct b{font-weight:700}
 .tpwr{color:var(--mut);white-space:nowrap}.tpwr b{color:var(--fg)}
 
-main h2.libh,.pvplan h2.libh{font-weight:800!important}.pvst .num{white-space:nowrap;font-size:28px}.wbf select{flex:1 1 200px!important;min-width:0}.wbf select[data-wb$=':u'],.wbf select[data-wb$=':ru']{flex:0 0 auto!important}
+main h2.libh,.pvplan h2.libh{font-weight:800!important}.pvst .num{white-space:nowrap;font-size:28px}.wbf select{flex:1 1 100%!important;min-width:0}.wbf select[data-wb$=':u'],.wbf select[data-wb$=':ru']{flex:0 0 auto!important}
+
+/* phases in amber, light to strong; weeks in grey only, so no colour means two things */
+:root{--ph1:#FFE2A8;--ph2:#FFC55C;--ph3:#F2A007}
+.tsbar .ts-base,.tskey .ts-base,.pvph i.ts-base{background:var(--ph1)!important}.tsbar .ts-build,.tskey .ts-build,.pvph i.ts-build{background:var(--ph2)!important}.tsbar .ts-specific,.tskey .ts-specific,.pvph i.ts-specific{background:var(--ph3)!important}.tsbar .ts-taper,.tskey .ts-taper,.pvph i.ts-taper{background:transparent!important;box-shadow:inset 0 0 0 2px var(--ph3)}
+.pvbars.tpvb .k-n i,.tpvk .k-n{background:var(--pb2)!important}.pvbars.tpvb .k-lt i,.tpvk .k-lt{background:transparent!important;box-shadow:inset 0 0 0 2px var(--pb2)}.pvbars.tpvb .k-race i,.tpvk .k-race{background:var(--fg)!important}
+.pvbars.tpvb .on i{box-shadow:none;outline:2px solid var(--fg);outline-offset:2px}.pvbars.tpvb .k-lt.on i{box-shadow:inset 0 0 0 2px var(--pb2)}
 
 </style>
 </head>
