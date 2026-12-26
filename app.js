@@ -2135,7 +2135,7 @@ function phaseStripHTML(){
 }
 const BP_STEPS=[['Your goal',['goal','name','start','seasonDist','raceStart','trackKm','ultraKm','xcKm','trailKm','frDiv','recFrom','gap','raceDate','weeks'],['parkrun']],['Your running',['curKm','curTime','target','baseKm','longestKm','injury','runs','experience','hardWk','kmMax','level','approach'],['doubles','capOverride','masters']],['Your sessions',['gym','gymPlace','gymStyle','crossWk','crossMode','gdays','gplace'],[]],['Your week',[]]];
 /* which step each builder message belongs to, so it shows before you move on */
-const BP_ERR_STEP=e=>(/goal|Race date|race date gives|weeks/i.test(e)||/Event|each race|one race|season can/i.test(e))&&!(isTarmo()&&/start date/i.test(e))||!isTarmo()&&/start date/i.test(e)?1:/Recent time|Target time|race target|Km a week|weekly volume|Longest/i.test(e)?2:4;
+const BP_ERR_STEP=e=>(/goal|Race date|race date gives|weeks/i.test(e)||/Event|each race|one race|season can/i.test(e))&&!(isTarmo()&&/start date/i.test(e))||!isTarmo()&&/start date/i.test(e)?1:/Recent time|Target time|race target|Km a week|weekly volume|Longest|at least three days|almeno tre giorni/i.test(e)?2:4;
 function bpStepCSS(){
   const sel=(st)=>[...st[1].map(k=>`[data-bp="${k}"]`),...(st[2]||[]).map(k=>`[data-bpcheck="${k}"]`)].join(',');
   const all=BP_STEPS.slice(0,3).map(sel).join(',');
@@ -13391,7 +13391,7 @@ const TEV={
   gcore:'Trunk and hip stability. When the core tires, knee and hip movement on the bike becomes less controlled (Abt et al., 2007), so a stronger, more enduring core helps you stay steady late in rides.'};
 const TEV_GOAL=g=>TEV[g]||'';
 const TGOAL_L=Object.fromEntries(TGOALS);
-function tbDefaults(){const nm=nextMonday(), nx=nextPlanStart();return {goal:'sportive',event:'',eventName:'',weeks:12,hours:+(planMeta().hours||6),days:+(planMeta().days||4),longDay:+(planMeta().longDay||6),level:'',strength:planMeta().strength!=null?+planMeta().strength:'',longNow:'',evKm:'',evClimb:'',start:nx&&nx>nm?nx:nm}}
+function tbDefaults(){const nm=nextMonday(), nx=nextPlanStart();return {goal:'sportive',event:'',eventName:'',weeks:12,hours:+(planMeta().hours||6),days:+(planMeta().days||4),longDay:+(planMeta().longDay||6),level:'',strength:planMeta().strength!=null?+planMeta().strength:'',longNow:'',evKm:'',evClimb:'',start:nx&&nx>nm?nx:nm,rest:planMeta().restDay??0,dayT:planMeta().avail?1:0,av:planMeta().avail?planMeta().avail.slice():null,io:(planMeta().io||[]).length===7?planMeta().io.slice():['o','o','o','o','o','o','o']}}
 /* level from watts per kilo when known, else what the rider chose */
 function tAutoLevel(cfg){return cfg.level||tLevelInfo(cfg).l}
 /* FTP first, per kilo (a typical weight stands in when it's blank: 75 kg, or 62 kg for women); without an FTP, weekly hours and whether it's a race */
@@ -13457,7 +13457,7 @@ const TSPEED={b:21,m:25,e:29};
 function tEventMin(cfg,lvl){const km=+cfg.evKm||(cfg.goal==='first100'?100:0);if(!km)return 0;return Math.round((km+(+cfg.evClimb||0)*0.015)/(TSPEED[lvl]+(cfg.goal==='tt'?8:0))*60/15)*15}
 const TDIST=['sportive','gravel','audax','first100'];
 /* the longest ride a plan builds to: about four fifths of the event's time, within safe limits for the level */
-function tLongGoal(cfg,lvl){const cap=cfg.goal==='audax'?{b:300,m:390,e:450}[lvl]:cfg.goal==='multiday'?{b:240,m:300,e:360}[lvl]:cfg.goal==='cx'?120:cfg.goal==='recovery'?75:{b:210,m:270,e:300}[lvl], ev=TDIST.includes(cfg.goal)?tEventMin(cfg,lvl):0;
+function tLongGoal(cfg,lvl){const cap=cfg.goal==='audax'?{b:300,m:390,e:450}[lvl]:cfg.goal==='multiday'?{b:240,m:300,e:360}[lvl]:cfg.goal==='cx'?120:cfg.goal==='recovery'?75:{b:210,m:270,e:+cfg.hours>14?360:300}[lvl], ev=TDIST.includes(cfg.goal)?tEventMin(cfg,lvl):0;
   return ev?Math.max(60,Math.min(cfg.goal==='audax'?480:360,Math.floor(ev*0.8/15)*15)):cap}
 const r15=m=>Math.floor(m/15)*15;
 /* share of the week that goes on the long ride */
@@ -13473,12 +13473,12 @@ function tStrength(ph,lvl){if(lvl==='b'){const x=coreHips(['deload','taper','tes
 
 function generateRidePlan(cfg){
   const prevOv=S.rideOv; if(cfg.ride)S.rideOv=cfg.ride;
-  try{return generateRidePlan0(cfg)}finally{S.rideOv=prevOv}
+  try{return tFitPlan(generateRidePlan0(cfg),cfg)}finally{S.rideOv=prevOv}
 }
 function generateRidePlan0(cfg){
   const pid='p'+rid(), start=mondayOf(cfg.startDate||cfg.start||nextMonday()), lvl=tAutoLevel(cfg);
   const SEA=cfg.goal==='rseason'?tSeason(cfg,start):null, F100=cfg.goal==='first100';
-  const hrs=Math.max(2,Math.min(20,+cfg.hours||6)), D=Math.max(3,Math.min(6,+cfg.days||4)), LIMIT=hrs*60, notes=[];
+  const hrs=Math.max(2,Math.min(25,+cfg.hours||6)), D=Math.max(3,Math.min(6,+cfg.days||4)), LIMIT=hrs*60, notes=[];
   const L=+cfg.longDay===5?5:6, other=L===5?6:5;
   let ev=!SEA&&isDate(cfg.event)&&cfg.event>start?cfg.event:'';
   const N=cfg.goal==='recovery'?Math.max(2,Math.min(3,+cfg.weeks||3)):SEA?SEA.N:ev?Math.max(3,Math.min(26,Math.floor(diffDays(start,ev)/7)+1)):Math.max(4,Math.min(24,+cfg.weeks||12));
@@ -13534,16 +13534,18 @@ function generateRidePlan0(cfg){
     }
     if(!light&&!over)longT=Math.max(longT-30,Math.min(longT,Math.max(longMin,45)+30));   /* don't run far ahead of what the hours allow */
     /* steady rides share what's left, never longer than the long ride */
-    const S0=steadyDays(), left=B-km()-longMin, each=S0.length?Math.max(30,Math.min(cfg.goal==='cx'?90:cfg.goal==='recovery'?60:150,longMin?Math.max(45,longMin):150,left/S0.length)):0;
+    const S0=steadyDays(), left=B-km()-longMin, each=S0.length?Math.max(30,Math.min(cfg.goal==='cx'?90:cfg.goal==='recovery'?60:hrs>14?240:150,longMin?Math.max(45,longMin):hrs>14?240:150,left/S0.length)):0;
     let bank=Math.max(0,left-r15(each)*S0.length);
-    const M={};S0.forEach(i=>{M[i]=Math.max(30,r15(each));if(bank>=15&&M[i]+15<=Math.min(150,longMin||150)&&each>=30&&M[i]<each+15){M[i]+=15;bank-=15}});
-    /* sessions */
-    if(R1)sess.push(rideSession(R1,day(1))); if(R2)sess.push(rideSession(R2,day(3)));
+    const M={};S0.forEach(i=>{M[i]=Math.max(30,r15(each));if(bank>=15&&M[i]+15<=Math.min(hrs>14?240:150,longMin||150)&&each>=30&&M[i]<each+15){M[i]+=15;bank-=15}});
+    /* sessions. Over 14 hours a week, the hard rides carry some of the extra steady riding too */
+    {const add=[R1&&!test?rideSession(R1,day(1)):null,R2&&ph!=='test'?rideSession(R2,day(3)):null],big=hrs>14&&!light,n=add.filter(Boolean).length;let sp=big&&n?Math.max(0,B-km()-longMin-Object.values(M).reduce((a,v)=>a+v,0)):0;
+      if(R1&&test)sess.push(rideSession(R1,day(1)));if(R2&&ph==='test')sess.push(rideSession(R2,day(3)));
+      add.filter(Boolean).forEach((s,i)=>{const g=Math.min(sp/(n-i),180-s.durationMin);if(g>=15){tExtend(s,g);sp-=r15(g)}sess.push(s)})}
     if(longMin){const ld=day(L);let lg=null;
       if(ph==='specific'&&['sportive','roadrace'].includes(wgoal)&&lvl!=='b'&&w%2===1&&!isRaceDay(addDays(ld,-1))){const r=RIDE_BY[wgoal==='sportive'?(lvl==='e'?'e33':'m30'):(lvl==='e'?'e30':'m4')];if(r&&Math.abs(rideMin(r)-longMin)<=30&&rideMin(r)<=longMin+Math.max(0,bank))lg=rideSession(r,ld,{long:true})}
       if(!lg&&(ph==='build'||ph==='specific')&&lvl!=='b'&&longMin>=135)lg=lateEffortRide(longMin,ld,ph==='specific'?'TH1':'T');
       if(!lg)lg=enduranceRide(longMin,ld,{long:true,title:longMin>=90?'Long ride':'Endurance'});
-      sess.push(lg);longest=Math.max(longest,lg.durationMin)}
+      lg.longT=longT;sess.push(lg);longest=Math.max(longest,lg.durationMin)}
     S0.forEach(i=>{const easy=ph==='race'||ph==='trans'||isRaceDay(day(i+1));
       if(easy)return sess.push(tSpin(M[i],day(i)));
       /* multi-day: the second long day, so the legs learn to ride tired */
@@ -13563,7 +13565,7 @@ function generateRidePlan0(cfg){
     for(let i=0;i<7;i++)if(!sess.some(s=>s.date===day(i))){const r=rest(day(i));r.id=rid();r.objective='No riding or gym. Recovery is part of the plan.';sess.push(r)}
     sess.sort((a,b)=>a.date.localeCompare(b.date)||(a.type==='ride'?-1:1));
     sess.forEach(s=>{s.week=w;s.original=snapshotOf(s)});
-    weeks.push({week:w,phase:TPH_L[ph],load:TLM[ph],objective:(w===1&&TEV_GOAL(cfg.goal)?TEV_GOAL(cfg.goal)+' ':'')+tObjective(ph,Object.assign({},cfg,{goal:wgoal}))+(wr.length&&!own?' '+wr.map(r=>`${r.pri} race: ${r.name||'race'}.`).join(' '):''),sessions:sess,updatedAt:new Date().toISOString()});
+    weeks.push({week:w,fr:B/LIMIT,lvl:kl,phase:TPH_L[ph],load:TLM[ph],objective:(w===1&&TEV_GOAL(cfg.goal)?TEV_GOAL(cfg.goal)+' ':'')+tObjective(ph,Object.assign({},cfg,{goal:wgoal}))+(wr.length&&!own?' '+wr.map(r=>`${r.pri} race: ${r.name||'race'}.`).join(' '):''),sessions:sess,updatedAt:new Date().toISOString()});
   }
   /* what the rider should know before starting */
   const dk=+cfg.evKm||(F100?100:0);
@@ -13577,6 +13579,56 @@ function generateRidePlan0(cfg){
 }
 function tObjective(ph,cfg){return {trans:'Easy riding, or a few days off, after your race. Come back fresh for the next block.',base:'Build aerobic fitness with mostly steady riding. Harder work stays controlled.',build:'Raise threshold and top-end fitness. Keep the easy rides easy.',
   specific:`Work that matches your goal: ${String(TGOAL_L[cfg.goal]||'your event').toLowerCase()}.`,deload:'Lighter week to absorb the training so far.',test:'You’re fresh after an easier week, so this is the time to retest. Your new number resets your targets.',taper:'Less riding, some intensity, so you arrive fresh.',race:'Event week: everything easy apart from a short sharpener.'}[ph]||''}
+
+/* ================= Tarmo: your rest day, the time you have each day, indoors or outdoors =================
+   The plan is written first, then each week's rides are placed on the days that suit them:
+   nothing on the rest day, the long ride where there is most time, and hard rides kept apart. */
+const tAvail=c=>Array.isArray(c&&c.avail)&&c.avail.length===7&&c.avail.some(v=>+v>0)?c.avail.map((v,i)=>i===tRest(c)?0:Math.max(0,+v||0)):null;
+const tRest=c=>{const r=c&&c.restDay;return r===''||r==null?0:Math.max(0,Math.min(6,+r))};
+const tHardRide=s=>!s.long&&(s.kind==='test'||!!s.test||rideZoneMin(s)[1]+rideZoneMin(s)[2]>=8||['sprints','anaerobic','vo2short','vo2long'].includes(s.kind));
+/* add steady riding before the cool-down, so a ride fills the time without getting harder */
+function tExtend(s,add){add=r15(add);if(add<15||!s.rideSteps)return s;const L=clone(s.rideSteps),last=L[L.length-1],cool=Array.isArray(last)&&zoneOf(last).lv<1;L.splice(cool?L.length-1:L.length,0,TS(add,'E',{t:'Steady'}));s.rideSteps=L;s.durationMin=Math.round(stepsMin(L));return s}
+function tSteadyTo(s,min){min=Math.max(30,r15(min));if(s.durationMin===min)return s;
+  if(s.bf==='recovery'){s.rideSteps=[TS(Math.min(60,min),'R',{t:'All easy, light gear'})];s.durationMin=Math.min(60,min);return s}
+  const n=s.long&&min>=135&&/late/.test(s.title||'')?lateEffortRide(min,s.date,/threshold/.test(s.title)?'TH1':'T'):enduranceRide(min,s.date,{long:!!s.long,title:s.long?(/^Second/.test(s.title)?s.title:min>=90?'Long ride':'Endurance'):'Endurance'});
+  return Object.assign(s,{title:n.title,rideSteps:n.rideSteps,durationMin:n.durationMin,why:/^Second/.test(s.title)?s.why:n.why,objective:n.objective,bf:n.bf,rideId:n.rideId,kind:n.kind,lvl:n.lvl})}
+/* some rides only make sense on the road; on an indoor day a trainer version of the same work takes their place */
+const TIN={hills:['vo2long'],racesim:['threshold'],torque:['sweetspot'],sprints:['vo2short'],durability:['threshold']};
+function tFitWeek(W,cfg){
+  const A=tAvail(cfg),io=Array.isArray(cfg.io)?cfg.io:[],rest0=tRest(cfg),S0=W.sessions,ws=mondayOf(S0[0].date),day=i=>addDays(ws,i),di=s=>dowIdx(s.date),lvl=W.lvl||'m';
+  const ev=S0.filter(s=>s.kind==='event'),raceD=ev.map(di);let R=S0.filter(s=>s.type==='ride'&&s.kind!=='event');const G=S0.filter(s=>s.type!=='ride'&&s.type!=='rest');
+  const cap=d=>A?A[d]:1e4, ok=[0,1,2,3,4,5,6].filter(d=>d!==rest0&&cap(d)>0&&!raceD.includes(d)), top=Math.max(1,...ok.map(d=>A?A[d]:1));
+  /* more rides than days: the shortest easy ones go */
+  while(R.length>ok.length){const e=R.filter(s=>!s.long&&!tHardRide(s)).sort((a,b)=>a.durationMin-b.durationMin)[0]||R.filter(s=>!s.long&&!s.test)[0]||R[0];R=R.filter(s=>s!==e)}
+  const I=R.map(s=>({s,o:di(s),h:tHardRide(s),l:!!s.long,m:s.durationMin||0,t:!!s.test,road:!!TIN[s.kind]}));
+  const one=(x,d)=>{let c=(x.l&&!A?3:.3)*Math.abs(d-x.o);if(A){c+=Math.max(0,x.m-cap(d))/15*(x.t?12:x.l?.6:x.h?1:.3);if(x.l)c+=8*(top-cap(d))/top;if(x.road&&io[d]==='i')c+=1.5}
+    for(const r of raceD){if(x.h&&d<r&&r-d<=2)c+=10;if(x.h&&d-r===1)c+=6;if(x.l&&d<r&&r-d<=2)c+=10}return c};
+  const two=(x,y,g)=>x.l&&y.l?(g===1?0:5):g===1?(x.h&&y.h?8:(x.h&&y.l||x.l&&y.h)?2:0):0;
+  let best=null,bc=1e9;const pick=[];(function go(i,c){if(c>=bc)return;if(i===I.length){bc=c;best=pick.slice();return}
+    for(const d of ok){if(pick.includes(d))continue;let e=one(I[i],d);for(let j=0;j<i;j++)e+=two(I[i],I[j],Math.abs(d-pick[j]));pick.push(d);go(i+1,c+e);pick.pop()}})(0,0);
+  R=I.map((x,i)=>{const s=x.s,d=best[i];s.date=day(d);
+    if(A){const c=cap(d),want=Math.max(30,c*Math.min(1,W.fr||1)),easyWk=/Deload|Taper|Race|Trans|Retest/i.test(W.phase)||['deload','taper'].includes(W.load),lt=easyWk?r15(Math.min(c,s.longT||s.durationMin)*Math.min(.65,W.fr||.65)):s.longT||s.durationMin;
+      if(io[d]==='i'&&x.h&&!x.t&&TIN[s.kind]){const r=pickRide(TIN[s.kind],lvl,{},{maxMin:Math.max(45,c)});if(r)Object.assign(s,rideSession(r,s.date),{id:s.id})}
+      if(x.l)tSteadyTo(s,Math.min(c,Math.max(45,lt)));
+      else if(!x.h)tSteadyTo(s,Math.min(want,s.bf==='recovery'?60:240));
+      else if(!x.t){if(s.durationMin>c){const r=pickRide([s.kind],lvl,{},{maxMin:c})||pickRide([s.kind,'tempo','sweetspot','threshold','vo2short'],'b',{},{maxMin:c});if(r)Object.assign(s,rideSession(r,s.date),{id:s.id});else Object.assign(s,enduranceRide(c,s.date,{title:'Endurance'}),{id:s.id})}
+        if(s.kind!=='endurance')tExtend(s,Math.min(want,180)-s.durationMin)}
+      s.indoor=io[d]==='i'}
+    delete s.longT;return s});
+  /* strength: a day with no ride first, otherwise with an easy ride; never on the rest day or right before a race */
+  const all=[...R,...ev],on=d=>all.find(s=>di(s)===d),first=Math.min(...all.map(di)),got=[];
+  const spots=[1,2,3,4,5,6,0].filter(d=>d!==rest0&&!raceD.includes(d)&&!raceD.includes(d+1)&&!(W.week===1&&d<first)&&!(on(d)&&on(d).long)).sort((a,b)=>(on(a)?tHardRide(on(a))?2:1:0)-(on(b)?tHardRide(on(b))?2:1:0));
+  G.forEach(g=>{const d=spots.find(d=>!got.some(x=>Math.abs(x-d)<2))??spots.find(d=>!got.includes(d));if(d==null)return;got.push(d);g.date=day(d);all.push(g)});
+  for(let i=0;i<7;i++)if(!all.some(s=>di(s)===i)){const r=S0.find(s=>s.type==='rest'&&!s.used)||rest(day(i));r.used=1;r.date=day(i);if(!r.id)r.id=rid();r.objective='No riding or gym. Recovery is part of the plan.';all.push(r)}
+  all.forEach(s=>{delete s.used;delete s.original;s.week=W.week});all.sort((a,b)=>a.date.localeCompare(b.date)||(a.type==='ride'?-1:1));all.forEach(s=>{s.original=snapshotOf(s)});
+  W.sessions=all}
+function tFitPlan(P,cfg){
+  if(!P||!P.weeks)return P;const A=tAvail(cfg),need=A||tRest(cfg)!==0;
+  P.weeks.forEach(W=>{if(need&&W.sessions.some(s=>s.type==='ride'))tFitWeek(W,cfg);W.sessions.forEach(s=>delete s.longT);delete W.fr;delete W.lvl});
+  Object.assign(P.meta,{restDay:tRest(cfg)},A?{avail:A,io:(cfg.io||[]).slice(0,7)}:{});
+  if(A){const mx=Math.max(...A),need2=tEventMin(cfg,P.meta.level||'m');if(TDIST.includes(cfg.goal)&&need2&&mx<need2*.6)(P.meta.planNotes||(P.meta.planNotes=[])).push(`${tr('Your longest day is')} ${fmtMin(mx)}, ${tr('and the event takes about')} ${fmtMin(need2)}. ${tr('One longer day at the weekend would help')}`)}
+  if(A&&P.weeks.some(W=>W.sessions.some(s=>s.type==='ride'&&(s.test||/test/i.test(s.title))&&s.durationMin>A[dowIdx(s.date)]&&A[dowIdx(s.date)]>0)))(P.meta.planNotes||(P.meta.planNotes=[])).push(tr('The test takes about 35 minutes, a little longer than you set for that day'));
+  return P}
 
 /* ================= Tarmo: a season of races (A, B and C) =================
    Each block counts back from the next A race: race week, a taper week before it (with race week, about 10–13 days
@@ -13818,6 +13870,20 @@ function addRunTilesHTML(d){return rideTilesHTML(d)}
 
 /* ================= Tarmo: plan builder and set-up ================= */
 /* four plain choices first, then the exact goal */
+/* time for each day: minutes for Monday to Sunday, and where. It starts from the weekly hours and riding days already chosen */
+function dayAv(b){if(Array.isArray(b.av)&&b.av.length===7)return b.av;const H=(+b.hours||6)*60,D=Math.max(3,Math.min(6,+b.days||4)),L=+b.longDay===5?5:6,o=L===5?6:5,A=[0,0,0,0,0,0,0],on=TDAYS(D,L,o),wd=on.filter(i=>i<5),we=on.includes(o);
+  A[L]=Math.max(60,Math.round(H*(we?.36:.45)/30)*30);if(we)A[o]=Math.max(30,Math.round(H*.22/30)*30);const l=(H-A[L]-A[o])/wd.length;wd.forEach(i=>A[i]=Math.max(30,Math.round(l/30)*30));return b.av=A}
+const dayIo=b=>b.io&&b.io.length===7?b.io:(b.io=['o','o','o','o','o','o','o']);
+const IO_IC={o:'<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1.300 1.300M14.200 14.200l1.300 1.300M4.500 15.500l1.300-1.300M14.200 5.800l1.300-1.300"/>',i:'<path d="M3 9l7-6 7 6v8H3zM8 17v-5h4v5"/>'};
+const ioSvg=k=>`<svg class="ioic" viewBox="0 0 20 20" aria-hidden="true">${IO_IC[k]}</svg>`;
+const hmS=v=>v?v<60?`${v} min`:v%60?`${Math.floor(v/60)} h ${v%60}`:`${v/60} h`:tr('No ride');
+function dayTimeHTML(b){const A=dayAv(b),io=dayIo(b),r=+b.rest||0,L=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],T=A.reduce((x,v,i)=>x+(i===r?0:v),0);
+  return `<div class="dayt" id="dayT">${DOWS.map((d,i)=>`<div class="dayr"><b>${tr(d)}</b>${i===r?`<span class="mut dayrest">${tr('Rest day')}</span>`:`<span class="wbstep" role="group" aria-label="${esc(tr(L[i]))}"><button type="button" data-act="dayMin" data-i="${i}" data-d="-30" aria-label="${tr('Less time')}, ${esc(tr(L[i]))}"${A[i]<=0?' disabled':''}>−</button><b class="${A[i]?'':'mut'}">${hmS(A[i])}</b><button type="button" data-act="dayMin" data-i="${i}" data-d="30" aria-label="${tr('More time')}, ${esc(tr(L[i]))}"${A[i]>=480?' disabled':''}>+</button></span>${A[i]?`<span class="dayio">${['o','i'].map(k=>`<button type="button" data-act="dayIo" data-i="${i}" data-v="${k}" class="${io[i]===k?'on':''}" aria-pressed="${io[i]===k}" aria-label="${tr(k==='o'?'Outdoors':'Indoor trainer')}, ${esc(tr(L[i]))}">${ioSvg(k)}</button>`).join('')}</span>`:''}`}</div>`).join('')}
+   <div class="daytot"><span>${tr('Your week')}</span><b class="num">${hmS(T)}</b></div><div class="daykey"><span>${ioSvg('o')}${tr('Outdoors')}</span><span>${ioSvg('i')}${tr('Indoor trainer')}</span></div></div>`}
+function dayPaint(){S.bpPreview=null;S.bpTouched=1;const pv=$('#bpPrev');if(pv)pv.innerHTML='';const x=$('#dayT');if(x)x.outerHTML=dayTimeHTML(S.bp);const A=dayAv(S.bp),r=+S.bp.rest||0;S.bp.hours=Math.max(3,Math.round(A.reduce((q,v,i)=>q+(i===r?0:v),0)/60));const h=$('#tbLvHint');if(h)h.innerHTML=tLevelHint()}
+Object.assign(ACT,{dayMin:el=>{const i=+el.dataset.i,d=+el.dataset.d,A=dayAv(S.bp).slice();A[i]=Math.max(0,Math.min(480,A[i]+d));S.bp.av=A;dayPaint();const n=document.querySelector(`#dayT [data-act=dayMin][data-i="${i}"][data-d="${d}"]`);if(n&&!n.disabled)n.focus({preventScroll:true})},
+  dayIo:el=>{const i=+el.dataset.i,L=dayIo(S.bp).slice();L[i]=el.dataset.v;S.bp.io=L;dayPaint()}});
+document.addEventListener('change',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.bp;if((k==='dayT'||k==='rest')&&S.bp){if(k==='dayT'){S.bp.dayT=+t.value;if(+t.value)dayAv(S.bp)}const y=scrollY,f=$('#bpFields');if(f){f.innerHTML=builderFields();scrollTo(0,y)}}});
 const TBKIND=[['event','An event','One date to train for',['sportive','roadrace','crit','tt','hillclimb','gravel','cx','audax','multiday']],['season','A season','All year, several races',['rseason']],['fit','Fitness','Get fitter, no event',['ftp','fitness','winterbase']],['start','Start or return','First 100 km, or after a break',['first100','recovery']]];
 const TBKIND_OF=g=>TGYM.includes(g)?'gym':(TBKIND.find(x=>x[3].includes(g))||TBKIND[0])[0];
 const TGOAL_S={sportive:'Sportive',roadrace:'Road race',crit:'Criterium',tt:'Time trial',hillclimb:'Hill climb',gravel:'Gravel',cx:'Cyclo-cross',audax:'Audax',multiday:'Multi-day',ftp:'Raise my FTP',fitness:'General fitness',winterbase:'Winter base',first100:'First 100 km',recovery:'Recovery',gstrength:'Strength',gpower:'Power and jumps',gmob:'Mobility',gcore:'Core and stability'};
@@ -13827,13 +13893,14 @@ function bpDefaults(){return tbDefaults()}
 function builderFields(){
   const b=S.bp||(S.bp=tbDefaults()), sel=(k,opts)=>`<select id="tb_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(bv(k))===String(v)?'selected':''}>${esc(tr(l))}</option>`).join('')}</select>`;
   const bv=k=>k==='strength'?strV:k==='evKm'?(b.evKm||(b.goal==='first100'?100:'')):b[k];
-  const seg=(k,lab,opts,hint)=>`<div class="fld"><span class="bplab" id="bpl_${k}">${tr(lab)}</span><div class="bpseg${opts.some(o=>String(tr(o[1])).length>10)?' sm':''}" role="radiogroup" aria-labelledby="bpl_${k}">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(bv(k))===String(v)}" class="${String(bv(k))===String(v)?'on':''}" data-act="bpSeg" data-k="${k}" data-v="${esc(String(v))}">${esc(tr(l))}</button>`).join('')}</div>${sel(k,opts).replace('<select ','<select hidden tabindex="-1" aria-hidden="true" ')}${hint!=null?`<span class="hint">${hint}</span>`:''}</div>`;
+  const seg=(k,lab,opts,hint)=>`<div class="fld"><span class="bplab" id="bpl_${k}">${tr(lab)}</span><div class="bpseg${opts.length>6?' seven':''}${opts.some(o=>String(tr(o[1])).length>10)?' sm':''}" role="radiogroup" aria-labelledby="bpl_${k}">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(bv(k))===String(v)}" class="${String(bv(k))===String(v)?'on':''}" data-act="bpSeg" data-k="${k}" data-v="${esc(String(v))}">${esc(tr(l))}</button>`).join('')}</div>${sel(k,opts).replace('<select ','<select hidden tabindex="-1" aria-hidden="true" ')}${hint!=null?`<span class="hint">${hint}</span>`:''}</div>`;
   const card=(h,body,st)=>`<section class="bpcard"${st?` data-s="${st}"`:''}>${h&&!TB_STEPS.includes(h)?`<p class="bpch">${tr(h)}</p>`:''}${body}</section>`;
   const fill=cs=>{const have=new Set([...cs.join('').matchAll(/data-s="(\d)"/g)].map(m=>m[1]));return cs.join('')+[1,2,3,4].filter(i=>!have.has(String(i))).map(i=>card('',`<p class="small mut" style="margin:0">${tr('Nothing to choose here for this plan.')}</p>`,i)).join('')};
   if(!b.injury)b.injury='none';
   const opt=l=>`${tr(l)} <span class="mut">(${tr('optional')})</span>`;
   if(b.gdays==null||b.gdays==='')b.gdays=2;if(!b.place)b.place='gym';
   const lvNow=b.level||tLevelNow().l, strV=tStrDefault(b,lvNow);
+  const HOPT=[3,4,5,6,7,8,9,10,12,14,...(lvNow==='e'||+b.hours>14?[16,18,20,22,25]:[])];if(!HOPT.includes(+b.hours))b.hours=HOPT.slice().sort((x,y)=>Math.abs(x-b.hours)-Math.abs(y-b.hours))[0]||6;
   const R=rider();
   const gk=TBKIND_OF(b.goal),goal=card('Goal',`<div class="bpk"><span class="bplab">${tr('What are you training for?')}</span><div class="bpk4" role="radiogroup" aria-label="${esc(tr('What are you training for?'))}">${TBKIND.map(([k,l,h])=>`<button type="button" role="radio" aria-checked="${gk===k}" class="${gk===k?'on':''}" data-act="tbKind" data-v="${k}"><b>${tr(l)}</b><small>${tr(h)}</small></button>`).join('')}</div>
    ${(TBKIND.find(x=>x[0]===gk)||[,,,[]])[3].length>1||gk==='gym'?`<div class="chips">${(gk==='gym'?TGYM:TBKIND.find(x=>x[0]===gk)[3]).map(k=>`<button type="button" class="chipc${b.goal===k?' on':''}" aria-pressed="${b.goal===k}" data-act="tbGoal" data-v="${k}">${esc(tr(TGOAL_S[k]||TGOAL_L[k]))}</button>`).join('')}</div>`:''}
@@ -13850,18 +13917,23 @@ function builderFields(){
     :TDIST.includes(b.goal)?`<div class="bppair">${num('evKm',tr('Distance (km)'),1000,b.goal==='audax'?'e.g. 200':'e.g. 120')}${num('evClimb',tr('Climbing (m)'),15000,'e.g. 1500')}</div><p class="hint" id="tbEvHint">${tEvHint(b)}</p>`:'';
   const ev=b.goal==='rseason'?card('Races',raceRowsHTML(b),1):!TEVG.includes(b.goal)?card('Plan length',len,1):card('Event',`${dist}<div class="fld"><label for="tb_event">${opt('Event date')}</label><input id="tb_event" type="date" data-bp="event" value="${esc(b.event||'')}" min="${addDays(today(),14)}"><span class="hint">${tr('Leave blank for a plan of a set length.')}</span></div>
    ${b.event?`<div class="fld"><label for="tb_eventName">${opt('Event name')}</label><input id="tb_eventName" data-bp="eventName" value="${esc(b.eventName||'')}" maxlength="60"></div>`:len}`,1);
-  const week=card('Your riding',`<div class="bppair"><div class="fld"><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',[3,4,5,6,7,8,9,10,12,14].map(h=>[h,`${h} hours`]))}</div><div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['','Set it for me'],['b','Beginner'],['m','Intermediate'],['e','Advanced']])}</div></div><p class="hint" id="tbLvHint" style="margin:-4px 0 0">${tLevelHint()}</p>
+  const week=card('Your riding',`<div class="${b.dayT?'':'bppair'}"><div class="fld" ${b.dayT?'hidden':''}><label for="tb_hours">${tr('Hours a week')}</label>${sel('hours',HOPT.map(h=>[h,`${h} hours`]))}</div><div class="fld"><label for="tb_level">${tr('Level')}</label>${sel('level',[['','Set it for me'],['b','Beginner'],['m','Intermediate'],['e','Advanced']])}</div></div><p class="hint" id="tbLvHint" style="margin:-4px 0 0">${tLevelHint()}</p>
    ${b.goal==='recovery'?'':`<div class="fld"><label for="tb_longNow">${tr('Longest ride in the last month')}</label>${sel('longNow',[['',tr('Not sure')],[45,'45 min'],[60,'1 hour'],[90,'1 h 30 min'],[120,'2 hours'],[150,'2 h 30 min'],[180,'3 hours'],[240,'4 hours'],[300,'5 hours or more']])}<span class="hint">${tr('Your long ride starts from here and grows a little each week.')}</span></div>`}
-   ${seg('days','Riding days a week',[[3,'3'],[4,'4'],[5,'5'],[6,'6']])}`,2);
+   ${b.dayT?'':seg('days','Riding days a week',[[3,'3'],[4,'4'],[5,'5'],[6,'6']])}
+   ${b.goal==='recovery'?'':seg('rest','Rest day',DOWS.map((d,i)=>[i,d]),tr('Nothing goes on this day, not even strength.'))}
+   ${b.goal==='recovery'?'':seg('dayT','Does your time change from day to day?',[[0,'No'],[1,'Yes, set each day']],b.dayT?tr('These hours replace the weekly total.'):tr('Choose Yes to set your own hours for each day, indoors or outdoors.'))+(b.dayT?dayTimeHTML(b):'')}`,2);
   const inj=card('Injuries',`${seg('injury','Any injuries or niggles in the last 3 months?',[['none','None'],['minor','Minor'],['ongoing','Ongoing']],b.injury==='ongoing'?tr('No sprints, standing starts or big-gear work in the first third of the plan. See a physio if it hurts to ride.'):b.injury==='minor'?tr('Knee or hip: no big-gear work in the first third of the plan. Back or neck: worth checking your bike fit.'):'&nbsp;')}
    ${b.injury&&b.injury!=='none'?`<div class="chips">${TINJ_AREAS.map(a=>`<label class="chipc"><input type="checkbox" data-bpinj="${a}" ${(b.injAreas||[]).includes(a)?'checked':''}> ${tr(a)}</label>`).join('')}</div>`:''}`,2);
-  const days=card('Your week',`${seg('longDay','Long ride on',[[5,'Saturday'],[6,'Sunday']])}${start}`,4);
+  const days=card('Your week',`${b.dayT?`<p class="small mut">${tr('Your long ride goes on the day you have most time.')}</p>`:seg('longDay','Long ride on',[[5,'Saturday'],[6,'Sunday']],+b.rest===+b.longDay?tr('That’s your rest day, so the long ride moves to the other weekend day.'):null)}${start}`,4);
   const gym=card('Your sessions',seg('strength','Strength sessions',[[0,'None'],[1,'1 a week'],[2,'2 a week']],`${+strV===2?tr('Two a week to start, then one as the harder riding begins.')+' ':''}${lvNow==='b'?tr('Optional. Short core and hip sessions, no heavy weights.'):tr('Heavy lifting helps power late in long rides.')}`),3);
   return `<div class="bpcards">${fill([goal1,ev,week,inj,gym,days])}</div>`;
 }
 function readBuilder(){
   const b=S.bp||tbDefaults(), errs=[], g=k=>{const el=$('#tb_'+k);return el?el.value:b[k]};
-  const cfg={sport:'ride',goal:g('goal')||'fitness',event:g('event')||'',eventName:(g('eventName')||'').trim(),weeks:+g('weeks')||12,hours:+g('hours')||6,days:+g('days')||4,longDay:+g('longDay')||6,level:g('level')||'',strength:0,longNow:+g('longNow')||'',evKm:+g('evKm')||'',evClimb:+g('evClimb')||'',start:g('start')||nextMonday(),gdays:+g('gdays')||2,place:g('place')||'gym'};
+  const cfg={sport:'ride',goal:g('goal')||'fitness',event:g('event')||'',eventName:(g('eventName')||'').trim(),weeks:+g('weeks')||12,hours:+g('hours')||6,days:+g('days')||4,longDay:+g('longDay')||6,restDay:+(g('rest')??0)||0,level:g('level')||'',strength:0,longNow:+g('longNow')||'',evKm:+g('evKm')||'',evClimb:+g('evClimb')||'',start:g('start')||nextMonday(),gdays:+g('gdays')||2,place:g('place')||'gym'};
+  if(cfg.restDay>=5&&cfg.longDay===cfg.restDay)cfg.longDay=cfg.restDay===5?6:5;
+  if(+b.dayT&&cfg.goal!=='recovery'&&!TGYM.includes(cfg.goal)){const A=dayAv(b).map((v,i)=>i===cfg.restDay?0:v),n=A.filter(v=>v>0).length,w=[5,6].filter(i=>i!==cfg.restDay).sort((x,y)=>A[y]-A[x])[0];
+    if(n<3)errs.push(tr('Set some time on at least three days.'));cfg.avail=A;cfg.io=dayIo(b);cfg.hours=Math.round(A.reduce((x,y)=>x+y,0)/6)/10;cfg.days=Math.min(6,Math.max(3,n));cfg.longDay=w}
   /* an event date or distance left over from another goal doesn't carry across */
   if(!TEVG.includes(cfg.goal)){cfg.event='';cfg.eventName=''}
   if(cfg.goal==='first100'&&!cfg.evKm)cfg.evKm=100;if(cfg.goal!=='tt'&&!TDIST.includes(cfg.goal))cfg.evKm='';if(!TDIST.includes(cfg.goal)||cfg.goal==='first100')cfg.evClimb='';
@@ -13921,7 +13993,7 @@ function tCorePlan(cfg){const N=6,pid='p'+rid(),days=cfg.days===3?[0,2,4]:[1,4],
 function previewHTML(plan,cfg){
   if(!cfg||cfg.sport!=='ride')return previewHTML_P(plan,cfg);
   const W=plan.weeks,m=plan.meta,N=W.length,H=W.map(tpvMin),ride=H.some(v=>v>0),val=ride?H:W.map(w=>w.sessions.filter(s=>s.type!=='rest').length),mx=Math.max(1,...val),end=addDays(m.startDate,N*7-1),wt=W.map(tpvKind);
-  const long=Math.max(0,...W.flatMap(w=>w.sessions).filter(s=>s.type==='ride'&&s.kind!=='event').map(s=>+s.durationMin||0));S.pv={weeks:W,w:1,ride:1};
+  const long=Math.max(0,...W.flatMap(w=>w.sessions).filter(s=>s.type==='ride'&&s.kind!=='event').map(s=>+s.durationMin||0));S.pv={weeks:W,w:1,ride:1,io:!!m.avail};
   const ph=[];W.forEach(w=>{let q=String(w.phase||'').replace(/^Race week$/,'Taper');if(/^deload$/i.test(q)&&ph.length)q=ph[ph.length-1].p;if(ph.length&&ph[ph.length-1].p===q)ph[ph.length-1].n++;else ph.push({p:q,n:1})});
   const st=(l,v)=>`<div><p class="lbl">${tr(l)}</p><div class="num">${v}</div></div>`,cls=p=>'ts-'+String(p).toLowerCase().replace(/\W+/g,''),every=N>30?4:N>16?2:1;
   const gap=(()=>{const n=W.filter(w=>!/Deload|Taper|Race|Transition/.test(w.phase)),av=n.reduce((a,w)=>a+tpvMin(w),0)/Math.max(1,n.length)/60;return ride&&m.hours&&Math.abs(av-m.hours)/m.hours>0.2?`<p>${tr('Normal weeks come out at about')} ${Math.round(av*10)/10} ${tr('hours, not')} ${m.hours}. ${av<m.hours?tr('More riding days would let the plan reach your hours.'):tr('The shortest useful rides add up to more than that; fewer riding days would bring it down.')}</p>`:''})();
@@ -13942,7 +14014,7 @@ const tpvMin=w=>w.sessions.reduce((a,s)=>a+(s.type==='ride'?+s.durationMin||0:0)
 const tpvKind=w=>/race/i.test(w.phase)||w.sessions.some(s=>s.kind==='event')?'race':/taper/i.test(w.phase)||w.load==='taper'?'tp':/deload|recover|transition/i.test(w.phase)||w.load==='deload'?'lt':'n';
 function pvWeekHTML(){const X=S.pv;if(!X||!X.ride)return pvWeekHTML_P();const W=X.weeks[X.w-1],N=X.weeks.length,L=W.sessions.filter(s=>s.type!=='rest').sort((a,b)=>a.date.localeCompare(b.date)||order(a)-order(b)),t=tpvMin(W);
   return `<div class="pvwk"><div class="pvwh"><button type="button" class="pvar" data-act="pvWeek" data-w="${X.w-1}" ${X.w<=1?'disabled':''} aria-label="${esc(tr('Week before'))}">‹</button><b>${tr('Week')} ${X.w}<span class="mut"> · ${esc(tr(W.phase||''))}</span></b><span class="mut">${t?fmtMin(t):`${L.length} ${tr('sessions')}`}</span><button type="button" class="pvar" data-act="pvWeek" data-w="${X.w+1}" ${X.w>=N?'disabled':''} aria-label="${esc(tr('Week after'))}">›</button></div>
-   ${L.map(s=>`<div class="pvrow"><span class="pvd">${esc(DOWS[dowIdx(s.date)])}</span><i class="${dotCls(s)}"></i><span class="pvt">${esc(s.title)}</span><span class="mut">${s.durationMin?fmtMin(s.durationMin):''}</span></div>`).join('')}</div>`}
+   ${L.map(s=>`<div class="pvrow"><span class="pvd">${esc(DOWS[dowIdx(s.date)])}</span><i class="${dotCls(s)}"></i><span class="pvt">${esc(s.title)}</span><span class="mut pvio">${s.durationMin?fmtMin(s.durationMin):''}${s.type==='ride'&&s.kind!=='event'&&X.io?ioSvg(s.indoor?'i':'o'):''}</span></div>`).join('')}</div>`}
 const TB_STEPS=['Your goal','Your riding','Your sessions','Your week'];
 function vBuilder(){
   if(!S.bp){S.bp=tbDefaults();if(S.bpMode==='replace'&&hasPlan())S.bp.start=nextMonday()}
