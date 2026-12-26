@@ -1,7 +1,7 @@
 # Tarmo by Passo
 
 Cycling training app built from the same codebase as Passo: Passo's source plus a cycling layer.
-Riders sign in with the same account as Passo; Tarmo keeps its own data (paths under `tarmo/users/<uid>`).
+Riders sign in with the same account as Passo; Tarmo keeps its own data (paths under `data/users/<uid>/tarmo`).
 
 ## Deploy
 1. Create a new GitHub repository (for example `tarmo`) and upload everything in this zip.
