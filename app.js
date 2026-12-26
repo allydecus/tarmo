@@ -2599,14 +2599,15 @@ function streamOf(j,type){
 /* typical values come from your own steady runs over the last three months, so each number is judged against you, not a textbook */
 function strideBase(r){const R=runReviews().filter(x=>x.id!==r.id&&x.date<r.date&&x.date>=addDays(r.date,-90)&&x.an?.sm&&!(repsOf(x)?.list?.length>=3));
   const md=k=>{const a=R.map(x=>x.an.sm[k]).filter(v=>v!=null).sort((p,q)=>p-q);return a.length>=3?a[Math.floor(a.length/2)]:null};return {gct:md('gct'),step:md('step'),vo:md('vo'),vr:md('vr'),cad:md('cad'),pw:md('pw'),n:R.length}}
-function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=(v,b,unit,lowGood,dp)=>v==null?'':b==null?'':(()=>{const d=Math.round((v-b)*(dp?10**dp:1))/(dp?10**dp:1);if(!d)return `<small>${tr('as usual')}</small>`;return `<small class="${lowGood!=null&&(d<0)===lowGood?'okc':''}">${d>0?'+':''}${d}${unit} ${tr('vs usual')}</small>`})();
-  const an=r.an;
-  const tiles=[['st',tr('Stride length'),m.step!=null?m.step.toFixed(2):null,'m',cmp(m.step,B.step,' m',false,2)],['c',tr('Cadence'),m.cad,'spm',cmp(m.cad,B.cad,'',false)],['gc',tr('Ground contact time'),m.gct,'ms',cmp(m.gct,B.gct,' ms',true)],['vo',tr('Vertical oscillation'),m.vo,'cm',cmp(m.vo,B.vo,' cm',true,1)],['vr',tr('Vertical ratio'),m.vr,'%',cmp(m.vr,B.vr,'%',true,1)],['pw',tr('Power'),m.pw,'W',cmp(m.pw,B.pw,' W',null)]].filter(x=>x[2]!=null);
+const STC_CMP=(v,b,unit,lowGood,dp)=>v==null?'':b==null?'':(()=>{const d=Math.round((v-b)*(dp?10**dp:1))/(dp?10**dp:1);if(!d)return `<small>${tr('as usual')}</small>`;return `<small class="${lowGood!=null&&(d<0)===lowGood?'okc':''}">${d>0?'+':''}${d}${unit} ${tr('vs usual')}</small>`})();
+function strideTiles(r,cmp){const m=r.an.sm, B=strideBase(r);cmp=cmp||STC_CMP;return [['st',tr('Stride length'),m.step!=null?m.step.toFixed(2):null,'m',cmp(m.step,B.step,' m',false,2)],['c',tr('Cadence'),m.cad,'spm',cmp(m.cad,B.cad,'',false)],['gc',tr('Ground contact time'),m.gct,'ms',cmp(m.gct,B.gct,' ms',true)],['vo',tr('Vertical oscillation'),m.vo,'cm',cmp(m.vo,B.vo,' cm',true,1)],['vr',tr('Vertical ratio'),m.vr,'%',cmp(m.vr,B.vr,'%',true,1)],['pw',tr('Power'),m.pw,'W',cmp(m.pw,B.pw,' W',null)]].filter(x=>x[2]!=null)}
+function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=STC_CMP;
+  const an=r.an, tiles=strideTiles(r,cmp);
   const lines=['st','c','gc','pw'].filter(k=>an[k]&&an[k].some(v=>v!=null));
   const notes=[];if(m.gctD!=null&&Math.abs(m.gctD)>=8)notes.push(m.gctD>0?tr(`Your ground contact rose by ${m.gctD} ms in the second half. That’s normal as you tire; the smaller the rise, the better you’re holding your form.`):tr(`Your ground contact got ${-m.gctD} ms shorter in the second half, so you were still running light at the end.`));
   if(m.stepD!=null&&Math.abs(m.stepD)>=0.05)notes.push(m.stepD<0?tr(`Your steps shortened by ${Math.round(-m.stepD*100)} cm in the second half.`):tr(`Your steps lengthened by ${Math.round(m.stepD*100)} cm in the second half.`));
   return `<div class="panel stack small"><p class="lbl">${an.pw&&an.pw.some(v=>v!=null)?tr('Stride metrics and power'):tr('Stride metrics')}</p>${(()=>{const G=an.tm?tiles.filter(x=>lines.includes(x[0])):[], rest=tiles.filter(x=>!G.includes(x));
-      return `${G.length?`<div class="stc-wrap chartx" data-title="${esc(tr('Stride metrics'))}" data-rid="${esc(r.id)}">${G.map(x=>strideChart(r,x)).join('')}</div>`:''}
+      return `${G.length?`<div class="stc-wrap">${G.map(x=>strideChart(r,x)).join('')}</div>`:''}
       ${rest.length?`<div class="stgrid">${rest.map(([k,l,v,u,c])=>`<div class="stt"><span class="small mut">${l}</span><span class="num">${v}<small>${u}</small></span>${c}</div>`).join('')}</div>`:''}
       ${G.length?`<button type="button" class="btn sm" data-act="stkShow" data-rid="${esc(r.id)}" data-k="${lines.join(',')}">${tr('See them together with pace and heart rate')}</button>`:''}`})()}
     ${notes.length?`<p class="small">${notes.join(' ')}</p>`:''}${det('smHow',tr('What these mean'),`<div class="stack small"><p>${tr('Stride length is how far you travel with each step. Ground contact time is how long each foot is on the ground; shorter usually means more economical running. Vertical oscillation is how much you bounce, and vertical ratio is bounce compared with step length; lower is usually better. Running power, if your watch or footpod records it, is the work you’re putting in, so it rises on hills and into the wind even when pace drops. Each number is compared with your own steady runs over the last three months. Each graph shows how it changed from start to finish; the dashed line is your average for the run.')}</p>${m.dyn?'':`<p>${tr('Your watch didn’t record ground contact or bounce for this run, so only step length (worked out from your speed and cadence) is shown. Many Garmin and Coros watches record them, some with a chest strap or footpod.')}</p>`}</div>`,false)}</div>`}
@@ -2620,13 +2621,35 @@ function strideChart(r,[k,l,v,u,c]){const an=r.an, ser=an[k], W=640,H=104,pl=40,
   S.stc=S.stc||{}; const D=S.stc[r.id]=S.stc[r.id]&&S.stc[r.id].tm===an.tm?S.stc[r.id]:{tm:an.tm,x:an.x,W,pl,pr,T0,T1,rows:{}}; D.rows[k]={v:ser,lo,hi,top,RH,fmt,u:k==='c'?' spm':' '+u};
   const step=[300,600,900,1200,1800,3600].find(x=>(T1-T0)/x<=7)||3600, ticks=[];for(let t=Math.ceil(T0/step)*step;t<=T1;t+=step)ticks.push(`<text x="${sx(t).toFixed(1)}" y="${H-4}" text-anchor="middle" class="ct">${Math.round(t/60)}′</text>`);
   const line=pts.map(q=>sx(q[0]).toFixed(1)+','+sy(q[1]).toFixed(1)).join(' ');
-  return `<div class="stc"><div class="stc-h"><span class="small stc-n"><i class="ln" style="background:${col}"></i>${esc(l)}</span><span class="num">${v}<small>${u}</small></span>
+  return `<div class="stc chartx" data-title="${esc(l)}" data-rid="${esc(r.id)}" data-k="${k}"><div class="stc-h"><span class="small stc-n"><i class="ln" style="background:${col}"></i>${esc(l)}</span><span class="num">${v}<small>${u}</small></span>
     <span class="stc-r mono small mut" id="stcr_${esc(r.id)}_${k}">${tr('Average')} ${esc(String(fmt(avg)))}${esc(D.rows[k].u)}</span><span class="stc-c">${c||''}</span></div>
     <svg class="stcg" viewBox="0 0 ${W} ${H}" data-rid="${esc(r.id)}" data-k="${k}" role="img" aria-label="${esc(l)}"><text x="${pl-6}" y="${top+8}" text-anchor="end" class="ct">${esc(String(fmt(hi)))}</text><text x="${pl-6}" y="${top+RH}" text-anchor="end" class="ct">${esc(String(fmt(lo)))}</text><line x1="${pl}" x2="${W-pr}" y1="${top+RH}" y2="${top+RH}" class="cg"/><line x1="${pl}" x2="${W-pr}" y1="${sy(avg).toFixed(1)}" y2="${sy(avg).toFixed(1)}" class="stc-avg"/><polyline points="${line}" fill="none" style="stroke:${col}" stroke-width="2" stroke-linejoin="round"/>${ticks.join('')}<line class="stkx" x1="-10" x2="-10" y1="${top}" y2="${top+RH}"/><circle r="4" class="stkdot" style="fill:${col}" cx="-10" cy="-10"/><rect x="${pl}" y="0" width="${W-pl-pr}" height="${H}" fill="transparent"/></svg></div>`}
-function stcAt(rid,t){const D=(S.stc||{})[rid]; if(!D)return; t=Math.max(D.T0,Math.min(D.T1,t)); let i=0;for(let j=1;j<D.tm.length;j++)if(Math.abs(D.tm[j]-t)<Math.abs(D.tm[i]-t))i=j;
-  const x=D.pl+(D.tm[i]-D.T0)/((D.T1-D.T0)||1)*(D.W-D.pl-D.pr);
+/* one stride chart on its own full page: big value where your finger is, a tall chart, time or distance along the bottom, lowest / average / highest */
+function stcFullHTML(r,[k,l,v,u,c],mode){const an=r.an, ser=an[k], col=STC_COL[k], byD=mode==='d'&&an.x&&an.x.length===an.tm.length, A=byD?an.x:an.tm, rid=r.id+'~f';
+  const pts=A.map((t,i)=>[t,ser[i]]).filter(q=>q[1]!=null&&q[0]!=null); if(pts.length<10)return strideChart(r,[k,l,v,u,c]);
+  const side=innerWidth>innerHeight, pxW=Math.max(260,Math.min(innerWidth-32,1400)), avail=side?innerHeight-150:innerHeight-360, W=640, pl=Math.round(46*640/Math.max(260,Math.min(innerWidth-32,1400))),pr=10,top=10,bot=Math.round(22*640/Math.max(260,Math.min(innerWidth-32,1400))), H=Math.round(Math.max(170,Math.min(1200,avail*W/pxW))), RH=H-top-bot, fs=(12.5*W/pxW).toFixed(1);
+  const raw=pts.map(q=>q[1]), vals=[...raw].sort((a,b)=>a-b); let lo=vals[Math.floor(vals.length*0.02)],hi=vals[Math.ceil(vals.length*0.98)-1]; if(hi-lo<STC_SPAN[k]){const m=(hi+lo)/2;lo=m-STC_SPAN[k]/2;hi=m+STC_SPAN[k]/2}
+  const pad=(hi-lo)*0.08;lo-=pad;hi+=pad; const T0=A[0]||0,T1=A[A.length-1]||1, sx=t=>pl+(t-T0)/((T1-T0)||1)*(W-pl-pr), sy=q=>top+RH-(Math.min(hi,Math.max(lo,q))-lo)/((hi-lo)||1)*RH;
+  const fmt=k==='st'?(x=>(+x).toFixed(2)):(x=>Math.round(x)), uu=k==='c'?' spm':' '+u, avg=raw.reduce((a,b)=>a+b,0)/raw.length;
+  S.stc=S.stc||{}; S.stc[rid]={tm:an.tm,x:an.x,ax:A,W,pl,pr,T0,T1,full:true,rows:{[k]:{v:ser,lo,hi,top,RH,fmt,u:uu}}};
+  const grid=[0,.25,.5,.75,1].map(f=>{const y=top+RH*f,val=hi-(hi-lo)*f;return `<line x1="${pl}" x2="${W-pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="cg"/>${f%.5===0?`<text x="${pl-6}" y="${(y+4).toFixed(1)}" text-anchor="end" class="ct">${esc(String(fmt(val)))}</text>`:''}`}).join('');
+  const span=T1-T0, step=byD?([0.5,1,2,5,10].find(x=>span/x<=6)||10):([300,600,900,1200,1800,3600].find(x=>span/x<=6)||3600), ticks=[];
+  for(let t=Math.ceil(T0/step)*step;t<=T1+1e-9;t+=step)ticks.push(`<text x="${sx(t).toFixed(1)}" y="${H-6}" text-anchor="middle" class="ct">${byD?esc(String(+t.toFixed(1)))+' km':Math.round(t/60)+'′'}</text>`);
+  const line=pts.map(q=>sx(q[0]).toFixed(1)+','+sy(q[1]).toFixed(1)).join(' ');
+  return `<div class="stc stcf chartx" data-title="${esc(l)}" data-rid="${esc(r.id)}" data-k="${k}">
+    <p class="lbl" id="stcfl_${esc(rid)}">${tr('Run average')}</p><div class="stcf-v"><span class="num" id="stcfv_${esc(rid)}">${esc(String(fmt(avg)))}<small>${esc(uu)}</small></span></div>
+    <p class="small mut stcf-s">${c?c.replace(/<\/?small[^>]*>/g,''):''}</p>
+    <div class="seg stcf-m" role="group" aria-label="${esc(tr('Along the bottom'))}"><button type="button" data-act="stcMode" data-m="t" aria-pressed="${!byD}">${tr('Time')}</button><button type="button" data-act="stcMode" data-m="d" aria-pressed="${byD}"${an.x&&an.x.length===an.tm.length?'':' disabled'}>${tr('Distance')}</button></div>
+    <svg class="stcg" viewBox="0 0 ${W} ${H}" data-rid="${esc(rid)}" data-k="${k}" role="img" aria-label="${esc(l)}" style="--stcfs:${fs}px">${grid}<line x1="${pl}" x2="${W-pr}" y1="${sy(avg).toFixed(1)}" y2="${sy(avg).toFixed(1)}" class="stc-avg"/><polyline points="${line}" fill="none" style="stroke:${col}" stroke-width="${(2.4*W/pxW).toFixed(1)}" stroke-linejoin="round"/>${ticks.join('')}<line class="stkx" x1="-10" x2="-10" y1="${top}" y2="${top+RH}"/><circle r="${(5*W/pxW).toFixed(1)}" class="stkdot" style="fill:${col}" cx="-10" cy="-10"/><rect x="${pl}" y="0" width="${W-pl-pr}" height="${H}" fill="transparent"/></svg>
+    <div class="stcf-st"><div><b>${esc(String(fmt(vals[0])))}${esc(uu)}</b><span>${tr('Lowest')}</span></div><div><b>${esc(String(fmt(avg)))}${esc(uu)}</b><span>${tr('Average')}</span></div><div><b>${esc(String(fmt(vals[vals.length-1])))}${esc(uu)}</b><span>${tr('Highest')}</span></div></div>
+    <p class="small mut stcf-n">${tr('Drag across the chart to read any point. Turn your phone sideways for a wider view.')}</p></div>`}
+function stcSwap(el,full){if(!el||!el.classList.contains('stc'))return el;const r=S.reviews.find(x=>x.id===el.dataset.rid);if(!r||!r.an)return el;const tile=strideTiles(r).find(t=>t[0]===el.dataset.k);if(!tile)return el;
+  const t=document.createElement('div');t.innerHTML=full?stcFullHTML(r,tile,S.stcMode||'t'):strideChart(r,tile);const nw=t.firstElementChild;if(!nw)return el;el.replaceWith(nw);return nw}
+function stcAt(rid,t){const D=(S.stc||{})[rid]; if(!D)return; const A=D.ax||D.tm; t=Math.max(D.T0,Math.min(D.T1,t)); let i=0;for(let j=1;j<A.length;j++)if(A[j]!=null&&Math.abs(A[j]-t)<Math.abs(A[i]-t))i=j;
+  const x=D.pl+(A[i]-D.T0)/((D.T1-D.T0)||1)*(D.W-D.pl-D.pr);
   document.querySelectorAll(`svg.stcg[data-rid="${rid}"]`).forEach(svg=>{const R=D.rows[svg.dataset.k]; if(!R)return; const ln=svg.querySelector('.stkx'),dot=svg.querySelector('.stkdot'),v=R.v[i];ln.setAttribute('x1',x);ln.setAttribute('x2',x);
     if(v==null)dot.setAttribute('cx',-10);else{dot.setAttribute('cx',x);dot.setAttribute('cy',R.top+R.RH-(Math.min(R.hi,Math.max(R.lo,v))-R.lo)/((R.hi-R.lo)||1)*R.RH)}
+    if(D.full){const fv=document.getElementById('stcfv_'+rid),fl=document.getElementById('stcfl_'+rid);if(fv)fv.innerHTML=v!=null?`${esc(String(R.fmt(v)))}<small>${esc(R.u)}</small>`:'–';if(fl)fl.textContent=`${tr('At')} ${mmss(D.tm[i])} · ${fmtKm(Math.round(D.x[i]*100)/100)} km`;return}
     const out=document.getElementById(`stcr_${rid}_${svg.dataset.k}`); if(out)out.innerHTML=`<strong>${v!=null?esc(String(R.fmt(v)))+esc(R.u):'–'}</strong> ${tr('at')} ${mmss(D.tm[i])} · ${fmtKm(Math.round(D.x[i]*100)/100)} km`})}
 function stcPointer(e){const svg=e.target.closest&&e.target.closest('svg.stcg');if(!svg)return;const D=(S.stc||{})[svg.dataset.rid];if(!D)return;const b=svg.getBoundingClientRect(),fx=(e.clientX-b.left)/b.width*D.W;stcAt(svg.dataset.rid,D.T0+(fx-D.pl)/(D.W-D.pl-D.pr)*(D.T1-D.T0))}
 document.addEventListener('pointermove',stcPointer);document.addEventListener('pointerdown',stcPointer);
@@ -4953,7 +4976,7 @@ async function submitPersonal(form){
   try{await save(S.refs.profile,NP0);closeSheet();toast('Profile saved')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='Save'}
 }
-function profGo(r,h){S.anRestored=1;S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Personal bests'?'best':'fit';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
+function profGo(r,h){if(r==='analytics'&&h==='Personal bests')h='';S.anRestored=1;S.gearTarget=h||null;if(r==='settings')S.setFrom='';if(r==='settings')S.setPage=SET_OF[h]||null;if(r==='analytics')S.anTab=h==='Race predictor'?'fit':'best';if(route()===r)render();else location.hash='#'+r;if(!h)window.scrollTo(0,0)}
 
 
 /* ================= heart rate for a session ================= */
@@ -5127,13 +5150,13 @@ function cxDecorate(){document.querySelectorAll('.chartx:not([data-cxd])').forEa
 function stkSwap(el,full){if(!el||!el.classList.contains('stkwrap'))return el;const r=S.reviews.find(x=>x.id===el.dataset.rid);if(!r)return el;const t=document.createElement('div');t.innerHTML=stackHTML(r,runReport(r),full);const nw=t.firstElementChild;if(!full)nw.dataset.cxd='';el.replaceWith(nw);return nw}
 function cxOpen(el,auto){if(!el||S.cx)return;const ph=document.createElement('div');ph.className='cxph';ph.style.height=el.offsetHeight+'px';el.replaceWith(ph);
   const o=document.createElement('div');o.id='cxfull';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
-  o.innerHTML=`<div class="cxbar"><strong>${esc(el.dataset.title||'')}</strong><button class="btn sm" data-act="cxClose">${tr('Close')}</button></div>`;o.appendChild(el);document.body.appendChild(o);S.stkAvail=0;el=stkSwap(el,true);if(el.classList.contains('stkwrap')&&innerWidth>innerHeight){const g=el.querySelector('svg.stk');if(g){S.stkAvail=innerHeight-g.getBoundingClientRect().top-30;S.stkAvailW=g.getBoundingClientRect().width;el=stkSwap(el,true)}}el.classList.add('cxon');document.body.classList.add('cxlock');S.cx={el,ph,auto:!!auto};requestAnimationFrame(()=>{try{cxAxes(el,true)}catch(e){}});
+  o.innerHTML=`<div class="cxbar"><strong>${esc(el.dataset.title||'')}</strong><button class="btn sm" data-act="cxClose">${tr('Close')}</button></div>`;o.appendChild(el);document.body.appendChild(o);S.stkAvail=0;el=stkSwap(el,true);el=stcSwap(el,true);if(el.classList.contains('stkwrap')){const g=el.querySelector('svg.stk');if(g){S.stkAvail=innerHeight-g.getBoundingClientRect().top-30;S.stkAvailW=g.getBoundingClientRect().width;el=stkSwap(el,true)}}el.classList.add('cxon');document.body.classList.add('cxlock');S.cx={el,ph,auto:!!auto};requestAnimationFrame(()=>{try{cxAxes(el,true)}catch(e){}});
   try{const m=el.querySelector('svg.runmap[data-rid]');if(m){mapFit(m,true);setTimeout(()=>mapAt(m.dataset.rid,0),50)}}catch(e){}}
 /* a map is drawn 640×400; full screen on a phone is tall, so redraw it to the box's shape so the whole route fits */
 function mapFit(m,full){const k=m.dataset.rid,rt=S.mapRoute?.[k];if(!rt)return;const box=m.closest('.mapwrap')||m.parentElement;let h=400;
   if(full){const bw=box.clientWidth||innerWidth,bh=Math.max(220,innerHeight-170);h=Math.round(Math.max(120,Math.min(1400,640*bh/bw)))}
   const t=document.createElement('div');t.innerHTML=mapSVG(rt,{scrub:k,w:640,h});const n=t.firstElementChild;if(n)m.replaceWith(n)}
-function cxClose(){const c=S.cx;if(!c)return;S.cx=null;try{cxAxes(c.el,false)}catch(e){}try{const m=c.el.querySelector('svg.runmap[data-rid]');if(m)mapFit(m,false)}catch(e){}c.el.classList.remove('cxon');let el=c.el;if(c.ph.isConnected){c.ph.replaceWith(el);el=stkSwap(el,false);if(el.classList.contains('stkwrap')){delete el.dataset.cxd;cxDecorate()}}document.getElementById('cxfull')?.remove();document.body.classList.remove('cxlock')}
+function cxClose(){const c=S.cx;if(!c)return;S.cx=null;try{cxAxes(c.el,false)}catch(e){}try{const m=c.el.querySelector('svg.runmap[data-rid]');if(m)mapFit(m,false)}catch(e){}c.el.classList.remove('cxon');let el=c.el;if(c.ph.isConnected){c.ph.replaceWith(el);el=stkSwap(el,false);el=stcSwap(el,false);if(el.classList.contains('stkwrap')){delete el.dataset.cxd;cxDecorate()}}document.getElementById('cxfull')?.remove();document.body.classList.remove('cxlock')}
 (()=>{try{new MutationObserver(()=>cxDecorate()).observe(document.documentElement,{childList:true,subtree:true});
   const mq=matchMedia('(orientation: landscape) and (max-height: 520px)');
   const on=e=>{if(e.matches&&!S.cx){const vh=innerHeight,c=[...document.querySelectorAll('.chartx')].filter(x=>!x.closest('#cxfull')).map(x=>{const r=x.getBoundingClientRect();return {x,v:Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,0))}}).filter(o=>o.v>60).sort((a,b)=>b.v-a.v)[0];if(c)cxOpen(c.x,true)}else if(!e.matches&&S.cx&&S.cx.auto)cxClose()};
@@ -5365,7 +5388,7 @@ function homeWeek(){
 }
 function vHome(){
   if(S.briefId)return vToday();
-  return `<div class="stack">${homeHead()}${nextPlanCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${cycleTodayHTML()}${timeOffTodayHTML()}${raceWeekHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${todayHabitsHTML()}${vToday()}${yearCardTodayHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}${homeWeek()}</div>`;
+  return `<div class="stack">${homeHead()}${nextPlanCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${cycleTodayHTML()}${timeOffTodayHTML()}${raceWeekHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${vToday()}${yearCardTodayHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}${homeWeek()}</div>`;
 }
 const YOU_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 function navAvatar(){
@@ -6169,8 +6192,8 @@ function stackHTML(r,R,full){
   if(!rows.length)return '';
   const wide=full&&innerWidth>innerHeight, W=wide?1000:640,
     /* sideways: size the rows so the whole chart fits the screen height without scrolling */
-    fitH=wide?Math.max(120,(S.stkAvail||innerHeight-(all.length>1?200:140))*W/Math.max(300,S.stkAvailW||innerWidth-40)):0,
-    RH=wide?Math.max(18,Math.floor((fitH-24+10)/rows.length-10)):full?Math.max(56,Math.round(420/Math.max(1,rows.length))):62,G=10,pl=40,pr=8,top=4,bot=20,H=top+rows.length*(RH+G)-G+bot, T0=an.tm[0], T1=an.tm[an.tm.length-1]||1, sx=t=>pl+(t-T0)/((T1-T0)||1)*(W-pl-pr);
+    fitH=(wide||(full&&S.stkAvail))?Math.max(120,(S.stkAvail||innerHeight-(all.length>1?200:140))*W/Math.max(300,S.stkAvailW||innerWidth-40)):0,
+    RH=fitH?Math.max(18,Math.floor((fitH-24+10)/rows.length-10)):full?Math.max(56,Math.round(420/Math.max(1,rows.length))):62,G=10,pl=40,pr=8,top=4,bot=20,H=top+rows.length*(RH+G)-G+bot, T0=an.tm[0], T1=an.tm[an.tm.length-1]||1, sx=t=>pl+(t-T0)/((T1-T0)||1)*(W-pl-pr);
   S.stk[r.id]={tm:an.tm,x:an.x,rows:rows.map(x=>({k:x[0],v:x[2],fmt:x[3],u:x[4]})),W,pl,pr,T0,T1};
   const bands=(R&&R.R?R.R.list:[]).map(x=>`<rect x="${sx(x.t).toFixed(1)}" y="${top}" width="${Math.max(1.5,sx(x.t1)-sx(x.t)).toFixed(1)}" height="${H-top-bot}" class="stkband"/>`).join('');
   const body=rows.map(([k,l,v,fmt,u,col,inv,minSpan],ri)=>{const y0=top+ri*(RH+G), pts=an.tm.map((t,i)=>[t,v[i]]).filter(q=>q[1]!=null);
@@ -10351,15 +10374,70 @@ function niggleHTML(){
 /* ================= athlete profile: best efforts at each distance, age-graded against world standards and scored 1 to 10 =================
    Age grading compares a time with the world standard for your age and gender (WMA method). The usual reading is 60% local, 70% regional,
    80% national and 90% world class. Tarmo maps that onto 1 (novice) to 10 (world class). Standards are open world-record level; age factors
-   are a smooth approximation of the WMA tables. */
-const AG_STD={male:{400:43.0,800:101.0,1000:132,1609:223,3000:440,5000:769,10000:1584,15000:2440,16093:2660,21098:3450,42195:7235},
-  female:{400:47.6,800:113.3,1000:149,1609:247.6,3000:486,5000:834,10000:1741,15000:2730,16093:2950,21098:3772,42195:7796}};
+   come from the official 2025 road tables for 3K and longer, and a smooth approximation below that. */
+const AG_STD={male:{400:43.0,800:101.0,1000:132,1609:223,3000:440,5000:769,10000:1584,15000:2440,16093:2660,21098:3451,42195:7235},
+  female:{400:47.6,800:113.3,1000:149,1609:247.6,3000:486,5000:834,10000:1726,15000:2730,16093:2950,21098:3772,42195:7796}};
+/* official 2025 road age-grading factors (Alan Jones, USATF MLDR, public domain): ages 5 to 100, 5K, 10K, half and marathon */
+const AG25={"m":{"5000":{"oc":769,"f":[0.608,0.6664,0.72,0.7688,0.8128,0.852,0.8864,0.916,0.9408,0.9608,0.976,0.9864,0.9944,0.9995,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9999,0.9988,0.9965,0.993,0.9883,0.9824,0.9755,0.9685,0.9615,0.9545,0.9475,0.9405,0.9335,0.9265,0.9195,0.9125,0.9055,0.8985,0.8915,0.8845,0.8775,0.8705,0.8635,0.8565,0.8495,0.8425,0.8355,0.8285,0.8215,0.8145,0.8075,0.8005,0.7935,0.7865,0.7795,0.7725,0.7655,0.7585,0.7514,0.7436,0.7353,0.7264,0.7169,0.7068,0.696,0.6847,0.6728,0.6603,0.6472,0.6334,0.6191,0.6042,0.5887,0.5726,0.5558,0.5385,0.5206,0.5021,0.483,0.4632,0.4429,0.422,0.4005,0.3784,0.3556,0.3323,0.3084,0.2839,0.2588,0.233,0.2067]},"10000":{"oc":1584,"f":[0.5073,0.5678,0.6243,0.6768,0.7253,0.7698,0.8103,0.8468,0.8793,0.9078,0.9323,0.9528,0.9693,0.9818,0.9903,0.9968,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9996,0.9985,0.9967,0.9942,0.9909,0.9869,0.9822,0.9767,0.9705,0.9636,0.9561,0.9486,0.9411,0.9336,0.9261,0.9186,0.9111,0.9036,0.8961,0.8886,0.8811,0.8736,0.8661,0.8586,0.8511,0.8436,0.8361,0.8286,0.8211,0.8136,0.8061,0.7986,0.7911,0.7836,0.7761,0.7686,0.7611,0.7536,0.7461,0.7386,0.7308,0.7223,0.7131,0.7033,0.6928,0.6816,0.6697,0.6572,0.644,0.6301,0.6156,0.6004,0.5845,0.568,0.5508,0.5329,0.5143,0.4951,0.4752,0.4546,0.4334,0.4115,0.3889,0.3657,0.3418,0.3172,0.2919,0.266,0.2394,0.2121]},"21098":{"oc":3451,"f":[0.4621,0.5364,0.605,0.6678,0.7248,0.7762,0.8218,0.8616,0.8957,0.9241,0.9467,0.9636,0.975,0.985,0.995,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9996,0.9982,0.996,0.9928,0.9888,0.9839,0.9781,0.9714,0.9638,0.956,0.9483,0.9405,0.9327,0.9249,0.9171,0.9094,0.9016,0.8938,0.886,0.8782,0.8705,0.8627,0.8549,0.8471,0.8393,0.8316,0.8238,0.816,0.8082,0.8004,0.7927,0.7849,0.7771,0.7693,0.7615,0.7538,0.746,0.7382,0.7304,0.7223,0.7135,0.704,0.6938,0.683,0.6715,0.6593,0.6464,0.6328,0.6185,0.6036,0.588,0.5717,0.5547,0.537,0.5186,0.4996,0.4799,0.4595,0.4384,0.4167,0.3942,0.3711,0.3473,0.3228,0.2976,0.2718,0.2452,0.218,0.1901]},"42195":{"oc":7235,"f":[0.4414,0.508,0.5702,0.6279,0.6812,0.7301,0.7745,0.8145,0.85,0.8811,0.9078,0.93,0.95,0.968,0.982,0.992,0.998,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9999,0.9979,0.9934,0.9865,0.9783,0.9701,0.9619,0.9537,0.9455,0.9373,0.9291,0.9209,0.9127,0.9045,0.8963,0.8881,0.8799,0.8717,0.8635,0.8553,0.8471,0.8389,0.8307,0.8225,0.8143,0.8061,0.7979,0.7897,0.7815,0.7733,0.7651,0.7569,0.7487,0.7405,0.7323,0.7241,0.7155,0.7063,0.6963,0.6857,0.6743,0.6623,0.6495,0.6361,0.6219,0.6071,0.5915,0.5753,0.5583,0.5407,0.5223,0.5033,0.4835,0.4631,0.4419,0.4201,0.3975,0.3743,0.3503,0.3257,0.3003,0.2743,0.2475,0.2201,0.1919]}},"f":{"5000":{"oc":834,"f":[0.6903,0.7222,0.7527,0.7816,0.8091,0.8351,0.8596,0.8827,0.9042,0.9243,0.9433,0.9622,0.9811,0.9953,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9997,0.999,0.9977,0.9959,0.9936,0.9908,0.9875,0.9836,0.9793,0.9744,0.9691,0.9632,0.9568,0.9499,0.9425,0.9346,0.9262,0.9172,0.9078,0.898,0.8883,0.8786,0.8689,0.8592,0.8495,0.8398,0.8301,0.8204,0.8107,0.8009,0.7912,0.7815,0.7718,0.7621,0.7524,0.7427,0.733,0.7233,0.7136,0.7038,0.6941,0.6844,0.6747,0.665,0.6553,0.6456,0.6359,0.6262,0.6165,0.6067,0.597,0.5868,0.5758,0.564,0.5515,0.5382,0.5242,0.5094,0.4938,0.4775,0.4604,0.4426,0.424,0.4046,0.3845,0.3636,0.3419,0.3195,0.2964,0.2725,0.2478,0.2223,0.1961,0.1692]},"10000":{"oc":1726,"f":[0.685,0.7183,0.7498,0.7794,0.8072,0.8333,0.8574,0.8798,0.9004,0.9191,0.936,0.952,0.968,0.982,0.992,0.998,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9998,0.9991,0.998,0.9964,0.9944,0.992,0.9891,0.9857,0.9819,0.9777,0.973,0.9679,0.9623,0.9563,0.9499,0.9429,0.9356,0.9278,0.9195,0.9109,0.9017,0.8921,0.8822,0.8723,0.8623,0.8524,0.8425,0.8325,0.8226,0.8126,0.8027,0.7928,0.7828,0.7729,0.7629,0.753,0.7431,0.7331,0.7232,0.7132,0.7033,0.6934,0.6834,0.6735,0.6635,0.6536,0.6437,0.6337,0.6234,0.6123,0.6005,0.5879,0.5745,0.5604,0.5455,0.5299,0.5135,0.4963,0.4784,0.4597,0.4403,0.4201,0.3991,0.3774,0.3549,0.3317,0.3077,0.2829,0.2574,0.2311,0.2041,0.1763,0.1477]},"21098":{"oc":3772,"f":[0.608,0.6474,0.6847,0.72,0.7533,0.7845,0.8137,0.8408,0.8659,0.889,0.91,0.93,0.95,0.968,0.982,0.992,0.998,1.0,1.0,1.0,1.0,1.0,1.0,0.9998,0.9991,0.9979,0.9962,0.9941,0.9915,0.9884,0.9849,0.9809,0.9764,0.9714,0.966,0.9601,0.9537,0.9468,0.9395,0.9317,0.9234,0.9147,0.9055,0.8958,0.8856,0.8753,0.8649,0.8546,0.8442,0.8339,0.8235,0.8132,0.8028,0.7925,0.7821,0.7718,0.7614,0.7511,0.7407,0.7304,0.72,0.7097,0.6993,0.689,0.6786,0.6683,0.6579,0.6476,0.6372,0.6269,0.6165,0.6059,0.5945,0.5822,0.5692,0.5554,0.5407,0.5253,0.5091,0.4921,0.4742,0.4556,0.4362,0.4159,0.3949,0.3731,0.3504,0.327,0.3028,0.2778,0.2519,0.2253,0.1979,0.1696,0.1406,0.1108]},"42195":{"oc":7796,"f":[0.5405,0.5874,0.6311,0.6718,0.7093,0.7438,0.7751,0.8034,0.8285,0.8506,0.8695,0.8869,0.9043,0.9217,0.9391,0.9553,0.9689,0.9801,0.9888,0.995,0.9988,1.0,1.0,0.9998,0.9992,0.9983,0.997,0.9953,0.9932,0.9907,0.9879,0.9847,0.9811,0.9771,0.9727,0.968,0.9629,0.9574,0.9515,0.9453,0.9386,0.9316,0.9242,0.9165,0.9083,0.8998,0.8909,0.8816,0.872,0.8619,0.8515,0.8407,0.8297,0.8186,0.8076,0.7965,0.7854,0.7744,0.7633,0.7523,0.7412,0.7301,0.7191,0.708,0.697,0.6859,0.6748,0.6638,0.6527,0.6413,0.629,0.6159,0.6021,0.5874,0.572,0.5557,0.5386,0.5208,0.5021,0.4827,0.4624,0.4413,0.4195,0.3968,0.3734,0.3491,0.324,0.2982,0.2715,0.2441,0.2158,0.1867,0.1569,0.1262,0.0948,0.0625]}}};
+const agKey=D=>D<=7500?5000:D<=15500?10000:D<=30000?21098:42195;
+function agFac(sex,D,age){if(!age)return 1;const t=AG25[sex==='female'?'f':'m'][agKey(D)].f;return t[Math.max(0,Math.min(95,age-5))]}
 function agStd(sex,D){const t=AG_STD[sex];if(t[D])return t[D];const ks=Object.keys(t).map(Number).sort((a,b)=>Math.abs(a-D)-Math.abs(b-D)),k=ks[0];return t[k]*Math.pow(D/k,1.06)}
 function ageFactor(a){if(!a||a<=30)return 1;const x=a-30;return Math.max(0.45,1-0.0052*x-0.00009*x*x)}
-function agPct(D,sec,sex,age){if(!sec)return null;const std=s=>agStd(s,D)/ageFactor(age);const st=sex==='male'||sex==='female'?std(sex):(std('male')+std('female'))/2;return st/sec*100}
+function agPct(D,sec,sex,age){if(!sec)return null;const std=s=>agStd(s,D)*(D>=3000?1/agFac(s,D,age):1/ageFactor(age));const st=sex==='male'||sex==='female'?std(sex):(std('male')+std('female'))/2;return st/sec*100}
 function agScore(p){if(p==null)return null;const P=[[30,1],[40,2],[45,3],[50,4],[55,5],[60,6],[70,7],[80,8],[87,9],[93,10]];if(p<=30)return 1;if(p>=93)return 10;
   for(let i=0;i<P.length-1;i++){const [a,x]=P[i],[b,y]=P[i+1];if(p<=b)return Math.round((x+(p-a)/(b-a)*(y-x))*10)/10}return 10}
 const agClass=p=>p>=90?'World class':p>=80?'National class':p>=70?'Regional class':p>=60?'Local class':'Club runner';
+/* ================= fitness profile: threshold pace, plan paces, next targets and breakthroughs ================= */
+/* the pace you could hold for about an hour, from your best recent effort (same source as the race predictor) */
+function thrPace(){const p=racePredict(42);if(!p)return null;const e=p.src,base=p.base;
+  const D=e.d*Math.pow(3600/base,1/1.06);return {pace:Math.round(3600/(D/1000)),src:e}}
+const AG_LEV=[[0,'Club runner'],[60,'Local class'],[70,'Regional class'],[80,'National class'],[90,'World class']];
+/* where a time sits on the age-grade scale, and the time that reaches the next level */
+function agLevelHTML(D,sec,label,sex,age){
+  const pc=agPct(D,sec,sex,age);if(pc==null)return '';const i=AG_LEV.filter(l=>pc>=l[0]).length-1,nx=AG_LEV[i+1];
+  const need=nx?Math.round(agStd(sex==='female'?'female':'male',D)/(D>=3000?agFac(sex,D,age):ageFactor(age))/(nx[0]/100)):null;
+  return `<div class="aglev"><p class="lbl">${tr('Level')} · ${esc(tr(label))} ${fmtClock(sec)} · ${pc.toFixed(1)}%</p>
+    <div class="levbar">${AG_LEV.map((l,j)=>`<i class="${j<i?'on':j===i?'me':''}"></i>`).join('')}</div>
+    <div class="levl">${AG_LEV.map(l=>`<span>${esc(tr(l[1]).replace(' class',''))}</span>`).join('')}</div>
+    ${need?`<p class="small" style="margin-top:6px"><b>${fmtClock(need)}</b> ${tr('reaches')} ${esc(tr(nx[1]))} (${nx[0]}%).</p>`:''}</div>`;
+}
+function nextTargets(){
+  const p=racePredict(42);if(!p)return [];const from=addDays(today(),-365),E=pbEfforts().filter(e=>!e.profile&&e.date>=from);
+  return p.out.map(o=>{const b=E.filter(e=>e.d===o.D).sort((x,y)=>x.sec-y.sec)[0];if(!b)return null;const gap=b.sec-o.sec;return {l:o.l,D:o.D,best:b.sec,likely:o.sec,gap,pc:gap/o.sec}}).filter(Boolean).sort((a,b)=>b.pc-a.pc);
+}
+function fitProfileHTML(){
+  if(isTarmo())return '';const T=thrPace(),N=nextTargets(),P=planMeta().paces||{},ps=k=>P[k]&&P[k][0]?`${P[k][0]}–${P[k][1]}`:'';
+  const zones=hasPlan()&&P.thr&&P.thr[0]?[['Easy',ps('easy'),'var(--x-easy)'],['Steady',ps('steady'),'var(--chrome)'],['Threshold',ps('thr'),'var(--x-hard)'],['Interval',ps('int'),'var(--x-hard)']].filter(z=>z[1]):[];
+  const thrPlan=P.thr&&P.thr[0]?(parseClock(P.thr[0])+parseClock(P.thr[1]))/2:null, off=T&&thrPlan?(thrPlan-T.pace)/thrPlan:0;
+  if(!T&&!zones.length)return '';
+  const lbl=d=>(PB_DIST.find(x=>x[0]===d)||[0,fmtKm(d/1000)+' km'])[1];
+  return `<div class="section"><div class="hd"><h3>${tr('Your fitness')}</h3></div><div class="grid g2 fitgrid">
+    ${T?`<div class="panel stack small"><p class="lbl">${tr('Threshold pace')}</p><div class="num" style="font-size:40px">${fmtClock(T.pace)}<small>/km</small></div>
+      <p class="small mut">${tr('About the pace you could hold for an hour, from your')} ${esc(tr(lbl(T.src.d)))} ${tr('of')} ${fmtClock(T.src.sec)}${T.src.date?` ${tr('on')} ${esc(fmtDate(T.src.date,{day:'numeric',month:'short'}))}`:''}.</p></div>`:''}
+    ${zones.length?`<div class="panel stack small"><p class="lbl">${tr('Your plan’s paces')}</p><div class="zrows">${zones.map(z=>`<div><span><i style="background:${z[2]}"></i>${tr(z[0])}</span><b class="mono">${esc(z[1])}</b></div>`).join('')}</div>
+      ${Math.abs(off)>=0.03?`<p class="small">${tr('Your recent runs suggest a threshold of about')} ${fmtClock(T.pace)}/km, ${off>0?tr('quicker than your plan uses.'):tr('slower than your plan uses.')}</p><button class="btn sm" data-act="paceUpdate">${tr('Update my paces')}</button>`:''}</div>`:''}
+    </div>
+    ${N.length?`<div class="panel stack small" style="margin-top:12px"><p class="lbl">${tr('Next targets')}</p><p class="small mut" style="margin:0">${tr('Distances where your best of the last 12 months lags what your fitness suggests now.')}</p>
+      <div class="tglist">${N.slice(0,3).map(t=>`<div><span><b>${esc(tr(t.l))}</b><small>${tr('Best')} ${fmtClock(t.best)} · ${tr('likely')} ${fmtClock(t.likely)}</small></span><span class="gap">${t.pc>0.01?(t.gap<60?Math.round(t.gap)+' s':fmtClock(Math.round(t.gap)))+' '+tr('to gain'):tr('on target')}</span></div>`).join('')}</div></div>`:''}
+  </div>`;
+}
+/* a breakthrough: a new 12-month best that beat what your other efforts predicted, shown on Today for a week */
+function runBreakthrough(){
+  if(isTarmo())return null;const from=addDays(today(),-7),yr=addDays(today(),-365),E=pbEfforts().filter(e=>!e.profile&&[5000,10000,21098,42195].includes(e.d));
+  for(const e of E.filter(e=>e.date>=from).sort((a,b)=>b.date.localeCompare(a.date))){
+    if(E.some(x=>x.d===e.d&&x.date>=yr&&x.rid!==e.rid&&x.sec<=e.sec))continue;
+    const others=predEfforts(90).filter(x=>x.rid!==e.rid&&x.date<=e.date);if(!others.length)continue;
+    const exp=Math.min(...others.map(x=>riegel(x.flat||x.sec,x.d,e.d))),gain=Math.round(exp-e.sec);
+    let gone=false;try{gone=!!localStorage.getItem('tarmo-bt-'+e.rid+'-'+e.d)}catch(x){}
+    if(gain>=5&&!gone)return {e,gain}}
+  return null;
+}
+function breakthroughHTML(){
+  const b=runBreakthrough();if(!b)return '';const lbl=(PB_DIST.find(x=>x[0]===b.e.d)||[0,''])[1];
+  return `<div class="panel stack small btcard"><div class="row" style="justify-content:space-between;align-items:center"><p class="lbl">${tr('Breakthrough')}</p><button class="x" data-act="btHide" data-id="${esc(b.e.rid)}" data-d="${b.e.d}" aria-label="${esc(tr('Hide'))}">×</button></div>
+    <h3>${tr('New')} ${esc(tr(lbl))} ${tr('best')}: ${fmtClock(b.e.sec)}</h3><p class="small">${b.gain} s ${tr('quicker than your fitness suggested.')}</p>
+    <div class="row"><button class="btn sm" data-act="btShare" data-id="${esc(b.e.rid)}" data-d="${b.e.d}">${tr('Share')}</button></div></div>`;
+}
 function athleteProfile(){
   const pi=pInfo(), sex=pi.gender, age=pi.birthday?Math.floor(diffDays(pi.birthday,today())/365.25):null;
   const axes=isMi()?[[805,'½ mile'],[1609,'1 mile'],[3219,'2 mile'],[16093,'10 mile'],[21098,'Half'],[42195,'Marathon']]:[[400,'400 m'],[805,'800 m'],[1000,'1K'],[3000,'3K'],[5000,'5K'],[10000,'10K'],[21098,'Half'],[42195,'Marathon']];
@@ -10386,6 +10464,7 @@ function profileRadarHTML(){
   return `<div class="section"><div class="hd"><h3>${tr('Performance profile')}</h3><span class="small mut">${tr('Last 12 months')}</span></div>
     <div class="panel stack chartx" data-title="${esc(tr('Performance profile'))}"><p class="lbl">${tr('Age-graded')}${who&&grp?` · ${who} ${grp}`:''}</p><svg viewBox="0 0 340 310" class="radar" role="img" aria-label="${esc(tr('Performance profile'))}">${rings}${spokes}${poly}${dots}${labels}</svg>
     <p><strong>${tr('Strongest at')} ${esc(tr(top.label))}: ${top.score.toFixed(1)} ${tr('out of 10')}.</strong>${low!==top?` ${tr('The most room to improve is at')} <strong>${esc(tr(low.label))}</strong> (${low.score.toFixed(1)}).`:''} ${tr(kind)}</p>
+    ${(()=>{const r=got.filter(a=>[5000,10000,21098,42195].includes(a.D)&&a.sec).sort((a,b)=>b.score-a.score)[0];return r&&!P.missing?agLevelHTML(r.D,r.sec,r.label,P.sex,P.age):''})()}
     ${det('aprof',tr('Your times and how the scores work'),`<div class="scroll"><table class="t"><thead><tr><th>${tr('Distance')}</th><th>${tr('Best')}</th><th>${tr('Score')}</th><th>${tr('Age grade')}</th></tr></thead><tbody>${A.map(a=>`<tr><td>${esc(tr(a.label))}</td><td class="n mono">${a.sec?fmtClock(a.sec):'–'}</td><td class="n"><strong>${a.score!=null?a.score.toFixed(1):'–'}</strong></td><td class="small">${a.pct!=null?`${Math.round(a.pct)}%`:tr('No effort yet')}</td></tr>`).join('')}</tbody></table></div>
     <div class="stack small" style="margin-top:8px"><p>${tr('Each best effort is age-graded: compared with the world-best time for your age and gender, as a percentage. Tarmo turns that percentage into a score from 1 to 10, so you can compare your distances with each other and see how they change.')}</p><p>${tr('Best efforts from training runs are usually slower than you could race, so a score can rise as soon as you race that distance. GPS can be a little out over 400 m and 800 m.')}</p>${P.missing?`<p><strong>${tr('Add your birthday and gender in You → Personal information for an accurate score.')}</strong></p>`:''}</div>`)}</div></div>`;
 }
@@ -10735,7 +10814,7 @@ function vAnalytics_P(){
   const sel=(k,opts)=>`<select data-an="${k}" aria-label="${k==='period'?'Time period':'Workout type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
   const TABS=[['log','Summary'],['year','Year'],['fit','Fitness'],['best','PBs'],['effort','Intensity'],['rec','Recovery']], tab=TABS.some(x=>x[0]===S.anTab)?S.anTab:'log';
   const tabBar=`<div class="antabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="anTab" data-v="${k}" aria-selected="${k===tab}">${tr(l)}</button>`).join('')}</div>`;
-  const P={year:()=>yearHTML(),fit:()=>`${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><p class="small mut" style="margin:-4px 0 8px">${tr('When fatigue sits well above fitness, ease off for a day or two.')}</p><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div></div>${moreChartsHTML()}${predictorHTML()}`,
+  const P={year:()=>yearHTML(),fit:()=>`${fitProfileHTML()}${insightsHTML(true)}<div class="section"><div class="hd"><h3>Training load</h3></div><p class="small mut" style="margin:-4px 0 8px">${tr('When fatigue sits well above fitness, ease off for a day or two.')}</p><div class="chartx" data-title="${esc(tr('Training load'))}">${pmcHTML(false)}</div></div>${moreChartsHTML()}${predictorHTML()}`,
    best:()=>`${pbHTML()}${profileRadarHTML()}`,
    effort:()=>`${effortMixHTML()}${EFF}`,
    rec:()=>`<div class="section"><div class="hd"><h3>${tr('Recovery')}</h3></div><div class="stack">${recoveryHTML()}</div></div>${niggleHTML()}${WELL}`,
@@ -12056,7 +12135,7 @@ const ACT={
   coEdit:el=>openCoachEdit(el.dataset.id||null,el.dataset.w?+el.dataset.w:null),coWB:()=>coachWB(),
   coWBBack:()=>{const E=S.coEdit;if(E)openCoachEdit(E.id,E.week)},
   coWBSave:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}coachEditSubmit('save',R.x)},coRest:()=>coachEditSubmit('rest'),coRemove:async()=>{if(await confirmBox(tr('Remove this session from their plan?'),tr('Remove'),'danger'))coachEditSubmit('remove')},
-  shRun:el=>openHist(el.dataset.id),stkTog:el=>stkToggle(el),stkShow:el=>{const k=el.dataset.k.split(',').filter(x=>x!=='c');try{localStorage.setItem('tarmo-stk',JSON.stringify(['p','h',...k.length?k:['c']]))}catch(e){}const w=[...document.querySelectorAll('.stkwrap')].find(x=>x.dataset.rid===el.dataset.rid);if(w)cxOpen(w)},coSeen:el=>{try{localStorage.setItem('tarmo-coachseen',el.dataset.at)}catch(e){}render()},
+  shRun:el=>openHist(el.dataset.id),stkTog:el=>stkToggle(el),stcMode:el=>{S.stcMode=el.dataset.m;const c=S.cx;if(c&&c.el.classList.contains('stc')){c.el=stcSwap(c.el,true);c.el.classList.add('cxon')}},stkShow:el=>{const k=el.dataset.k.split(',').filter(x=>x!=='c');try{localStorage.setItem('tarmo-stk',JSON.stringify(['p','h',...k.length?k:['c']]))}catch(e){}const w=[...document.querySelectorAll('.stkwrap')].find(x=>x.dataset.rid===el.dataset.rid);if(w)cxOpen(w)},coSeen:el=>{try{localStorage.setItem('tarmo-coachseen',el.dataset.at)}catch(e){}render()},
   shNote:el=>openShNote(el.dataset.run||null,el.dataset.w?+el.dataset.w:null),
   shNoteDel:async el=>{if(!(await confirmBox(tr('Delete this note?'),tr('Delete'),'danger')))return;await SB.rpc('coach_note_delete',{p_token:S.shTok,p_id:el.dataset.id});S.cnShared=(S.cnShared||[]).filter(n=>n.id!==el.dataset.id);S.sharedDraw&&S.sharedDraw()},
   cxOpen:el=>cxOpen(el.closest('.chartx')),cxClose:()=>cxClose(),
@@ -12076,6 +12155,8 @@ const ACT={
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsView:async el=>{S.open.rpSplits=true;await setRaceField(el.dataset.id,'courseView',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsHilly:el=>crsHilly(el.dataset.id,el.dataset.on==='1'),
+  btHide:el=>{try{localStorage.setItem('tarmo-bt-'+el.dataset.id+'-'+el.dataset.d,'1')}catch(e){}render()},
+  btShare:el=>{const b=runBreakthrough();if(!b)return;const lbl=(PB_DIST.find(x=>x[0]===b.e.d)||[0,''])[1];openShare({kicker:tr('Breakthrough'),title:`${tr('New')} ${tr(lbl)} ${tr('best')}`,big:[fmtClock(b.e.sec),''],stats:[[tr('Pace'),fmtClock(Math.round(b.e.sec/(b.e.d/1000))),'/km'],[tr('Quicker than expected'),b.gain+' s','']]},'breakthrough')},
   tacPick:el=>{const g=el.closest('.bpseg');g.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});const h=g.nextElementSibling;if(h&&h.name===el.dataset.k)h.value=el.dataset.v},
   tacAI:el=>tacAsk(el.dataset.id),
   tacStd:el=>{S.tacStd=el.dataset.v==='1';if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
@@ -12142,7 +12223,7 @@ function fillExtra(r){const f=$('#rvForm');if(!f)return;f.date.value=r.date;f.ty
 function typeSwitch(t){const f=$('#rvForm');if(!f)return;$$('[data-sec=run]',f).forEach(e=>e.hidden=!isRun(t));$('[data-sec=strength]',f).hidden=t!=='strength';$('[data-sec=plyo]',f).hidden=t!=='plyo'}
 /* a button that redraws the page in place keeps its place on screen: if the redraw replaced it, the new copy is
    scrolled back to where the finger was. Buttons that open pages or jump to a section manage their own scrolling. */
-const NOHOLD=new Set('setPg anTab rTab yrTab histTab pgGo guideGo calToday profGo goSet anJump planView detail brief hist review checkin edit openSheet closeSheet close cxClose weekOv stickers badges methods personal goProfile goSettingsPlans libBack wbBack coWBBack obNext obBack obSkip fuelGo'.split(' '));
+const NOHOLD=new Set('stcMode setPg anTab rTab yrTab histTab pgGo guideGo calToday profGo goSet anJump planView detail brief hist review checkin edit openSheet closeSheet close cxClose weekOv stickers badges methods personal goProfile goSettingsPlans libBack wbBack coWBBack obNext obBack obSkip fuelGo'.split(' '));
 /* jump to a section so it sits just under the fixed header, not hidden behind it */
 function jumpTo(el){if(!el)return;const hd=document.querySelector('header.top'),hb=hd&&getComputedStyle(hd).position!=='static'?hd.getBoundingClientRect().bottom:0;scrollTo(0,Math.max(0,el.getBoundingClientRect().top+scrollY-hb-12))}
 function holdPlace(el){
@@ -13317,24 +13398,35 @@ function tPowerTab(){
   const best=(from,to)=>{const o={};for(const r of rideRevs(from))if(!to||r.date<to)for(const [k] of K){const v=r.bestW&&r.bestW[k];if(v&&(!o[k]||v>o[k].w))o[k]={w:v,d:r.date,id:r.id}}return o};
   const now=best(addDays(today(),-42)), all=best();
   if(Object.keys(all).length<3)return `<div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div><p class="small mut">${R.pm?tr('Connect intervals.icu and your best power for every duration from 5 seconds to an hour builds up here after each ride.'):tr('Best power needs a power meter or smart trainer. Tick it in Settings › Profile and numbers if you have one.')}</p></div>`;
+  const M=cpModel(), est=now[1200]?ftpFromBest(now[1200].w):null, ftp=R.ftp||est;
+  /* what your fitness suggests when fresh: critical power plus the reserve spread over the effort (good from 3 to 20 minutes) */
+  const model=k=>M&&k>=180&&k<=1200?Math.round(M.cp+M.w0/k):null;
   const ks=K.filter(([k])=>all[k]), W=330,H=150,pd=14, lx=Math.log, x0=lx(ks[0][0]), x1=lx(ks[ks.length-1][0]), X=k=>pd+(lx(k)-x0)/Math.max(.01,x1-x0)*(W-2*pd);
-  const vs=ks.flatMap(([k])=>[all[k].w,now[k]?now[k].w:null]).filter(Boolean), lo=Math.min(...vs)*0.9, hi=Math.max(...vs)*1.04, Y=v=>pd+(1-(v-lo)/(hi-lo))*(H-2*pd);
-  const line=(o,c,w)=>{const pts=ks.filter(([k])=>o[k]);return pts.length>=2?`<path d="${pts.map(([k],i)=>(i?'L':'M')+X(k).toFixed(1)+' '+Y(o[k].w).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`:''};
-  let gap=null;for(const [k,l] of ks){if(now[k]){const g=(all[k].w-now[k].w)/all[k].w;if(g>0.04&&(!gap||g>gap.g))gap={k,l,g,d:all[k].w-now[k].w}}}
-  const M=cpModel(), lab=ks.filter(([k])=>[5,60,300,1200,3600].includes(k));
-  const est=now[1200]?ftpFromBest(now[1200].w):null;
-  return `<div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div><div class="chartx" data-title="${esc(tr('Best power by duration'))}">
-    <svg class="scrub" viewBox="0 0 ${W} ${H}" width="100%"${scrubA(W,H,ks.map(([k,l])=>[X(k),`${l}\n${tr('Last 6 weeks')} ${now[k]?now[k].w+' W':'–'}${now[k]&&R.kg?` · ${(now[k].w/R.kg).toFixed(1)} W/kg`:''}\n${tr('Best ever')} ${all[k].w} W`,Y(now[k]?now[k].w:all[k].w)]))} role="img" aria-label="${esc(ks.map(([k,l])=>`${l}: ${now[k]?now[k].w+' W':'–'} ${tr('last 6 weeks')}, ${all[k].w} W ${tr('best ever')}`).join('; '))}">${line(all,'var(--mut)',2)}${line(now,'var(--fg)',2.5)}
-      ${gap?`<line x1="${X(gap.k)}" x2="${X(gap.k)}" y1="${Y(all[gap.k].w)}" y2="${Y(now[gap.k].w)}" stroke="var(--brand)" stroke-width="3"/>`:''}
+  const vs=ks.flatMap(([k])=>[now[k]?now[k].w:all[k].w,model(k)]).filter(Boolean), lo=Math.min(...vs)*0.9, hi=Math.max(...vs)*1.04, Y=v=>pd+(1-(v-lo)/(hi-lo))*(H-2*pd);
+  const nowL=(()=>{const pts=ks.filter(([k])=>now[k]);return pts.length>=2?`<path d="${pts.map(([k],i)=>(i?'L':'M')+X(k).toFixed(1)+' '+Y(now[k].w).toFixed(1)).join(' ')}" fill="none" stroke="var(--fg)" stroke-width="2.5" stroke-linejoin="round"/>`:''})();
+  const mk=ks.filter(([k])=>model(k)), modL=mk.length>=2?`<path d="${mk.map(([k],i)=>(i?'L':'M')+X(k).toFixed(1)+' '+Y(model(k)).toFixed(1)).join(' ')}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4"/>`:'';
+  const T=ks.filter(([k])=>model(k)&&now[k]).map(([k,l])=>({k,l,b:now[k].w,m:model(k),g:model(k)-now[k].w})).filter(t=>t.g>=t.m*0.03).sort((a,b)=>b.g/b.m-a.g/a.m);
+  const lab=ks.filter(([k])=>[5,60,300,1200,3600].includes(k)), big=T[0];
+  const long=ftp?Math.round(ftp*Math.min(TC_IF(4),TC_CAP.sportive)):null;
+  const todayCard=!!ftpTodayHTML();
+  const Z=ftp?[['1','Recovery',0,55,'var(--x-easy)',.45],['2','Endurance',56,75,'var(--x-easy)',1],['3','Tempo',76,90,'var(--chrome)',1],['4','Threshold',91,105,'var(--x-hard)',.55],['5','VO2',106,120,'var(--x-hard)',.75],['6','Anaerobic',121,150,'var(--x-hard)',.9],['7','Sprint',151,null,'var(--x-hard)',1]]:[];
+  const zw=p=>Math.round(ftp*p/100);
+  return `<div class="section"><div class="hd"><h3>${tr('Your power')}</h3></div><div class="grid g2 fitgrid">
+    ${ftp?`<div class="panel stack small"><p class="lbl">FTP</p><div class="num" style="font-size:40px">${ftp}<small>W</small></div>
+      <p class="small mut">${R.ftp?`${tr('Set in Settings.')}${est&&Math.abs(est-R.ftp)>=R.ftp*0.03?` ${tr('Your best 20 minutes in the last 6 weeks suggests')} ${est} W.`:''}`:`${tr('95% of your best 20 minutes')} (${now[1200].w} W) ${tr('in the last 6 weeks.')}`} ${tr('Most riders can hold it for roughly 40 to 70 minutes.')}</p>
+      <div class="row" style="gap:18px">${R.kg?`<div class="st2"><b>${(ftp/R.kg).toFixed(2)}</b><span>W/kg ${tr('at')} ${R.kg} kg</span></div>`:''}${M?`<div class="st2"><b>${M.cp} W</b><span>${tr('Critical power')}</span></div><div class="st2"><b>${Math.round(M.w0/100)/10} kJ</b><span>${tr('Reserve above critical power')}</span></div>`:''}</div>
+      ${R.ftp&&est&&Math.abs(est-R.ftp)>=R.ftp*0.03&&!todayCard?`<button class="btn sm" data-act="tSetFtp" data-v="${est}">${tr('Use')} ${est} W</button>`:''}</div>`:''}
+    ${Z.length?`<div class="panel stack small"><p class="lbl">${tr('Power zones')} · 7</p><div class="zrows">${Z.map((z,i)=>{const a=i?zw(Z[i-1][3])+1:0;return `<div><span><i style="background:${z[4]};opacity:${z[5]}"></i>${z[0]} ${tr(z[1])}</span><b class="mono">${z[3]==null?a+' W '+tr('and over'):a?a+'–'+zw(z[3])+' W':tr('up to')+' '+zw(z[3])+' W'}</b></div>`}).join('')}</div></div>`:''}
+   </div></div>
+   <div class="section"><div class="hd"><h3>${tr('Best power by duration')}</h3></div><div class="chartx" data-title="${esc(tr('Best power by duration'))}">
+    <svg class="scrub" viewBox="0 0 ${W} ${H}" width="100%"${scrubA(W,H,ks.map(([k,l])=>[X(k),`${l}\n${tr('Last 6 weeks')} ${now[k]?now[k].w+' W':'–'}${now[k]&&R.kg?` · ${(now[k].w/R.kg).toFixed(1)} W/kg`:''}${model(k)?`\n${tr('Fitness suggests')} ${model(k)} W`:''}`,Y(now[k]?now[k].w:all[k].w)]))} role="img" aria-label="${esc(ks.map(([k,l])=>`${l}: ${now[k]?now[k].w+' W':'–'} ${tr('last 6 weeks')}`).join('; '))}">${modL}${nowL}
+      ${big?`<circle cx="${X(big.k).toFixed(1)}" cy="${Y(big.b).toFixed(1)}" r="5" fill="var(--brand)"/>`:''}
       ${ks.filter(([k])=>now[k]).map(([k])=>`<circle cx="${X(k).toFixed(1)}" cy="${Y(now[k].w).toFixed(1)}" r="2.6" fill="var(--fg)"/>`).join('')}</svg>
     <div class="pcax">${lab.map(([k,l])=>`<span style="left:${(X(k)/W*100).toFixed(1)}%">${l}</span>`).join('')}</div></div>
-    <p class="small mut" style="margin-top:22px"><span class="pck" style="background:var(--fg)"></span>${tr('Last 6 weeks')} <span class="pck" style="background:var(--mut);margin-left:12px"></span>${tr('Best ever')}</p>
-    ${gap?`<p class="small"><span style="color:var(--brand)">${gap.d} W</span> ${tr('below your best at')} ${gap.l}. ${tr('That’s the duration you’ve gone hardest at least recently.')}</p>`:''}
+    <p class="small mut" style="margin-top:22px"><span class="pck" style="background:var(--fg)"></span>${tr('Last 6 weeks')}${modL?` <span class="pck dash" style="margin-left:12px"></span>${tr('What your fitness suggests when fresh')}`:''}</p>
+    ${T.length||long?`<div class="panel stack small"><p class="lbl">${tr('Next targets')}</p><div class="tglist">${T.slice(0,3).map(t=>`<div><span><b>${t.l}</b><small>${tr('Best')} ${t.b} W · ${tr('likely')} ${t.m} W</small></span><span class="gap">+${t.g} W</span></div>`).join('')}${long?`<div><span><b>${tr('4 hours')}</b><small>${tr('Likely about')} ${long} W ${tr('for a long event')}</small></span><span class="gap">${tr('estimate')}</span></div>`:''}</div></div>`:''}
     ${det('tPwTable',tr('All durations'),`<div class="scroll"><table class="t"><thead><tr><th></th><th>${tr('Last 6 weeks')}</th><th>${tr('Best ever')}</th></tr></thead><tbody>${ks.map(([k,l])=>`<tr><td>${l}</td><td class="n"><b>${now[k]?now[k].w+' W':'–'}</b>${now[k]&&R.kg?` <span class="mut">${(now[k].w/R.kg).toFixed(1)} W/kg</span>`:''}</td><td class="n mut">${all[k].w} W</td></tr>`).join('')}</tbody></table></div>`,false)}</div>
-   ${M?`<div class="section"><div class="hd"><h3>${tr('Critical power and reserve')}</h3></div><div class="grid g2"><div class="panel stat"><p class="lbl">${tr('Critical power')}</p><div class="num">${M.cp} W</div></div><div class="panel stat"><p class="lbl">${tr('Reserve above critical power')}</p><div class="num">${Math.round(M.w0/100)/10} kJ</div></div></div>
-     <p class="small mut">${M.src==='est'?tr('Estimated from your best 3-, 5-, 10- and 20-minute power in the last 90 days.'):tr('From your own numbers.')} ${tr('Race reviews use these for the reserve chart.')}</p></div>`:''}
-   ${est?`<div class="section"><div class="hd"><h3>${tr('Threshold')}</h3></div><p>${tr('Your best 20 minutes in the last 6 weeks suggests an FTP of about')} <b>${est} W</b>${R.ftp?` (${tr('now set at')} ${R.ftp} W)`:''}.</p>
-    ${R.ftp&&Math.abs(est-R.ftp)>=R.ftp*0.03?`<button class="btn sm" data-act="tSetFtp" data-v="${est}">${tr('Use')} ${est} W</button><p class="small mut">${tr('A best 20 minutes from a normal ride is often below a true test, so a 20-minute test gives the surest number.')}</p>`:''}</div>`:''}${tProfileHTML()}`;
+   ${tProfileHTML()}`;
 }
 function tZonesTab(){
   const W=weeksBack(8), revs=rideRevs(W[0]).filter(r=>r.zt&&r.zt.length);
@@ -13418,9 +13510,17 @@ function tProfileHTML(){
   const poly=got.length>=3?`<polygon points="${X.map((x,i)=>x.score!=null?pt(i,x.score).map(z=>z.toFixed(1)).join(','):null).filter(Boolean).join(' ')}" class="rpoly"/>`:'';
   const labels=X.map((x,i)=>{const c=Math.cos(ang(i)),s=Math.sin(ang(i)),lx=cx+c*(Rr+16),ly=cy+s*(Rr+16)+(s>0.3?8:s<-0.3?-12:0),anc=c>0.3?'start':c<-0.3?'end':'middle';return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anc}" class="rlab"><tspan class="rname">${x.l}</tspan><tspan x="${lx.toFixed(1)}" dy="13" class="${x.score!=null?'rsc':'rnone'}">${x.score!=null?x.score.toFixed(1):'–'}</tspan></text>`}).join('');
   const top=[...got].sort((a,b)=>b.score-a.score)[0], low=[...got].sort((a,b)=>a.score-b.score)[0];
+  /* FTP level, adjusted for age after 35 (about 0.8% a year, a rough guide from masters cycling data) */
+  const age=typeof ageOf==='function'?ageOf(pInfo().birthday):null, adj=age&&age>35?1+0.008*(age-35):1, fx=X.find(x=>x.k==='ftp');
+  const LV=[[1,'Starter'],[2.5,'Fair'],[4,'Good'],[5.5,'Strong'],[7,'Very strong'],[8.5,'Elite']];
+  const lev=(()=>{if(!fx||fx.wk==null)return '';const [lo,hi]=A.ftp,sc=Math.max(1,Math.min(10,1+9*(fx.wk*adj-lo)/(hi-lo))),i=LV.filter(l=>sc>=l[0]).length-1,nx=LV[i+1];
+    const needW=nx?Math.ceil((lo+(nx[0]-1)/9*(hi-lo))/adj*R.kg):null;
+    return `<div class="aglev"><p class="lbl">${tr('Level')} · ${sex==='female'?tr('women'):tr('men')}${age?`, ${tr('age')} ${age}`:''} · ${fx.wk.toFixed(2)} W/kg</p><div class="levbar">${LV.map((l,j)=>`<i class="${j<i?'on':j===i?'me':''}"></i>`).join('')}</div><div class="levl">${LV.map(l=>`<span>${tr(l[1])}</span>`).join('')}</div>
+      ${needW&&needW>fx.w?`<p class="small" style="margin-top:6px"><b>+${needW-fx.w} W</b> (${needW} W) ${tr('reaches')} ${tr(nx[1])}.</p>`:''}${adj>1?`<p class="small mut">${tr('Adjusted for age: about 0.8% a year after 35.')}</p>`:''}</div>`})();
   return `<div class="section"><div class="hd"><h3>${tr('Power profile')}</h3><span class="small mut">${tr('Last 12 months')}</span></div><div class="panel stack chartx" data-title="${esc(tr('Power profile'))}"><p class="lbl">${tr('W/kg')} · ${sex==='female'?tr('women'):tr('men')}</p>
     <svg viewBox="0 0 340 290" class="radar" role="img" aria-label="${esc(tr('Power profile'))}">${rings}${X.map((_,i)=>{const [x,y]=pt(i,10);return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="rspoke"/>`}).join('')}${poly}${got.map(x=>{const i=X.indexOf(x),[a,b]=pt(i,x.score);return `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" class="rdot"/>`}).join('')}${labels}</svg>
     <p><strong>${tr('Strongest at')} ${top.l}: ${top.score.toFixed(1)} ${tr('out of 10')}.</strong>${low!==top?` ${tr('The most room to improve is at')} <strong>${low.l}</strong> (${low.score.toFixed(1)}).`:''}</p>
+    ${lev}
     ${det('tProfHow',tr('Your numbers and how the scores work'),`<div class="scroll"><table class="t"><thead><tr><th></th><th>${tr('Best')}</th><th>W/kg</th><th>${tr('Score')}</th></tr></thead><tbody>${X.map(x=>`<tr><td>${x.l}</td><td class="n">${x.w?x.w+' W':'–'}</td><td class="n">${x.wk?x.wk.toFixed(2):'–'}</td><td class="n"><b>${x.score!=null?x.score.toFixed(1):'–'}</b></td></tr>`).join('')}</tbody></table></div>
       <p class="small">${tr('Best power in the last 12 months divided by your weight. Each is scored from 1 to 10 between an untrained rider and a world champion at that duration, using the ranges in Coggan’s power profile, so you can compare sprint, anaerobic, VO2 max and threshold with each other.')} ${R.ftp?'':tr('With no FTP set, 95% of your best 20 minutes is used.')}</p>`)}</div></div>`;
 }
@@ -13681,10 +13781,13 @@ function weekOverviewHTML(o){
 function ftpTodayHTML(){if(S.readonly)return '';const R=rider();if(!R.pm||!R.ftp)return '';
   const from=addDays(today(),-42),best=S.reviews.filter(r=>r.type==='ride'&&r.date>=from&&r.bestW&&r.bestW[1200]).sort((a,b)=>b.bestW[1200]-a.bestW[1200])[0];if(!best)return '';
   const est=ftpFromBest(best.bestW[1200]);if(est<=R.ftp*1.03||(S.profile?.ftpKept||0)>=est)return '';
-  return `<div class="panel stack pctoday"><p class="pch">${tr('Your FTP looks like')} ${est} W, ${tr('not')} ${R.ftp} W</p><p class="small mut" style="margin:0">${tr('From your best 20 minutes on')} ${esc(fmtDate(best.date,{weekday:'long'}))} (${best.bestW[1200]} W × 0.95).</p>
-   <div class="row" style="gap:8px"><button class="btn primary sm" data-act="ftpSet" data-v="${est}">${tr('Update to')} ${est} W</button><button class="btn sm" data-act="ftpKeep" data-v="${est}">${tr('Keep')} ${R.ftp} W</button></div></div>`}
+  /* a breakthrough: a 20-minute best that lifts FTP by 3% or more */
+  return `<div class="panel stack small btcard"><div class="row" style="justify-content:space-between;align-items:center"><p class="lbl">${tr('Breakthrough')}</p><button class="x" data-act="ftpKeep" data-v="${est}" aria-label="${esc(tr('Keep')+' '+R.ftp+' W')}">×</button></div>
+   <h3>${tr('New 20-min best')}: ${best.bestW[1200]} W</h3><p class="small">${tr('Your FTP looks like')} ${est} W ${tr('now, up from')} ${R.ftp} W (${esc(fmtDate(best.date,{weekday:'long'}))}, ${best.bestW[1200]} W × 0.95).</p>
+   <div class="row" style="gap:8px"><button class="btn primary sm" data-act="ftpSet" data-v="${est}">${tr('Update FTP')}</button><button class="btn sm" data-act="ftpShare" data-v="${est}" data-w="${best.bestW[1200]}">${tr('Share')}</button></div></div>`}
 Object.assign(ACT,{
   ftpSet:async el=>{const v=+el.dataset.v;const P=clone(S.profile||{});P.ride=Object.assign({},P.ride,{ftp:v});try{await save(S.refs.profile,P);S.profile=P;toast(`${tr('FTP updated to')} ${v} W`);render()}catch(e){toast(errMsg(e),true)}},
+  ftpShare:el=>openShare({kicker:tr('Breakthrough'),title:tr('New 20-min best'),big:[el.dataset.w,'W'],stats:[['FTP',el.dataset.v,'W'],...(rider().kg?[['W/kg',(+el.dataset.v/rider().kg).toFixed(2),'']]:[])]},'breakthrough'),
   ftpKeep:async el=>{const P=Object.assign(clone(S.profile||{}),{ftpKept:+el.dataset.v});try{await save(S.refs.profile,P);S.profile=P;render()}catch(e){toast(errMsg(e),true)}}
 });
 
