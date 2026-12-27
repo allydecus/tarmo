@@ -855,7 +855,7 @@ function buildWeek(w,start,pid){
   out.forEach(s=>{derive(s);s.original=snapshotOf(s)});
   return {week:w,phase:PHASE[w],load:LOAD[w],objective:WEEK_OBJ[w],sessions:out,updatedAt:new Date().toISOString()};
 }
-function snapshotOf(s){const c=clone(s);delete c.original;return c}
+function snapshotOf(s){const c=clone(s);delete c.original;delete c.gym;return c}
 /* ================= plan builder ================= */
 const GOALS={
   sub35:{label:'Sub-35 10K block',km:10},
@@ -3697,7 +3697,7 @@ function effortMixHTML(){
   const mix=rows.filter(r=>r.tot>600).length?UI.chart(tr('Easy, moderate and hard'),`${F}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" class="emix" role="img" aria-label="${esc(tr('Time in easy, moderate and hard running each week'))}">${bars}<line x1="0" x2="100" y1="${(H*0.2).toFixed(1)}" y2="${(H*0.2).toFixed(1)}" class="em80"/></svg>${labs}
     ${UI.key([['var(--x-easy)',tr('Easy')],['var(--x-mod)',tr('Moderate')],['var(--hard)',tr('Hard')],['var(--fg)',tr('80% easy'),'dash']])}${msg?`<p>${msg}</p>`:''}${det('emHow',tr('How this works'),`<p class="small">${tr('Each bar is a week, split by time spent with your heart rate under 80% of your maximum (easy), 80 to 87% (moderate) and above 87% (hard). A run with no heart rate is counted from the effort you gave it: 1 to 4 is easy, 5 and 6 moderate, 7 and over hard. Many coaches aim for around 80% easy over a training block.')}</p>`,false)}`):UI.card(tr('Easy, moderate and hard'),F+UI.m(tr('Log a run to start')));
   if(rp.length>=3)S.charts.arpe4={type:'line',xLabels:rp.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Effort',values:rp.map(r=>+r.rpe),cls:'acc'}],yMin:1,yMax:10,h:150,dots:0,area:0,ticks:[1,5,10]};
-  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${UI.m(tr('Your effort score for each session in the last four weeks. 10 is all out.'))}`:UI.m(tr('Give three sessions an effort score and this chart appears.')));
+  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${UI.m(tr('Your effort score for each session in the last four weeks. 10 is maximum effort.'))}`:UI.m(tr('Give three sessions an effort score and this chart appears.')));
 }
 function weekOverview(a){
   const b=addDays(a,6), rs=runReviews().filter(r=>r.date>=a&&r.date<=b), km=rs.reduce((x,r)=>x+(+r.distanceKm||0),0), sec=rs.reduce((x,r)=>x+runNums(r).sec,0);
@@ -4169,6 +4169,203 @@ function gymDone(){if(!gymc)return;const st=gymc.steps[gymc.i];gymc.i++;
   gymc.resting=true;gymc.left=st.rest;say(`${tr('Rest')} ${st.rest} ${tr('seconds')}.`);clearInterval(gymc.t);gymc.t=setInterval(gymTick,1000);gymDraw()}
 function gymEnd(){if(gymc){clearInterval(gymc.t);try{gymc.wake?.release()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}gymc=null}
 
+/* ================= gym log: sets, reps and weight, saved after every tap =================
+   While a session is open its log sits on the session itself (x.gym), so it saves to the phone at once and syncs when there is signal.
+   Finish turns it into the session's review (r.gymLog). The share of planned sets that were ticked decides done or partly done (PART_AT). */
+const GL_IC={tick:'<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  go:'<svg class="go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  dn:up=>`<svg class="dn" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${up?'M5 15l7-7 7 7':'M5 9l7 7 7-7'}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
+const GL_SM=GL_IC.tick.replace(/"26"/g,'"14"');
+/* other exercises for the same muscles, for "Swap exercise" */
+const GL_SWAP=[['Back squat','Front squat','Trap-bar deadlift','Goblet squat','Bodyweight squat'],['Romanian deadlift','Hip thrust','Kettlebell swing','Single-leg Romanian deadlift','Single-leg glute bridge'],
+  ['Bulgarian split squat','Split squat','Step-up','Reverse lunge','Lateral lunge'],['Heavy calf raise','Single-leg calf raise','Bent-knee calf raise','Eccentric calf drop','Isometric calf hold','Tibialis raise'],
+  ['Nordic hamstring curl','Slider hamstring curl','Romanian deadlift'],['Push-up','Incline push-up'],['Chin-up','Dumbbell row'],['Dead bug','Plank','Side plank','Bird dog','Hollow hold','Copenhagen plank']];
+const glKey=n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)/g,'').replace(/, straight knee$/,'').trim();
+const gymOK=s=>!!s&&s.type==='strength'&&(s.exercises||[]).length>0&&!s.drillSet&&sessionKind(s)!=='mobility';
+const under18=()=>{const a=ageOf(pInfo().birthday);return a!=null&&a<18};
+/* under 18, and anyone whose plan is a beginner's: fewer sets, more reps, never heavy */
+const glLight=()=>{const m=planMeta()||{};return under18()||m.experience==='new'||m.level==='b'||['c25k','return'].includes(m.goal)};
+/* what the weight box means for each exercise; '' = no weight */
+function glUnit(n,load){const k=glKey(n),l=String(load||'');
+  if(/bodyweight|hold|slow|strap|towel|band|tiring|short lever/i.test(l)||/push-up|chin-up|plank|dead bug|bird dog|hollow|hold|wall sit|nordic|slider|single-leg calf|both legs|calf drop|tibialis|glute bridge|crawl|climber|jump|burpee|bodyweight|clam|leg raise/.test(k))return '';
+  if(/back squat|front squat|deadlift/.test(k)&&!/romanian/.test(k)||/hip thrust|good morning/.test(k))return 'Total, with the bar';
+  if(/goblet|kettlebell|sumo/.test(k))return 'One dumbbell';
+  if(/romanian|split squat|step-up|lunge|farmer|row|box squat/.test(k))return 'Each dumbbell';
+  return /calf/.test(k)?'Added weight':'Weight used'}
+/* "6–10 each leg" → what to count, and the buttons to offer */
+function glDose(reps){const t=String(reps||''),side=/each side/.test(t)?'side':/\beach( leg)?\b/.test(t)&&!/position|area|way/.test(t)?'leg':'',core=t.replace(/\s*,?\s*each( leg| side)?\b/g,'').trim(),m=core.match(/^(\d+)(?:[–-](\d+))?(\s*s\b)?(?:$|,| )/);
+  const other=!m||/\d\s*(m|cal|rounds|steps)\b/.test(core)||/then|rounds|wall ball/.test(core);
+  if(other)return {side,txt:core,kind:'tick',nums:[]};
+  const a=+m[1],b=+(m[2]||m[1]);
+  if(m[3]){const L=[10,15,20,30,40,45,60,75,90,120],mid=(a+b)/2;let i=L.findIndex(v=>v>=mid);if(i<0)i=L.length-1;const f=Math.min(Math.max(0,i-2),L.length-5);return {side,txt:core,kind:'sec',nums:L.slice(f,f+5)}}
+  let lo=a,hi=b;while(hi-lo<4){if(lo>1)lo--;if(hi-lo<4)hi++}if(hi-lo>7)lo=hi-7;return {side,txt:core.replace(/[ ,].*$/,''),kind:'rep',nums:Array.from({length:hi-lo+1},(_,k)=>lo+k)}}
+/* lighter sessions: 2 sets of 8 to 15 */
+function glPlan(e){const u=glLight(),D=glDose(e.reps),n=Math.max(1,parseInt(e.sets)||1);return u&&D.kind==='rep'?{sets:Math.min(2,n),reps:'8–15'+(D.side?` each ${D.side}`:'')}:{sets:u?Math.min(2,n):n,reps:e.reps}}
+/* "Back squat or trap-bar deadlift" is two exercises: log the first, and offer the other first when swapping */
+function glNames(n){n=String(n||'').replace(/\s*\(.*?\)/g,'').trim();const m=n.match(/^(.+?) or (.+)$/);if(!m)return [n];const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);return [/deadlift$/.test(m[2])&&!/ /.test(m[1])&&/^trap/i.test(m[1])?m[1]+' deadlift':m[1],cap(m[2])]}
+const glSets=n=>Array.from({length:n},()=>({w:null,r:null,t:0,x:0}));
+function glEx(e){const P=glPlan(e),N=glNames(e.name);return {n:N[0],alt:N.slice(1),d:P.reps,p:P.sets,u:glUnit(N[0],e.load),rs:restFor(e),s:glSets(P.sets)}}
+function glNew(s){return {v:1,ex:s.exercises.map(glEx)}}
+/* ---- counting: a set nobody has touched is "left"; an exercise skipped for a niggle or pain doesn't count at all ---- */
+function glCount(g){let done=0,total=0,left=0,plan=0,got=0;for(const e of g.ex){const t=e.s.filter(x=>x.t).length;done+=t;if(e.skip){total+=t;plan+=t;got+=t;continue}total+=e.s.length;left+=e.s.filter(x=>!x.t&&!x.x).length;plan+=e.p;got+=Math.min(t,e.p)}
+  return {done,total,left,share:plan?got/plan:null}}
+/* ---- last time ---- */
+const glLogs=()=>S.reviews.filter(r=>r.gymLog&&r.gymLog.ex);
+function glPast(n,but){const k=glKey(n);return glLogs().filter(r=>r.id!==but).map(r=>({r,e:r.gymLog.ex.find(e=>glKey(e.n)===k&&(e.s.some(x=>x.t)||e.skip))})).filter(x=>x.e).sort((a,b)=>b.r.date.localeCompare(a.r.date)||(b.r.createdAt||'').localeCompare(a.r.createdAt||''))}
+const glHurt=(r,n)=>['niggle','pain'].includes(r.painLvl)&&(!(r.painEx||[]).length||r.painEx.some(x=>glKey(x)===glKey(n)))?r.painLvl:'';
+function glLast(n,but,date){const L=glPast(n,but).filter(x=>!date||x.r.date<=date),p=L[0],w=L.find(x=>x.e.s.some(y=>y.t));return {sets:w?w.e.s.filter(x=>x.t):null,u:w?w.e.u:'',flag:p?(p.e.skip?'skipped':glHurt(p.r,n)):''}}
+const glW=v=>String(v);
+function glSetsTxt(L,u,kind){const same=a=>a.every(v=>v===a[0]),R=L.map(x=>x.r),W=L.map(x=>x.w),un=kind==='sec'?' s':'';if(kind==='tick'||R.some(v=>v==null))return u&&W[0]!=null&&same(W)?`${glW(W[0])} kg`:`${L.length} ${tr(L.length===1?'set':'sets')}`;
+  if(!u||W.every(v=>v==null))return same(R)?`${R[0]}${un||' '+tr(R[0]===1?'rep':'reps')} ${tr('each set')}`:`${tr(kind==='sec'?'seconds':'reps')} ${R.join(', ')}`;
+  return same(W)?`${glW(W[0])} kg, ${same(R)?`${R[0]}${un||' '+tr(R[0]===1?'rep':'reps')} ${tr('each set')}`:`${tr(kind==='sec'?'seconds':'reps')} ${R.join(', ')}`}`:L.map(x=>`${glW(x.w)} kg × ${x.r}`).join(', ')}
+/* ---- opening ---- */
+let GLT=null;
+function openGym(id,o){o=o||{};const s=sessionById(id),r=reviewFor(id);if(!s)return closeSheet();
+  if(!S.gl||S.gl.id!==id||o.fresh)S.gl={id,g:s.gym?clone(s.gym):null};
+  const G=S.gl;S.sheetKind='gym1';S.sheetCtx=id;
+  if(!G.g&&!r&&!S.readonly)G.g=glNew(s);
+  if(G.g){if(G.open===undefined)G.open=glNext(G.g);glDraw(o.keep);glTimer();try{if(!G.wake)navigator.wakeLock?.request('screen').then(w=>{if(S.gl===G)G.wake=w;else w.release()}).catch(()=>{})}catch(e){}}
+  else glEndDraw(o.keep)}
+const glNext=g=>{const i=g.ex.findIndex(e=>!e.skip&&e.s.some(x=>!x.t&&!x.x));return i<0?null:i};
+const glAct=e=>{const G=S.gl;if(G.set!=null&&e.s[G.set])return G.set;const i=e.s.findIndex(x=>!x.t&&!x.x);return i<0?null:i};
+function glSave(){const G=S.gl;if(!G||!G.g)return;const g=clone(G.g);G.saved=true;inBg(mutateSession(G.id,x=>{x.gym=g},'',{noAudit:true}))}
+function glShow(html,keep){const f=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.f;showSheet(html,keep);if(keep&&f){const e=document.querySelector(`#sheet [data-f="${f}"]`);if(e)e.focus({preventScroll:true})}}
+const glBar=s=>`<div class="bar"><button class="btn sm ghost" data-act="glOut">← ${tr(route()==='plan'?'Plan':route()==='history'?'History':'Today')}</button></div>`;
+const glB=(k,l,c,d)=>`<button type="button" class="${c||''}" data-act="gl" data-k="${k}" data-f="${k}${d&&(d.match(/data-[iv]="([^"]*)"/g)||[]).join('')||''}"${d?' '+d:''}>${l}</button>`.replace(/data-f="([^ ]*?)data-([iv])="([^"]*)"(?:data-([iv])="([^"]*)")?"/,'data-f="$1$2$3$4$5"');
+function glPic(n){const x=exInfo(n),m=x&&EXM[x.key];return m&&DMOT[m[0]]?dmStill(m[0],dmMoments(DMOT[m[0]])[1],dmWho(x.key)):''}
+function glSub(e){const D=glDose(e.d),n=e.s.length,w=D.kind==='rep'?` ${tr(D.txt==='1'?'rep':'reps')}`:'';return `${n} ${tr(n===1?'set':'sets')} ${tr('of')} ${esc(D.txt)}${w}${D.side||!e.u?'<br>':''}${D.side?tr('each '+D.side):''}${e.u?'':(D.side?' · ':'')+tr(D.side?'no weight':'No weight')}`}
+function glAsk(e,i,L){const s=e.s[i],D=glDose(e.d),ghost=e.u&&s.w==null&&L.g!=null,what=D.kind==='tick'?'':tr(D.kind==='sec'?'seconds':'reps'),n=`${tr('Set')} ${i+1}: `;
+  if(ghost)return n+(what?`${tr('tap')} ${glW(L.g)} ${tr('to use it, then your')} ${what}, ${tr('then the tick')}`:`${tr('tap')} ${glW(L.g)} ${tr('to use it, then the tick')}`);
+  if(e.u&&s.w==null)return n+(what?`${tr('type your weight, then tap your')} ${what} ${tr('and the tick')}`:tr('type your weight, then tap the tick'));
+  return n+(what?`${tr('tap your')} ${what}, ${tr('then the tick')}`:tr('tap the tick when it’s done'))}
+function glCard(e,i,g){const G=S.gl,open=G.open===i,n=e.s.filter(x=>x.t).length,all=e.s.every(x=>x.t||x.x),D=glDose(e.d),P=glLast(e.n,G.id,(sessionById(G.id)||{}).date),pic=glPic(e.n);
+  const head=`<div class="row" role="button" tabindex="0" aria-expanded="${open}" data-act="gl" data-k="open" data-i="${i}" data-f="open${i}"><span class="exth">${pic||`<b>${i+1}</b>`}</span><span><b class="nm">${esc(e.n)}</b><span class="pl">${glSub(e)}</span></span><span class="of">${e.skip?tr('Skipped'):`${all&&n?`<span class="fin">${GL_SM}</span>`:''}${n} ${tr('of')} ${e.s.length}`}</span>${GL_IC.dn(open)}</div>`;
+  if(!open)return `<section class="xc">${head}</section>`;
+  const how=exInfo(e.n)?glB('how',`${tr('How to do it')}${GL_IC.go}`,'how',`data-i="${i}"`):'';
+  if(e.skip)return `<section class="xc open">${head}${how}<div class="msg"><b>${tr('Skipped today')}</b><span>${tr('It won’t count as missed.')}</span>${glB('unskip',tr('Undo'),'line',`data-i="${i}"`)}</div></section>`;
+  const flag=G.g.edit?'':P.flag,last=`<p class="last">${P.sets?`${tr('Last time')}: ${glSetsTxt(P.sets,P.u,D.kind)}`:tr(e.u?'First time: start with a light weight':'First time')}</p>`;
+  if(flag==='pain'&&!e.any&&!n)return `<section class="xc open">${head}${how}<div class="msg" role="alert"><b>${tr('You logged pain. Skip this today.')}</b><span>${tr('If the pain does not go away, see a doctor or physio.')}</span>${glB('skipx',tr('Skip exercise'),'solid',`data-i="${i}"`)}${glB('any',tr('Do it anyway'),'quiet',`data-i="${i}"`)}</div></section>`;
+  const msg=flag&&!all?`<div class="msg" role="alert"><b>${tr('Go lighter or skip this today')}</b><span>${tr(flag==='pain'?(e.u?'You logged pain, so the weight is left blank.':'You logged pain last time.'):flag==='skipped'?(e.u?'You skipped this last time, so the weight is left blank.':'You skipped this last time.'):(e.u?'You logged a niggle, so the weight is left blank.':'You logged a niggle last time.'))}</span>${glB('skipx',tr('Skip exercise'),'line',`data-i="${i}"`)}</div>`:'';
+  const gh=k=>flag||!e.u||!P.sets||P.u!==e.u?null:(P.sets[Math.min(k,P.sets.length-1)]||{}).w,act=glAct(e),tick=D.kind==='tick';
+  const kg=(x,k)=>!e.u?'<span></span>':x.w!=null||gh(k)==null||(G.typ===k)?`<input class="box glw${x.w==null?' ph':''}" type="text" inputmode="decimal" maxlength="6" autocomplete="off" value="${x.w==null?'':glW(x.w)}" data-i="${i}" data-s="${k}" data-f="w${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr('weight in kg')}`)}">`:glB('ghost',glW(gh(k)),'box ph',`data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Last time')} ${gh(k)} kg. ${tr('Tap to use it')}`)}"`);
+  const rows=e.s.map((x,k)=>{if(x.x)return `<div class="setr"><span class="no">${k+1}</span><span class="skp">${tr('Skipped')}</span>${glB('unset',tr('Undo'),'undo',`data-i="${i}" data-v="${k}"`)}</div>`;
+    const row=`<div class="setr"><span class="no">${k+1}</span>${kg(x,k)}${tick?`<span class="sztx">${esc(D.txt)}</span>`:G.oth===k&&act===k?`<input class="box glr" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${x.r??''}" data-i="${i}" data-s="${k}" data-f="r${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr(D.kind==='sec'?'seconds':'reps')}`)}">`:glB('row',x.r??'',`box${x.r==null?' ph':''}`,`data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${x.r==null?tr(D.kind==='sec'?'seconds, empty':'reps, empty'):x.r+' '+tr(D.kind==='sec'?'seconds':'reps')}`)}"`)}${glB('tick',GL_IC.tick,'tk'+(x.t?' on':''),`data-i="${i}" data-v="${k}" aria-pressed="${!!x.t}" aria-label="${esc(`${tr('Set')} ${k+1} ${tr('done')}`)}"`)}</div>`;
+    if(k!==act)return row;const wide=D.nums.length>5;
+    return `<div class="now">${row}<div class="reps${wide?' wide':''}"><p class="glask">${glAsk(e,k,{g:gh(k)})}</p>${tick?'':`<div>${D.nums.map(v=>glB('rep',v,x.r===v?'on':'',`data-i="${i}" data-v="${v}" aria-pressed="${x.r===v}"`)).join('')}${glB('oth',tr('Other'),'oth',`data-i="${i}"`)}</div>`}</div></div>`}).join('');
+  const sw=G.swap===i?`<div class="swp"><p>${tr('Swap for')}</p>${glSwaps(e).map(v=>glB('swapto',`${esc(v)}`,'line',`data-i="${i}" data-v="${esc(v)}"`)).join('')}${glB('swap',tr('Cancel'),'quiet',`data-i="${i}"`)}</div>`:'';
+  const nx=e.s.findIndex((x,k)=>!x.t&&!x.x&&(act==null||k===act));
+  return `<section class="xc open">${head}${how}${msg}${last}
+   <div class="sh"><span>${tr('Set')}</span><span>${e.u?`<b>kg</b><span class="u">${tr(e.u)}</span>`:''}</span><span>${tr(D.kind==='sec'?'Seconds':tick?'Target':'Reps')}</span><span>${tr('Done')}</span></div>${rows}${sw||`
+   <div class="acts">${e.s.length<10?glB('add',tr('+ Add set'),'q',`data-i="${i}"`):'<span></span>'}<div>${!all&&glSwaps(e).length?glB('swap',tr('Swap exercise'),'q',`data-i="${i}"`):''}${nx>=0?glB('skip',`${tr('Skip set')} ${nx+1}`,'q',`data-i="${i}" data-v="${nx}"`):''}</div></div>`}</section>`}
+function glSwaps(e){const k=glKey(e.n),g=GL_SWAP.find(L=>L.some(n=>glKey(n)===k))||GL_SWAP.find(L=>L.some(n=>k.includes(glKey(n))||glKey(n).includes(k)))||[],used=new Set(S.gl.g.ex.map(x=>glKey(x.n)));return [...new Set([...(e.alt||[]),...g])].filter(n=>!used.has(glKey(n))&&(!glLight()||!/back squat|front squat|trap-bar|nordic/i.test(n))).slice(0,5)}
+const glRestOn=()=>{try{return localStorage.getItem('tarmo-gymrest')!=='0'}catch(e){return true}};
+const glRestLeft=()=>{const g=S.gl&&S.gl.g;return g&&g.restEnd?Math.ceil((g.restEnd-Date.now())/1000):0};
+function glSlot(){const l=glRestLeft();return l>0?`<div class="slot"><span class="time">${tr('Rest')}<b id="glClock" aria-live="off">${fmtClock(l)}</b></span>${glB('plus','+30 s','k')}${glB('norest',tr('Skip rest'),'k')}${glB('restoff',tr('Turn off'),'k plain')}</div>`
+  :`<div class="slot"><span class="lab">${tr('Rest timer after each set')}</span><span class="swl">${tr(glRestOn()?'On':'Off')}<button type="button" class="swt${glRestOn()?'':' off'}" role="switch" aria-checked="${glRestOn()}" data-act="gl" data-k="resttog" data-f="resttog" aria-label="${esc(tr('Rest timer after each set'))}"></button></span></div>`}
+function glFoot(g,c){const G=S.gl;if(G.ask)return `<div class="wbfoot gf"><p class="glsure" role="alert">${c.left} ${tr(c.left===1?'set left':'sets left')}. ${tr('Finish anyway?')}</p><div class="two">${glB('noask',tr('Keep going'),'line')}${glB('finish',tr('Finish'),'btn primary','data-v="1"')}</div></div>`;
+  const any=c.done||g.ex.some(e=>e.skip);
+  return `<div class="wbfoot gf">${g.edit?'':glSlot()}${any?glB('finish',tr(g.edit?'Save changes':'Finish'),'btn primary'):g.edit?'':glB('nod',tr('Done, no details'),'nod')}</div>`}
+function glDraw(keep){const G=S.gl,g=G.g,s=sessionById(G.id);if(!s)return closeSheet();const c=glCount(g);
+  glShow(`${glBar(s)}<div class="gl"><div class="top1"><div><h1>${esc(String(shownTitle(s)).split(' · ')[0])}</h1><small>${g.edit?tr('Edit your log'):`${tr('About')} ${s.durationMin||40} min`}</small></div>${g.edit?'':`<button type="button" class="btn" data-act="gymCoach" data-id="${esc(G.id)}">${COACH_ICON} ${tr('Voice coach')}</button>`}</div>
+   ${under18()?`<p class="adult">${tr('Train with a qualified coach or instructor')}</p>`:''}${c.done||g.edit?'':`<p class="warm">${tr('Warm up first: 5 minutes easy, then a light set')}</p>`}
+   <div class="prog"><b>${c.done} ${tr('of')} ${c.total} ${tr(c.total===1?'set':'sets')}</b>${G.saved||s.gym?`<span>${GL_SM} ${tr('Saved')}</span>`:''}</div><div class="pbar"><i style="width:${c.total?c.done/c.total*100:0}%"></i></div>
+   ${g.ex.map((e,i)=>glCard(e,i,g)).join('')}</div>${glFoot(g,c)}`,keep)}
+function glTimer(){clearInterval(GLT);GLT=null;if(!S.gl||!S.gl.g||!S.gl.g.restEnd)return;
+  GLT=setInterval(()=>{const G=S.gl;if(!G||!G.g||!G.g.restEnd){clearInterval(GLT);GLT=null;return}const l=glRestLeft(),el=document.getElementById('glClock');
+    if(l>0){if(el&&el.textContent!==fmtClock(l))el.textContent=fmtClock(l);return}
+    const late=Date.now()-G.g.restEnd>3000;delete G.g.restEnd;clearInterval(GLT);GLT=null;if(!late){try{beep(880);navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+    const sl=document.querySelector('#sheetft .slot');if(S.sheetKind==='gym1'&&sl)sl.outerHTML=glSlot()},250)}
+/* put back in time when the phone is unlocked */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.gl&&S.gl.g&&S.sheetKind==='gym1'){glTimer();try{navigator.wakeLock?.request('screen').then(w=>{if(S.gl)S.gl.wake=w}).catch(()=>{})}catch(e){}}});
+const glNum=v=>{const t=String(v||'').trim().replace(',','.');if(!/^\d{1,3}(\.\d{0,2})?$/.test(t))return null;const n=parseFloat(t);return n>=0&&n<=500?n:null};
+/* typing never redraws the page, so the keyboard and the tap that follows are safe */
+document.addEventListener('input',e=>{const t=e.target,c=t.classList;if(!c||!S.gl||!S.gl.g||!(c.contains('glw')||c.contains('glr')))return;const G=S.gl,x=G.g.ex[+t.dataset.i],k=+t.dataset.s;if(!x||!x.s[k])return;
+  if(c.contains('glr')){const v=String(t.value).trim();x.s[k].r=/^\d{1,3}$/.test(v)&&+v>0?+v:null}
+  else{const v=glNum(t.value),was=x.s[k].w;x.s[k].w=v;c.toggle('ph',v==null);
+    x.s.forEach((y,j)=>{if(j>k&&!y.t&&!y.x&&!y.own){y.w=v;const b=document.querySelector(`#sheetin .glw[data-i="${t.dataset.i}"][data-s="${j}"]`);if(b){b.value=v==null?'':glW(v);b.classList.toggle('ph',v==null)}}});x.s[k].own=v!=null&&k>0?1:0;
+    const p=document.querySelector('#sheetin .glask'),a=glAct(x);if(p&&a!=null)p.textContent=glAsk(x,a,{g:null})}
+  clearTimeout(G.tm);G.tm=setTimeout(glSave,300)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.gl&&S.gl.g&&S.gl.tm){clearTimeout(S.gl.tm);S.gl.tm=null;glSave()}});
+function glStop(){clearInterval(GLT);GLT=null;const G=S.gl;if(G&&G.wake)try{G.wake.release()}catch(e){}if(G){G.wake=null;if(G.tm){clearTimeout(G.tm);G.tm=null;if(G.g)glSave()}}}
+function glDo(el){const G=S.gl;if(!G)return;const g=G.g,k=el.dataset.k,i=+el.dataset.i,v=el.dataset.v,e=g&&g.ex[i],now=Date.now(),re=()=>{glSave();glDraw(true)};
+  if(k!=='finish'&&k!=='noask')G.ask=false;
+  if(k==='open'){G.open=G.open===i?null:i;G.set=G.oth=G.typ=null;G.swap=null;return glDraw(true)}
+  if(k==='how'){S.exCache=S.exCache||{};S.exCache['gl']={id:'gl',type:'strength',title:tr('Strength'),exercises:g.ex.map(x=>({name:x.n,sets:x.s.length,reps:x.d,notes:''}))};S.gly=$('#sheetin').scrollTop;return openExercise('gl',i)}
+  if(k==='any'){e.any=1;return re()}
+  if(k==='skipx'){const f=glLast(e.n,G.id).flag;e.skip=f==='pain'?'pain':'niggle';G.open=glNext(g);G.set=null;return re()}
+  if(k==='unskip'){delete e.skip;return re()}
+  if(k==='ghost'){const L=glLast(e.n,G.id,(sessionById(G.id)||{}).date).sets;e.s.forEach((x,j)=>{if(x.w==null&&!x.t)x.w=(L[Math.min(j,L.length-1)]||{}).w??null});return re()}
+  if(k==='row'){G.set=+v;G.oth=null;return glDraw(true)}
+  if(k==='rep'){const a=glAct(e);if(a==null)return;e.s[a].r=+v;G.oth=null;if(e.s[a].t)G.set=null;return re()}
+  if(k==='oth'){G.oth=glAct(e);glDraw(true);const b=$('#sheetin .glr');if(b){b.focus({preventScroll:true});b.select()}return}
+  if(k==='tick'){const x=e.s[+v],D=glDose(e.d);if(x.t){x.t=0;delete g.restEnd;G.set=null;return re()}
+    if(D.kind!=='tick'&&x.r==null){G.set=+v;glDraw(true);return toast(tr(D.kind==='sec'?'Tap your seconds first':'Tap your reps first'))}
+    if(e.u&&x.w==null){G.set=+v;glDraw(true);return toast(tr('Add your weight first. Type 0 if you used none.'))}
+    x.t=1;x.at=now;if(!g.start)g.start=now;if(!g.edit)g.last=now;G.set=G.oth=null;
+    const left=glCount(g).left;if(!e.s.some(y=>!y.t&&!y.x))G.open=glNext(g);
+    if(glRestOn()&&!g.edit&&left)g.restEnd=now+(e.rs||90)*1000;else delete g.restEnd;try{if(!window.__ac)beep&&(window.__ac=new (window.AudioContext||window.webkitAudioContext)())}catch(z){}re();glTimer();
+    if(G.open!=null&&G.open!==i){const c=$$('#sheetin .xc')[G.open],b=$('#sheetin');if(c){const y=c.getBoundingClientRect().top-b.getBoundingClientRect().top;if(y<0||y>b.clientHeight*.6)b.scrollTop+=y-12}}return}
+  if(k==='add'){const p=[...e.s].reverse().find(x=>x.w!=null);e.s.push({w:p?p.w:null,r:null,t:0,x:0});return re()}
+  if(k==='skip'){e.s[+v].x=1;G.set=null;if(!e.s.some(y=>!y.t&&!y.x))G.open=glNext(g);return re()}
+  if(k==='unset'){e.s[+v].x=0;return re()}
+  if(k==='swap'){G.swap=G.swap===i?null:i;return glDraw(true)}
+  if(k==='swapto'){const d=e.s.filter(x=>x.t),rest=Math.max(1,e.s.length-d.length),src=((sessionById(G.id)||{}).exercises||[]).find(x=>glNames(x.name).some(n=>glKey(n)===glKey(v))),D=glDose(e.d),hold=/plank|hold/i.test(v),wasHold=D.kind!=='rep';
+    const reps=src?src.reps:hold?'30 s'+(/side|copen/i.test(v)?' each side':''):(wasHold?(glLight()?'8–15':'8–12'):D.txt)+(/single-leg|split|lunge|step-up|bent-knee|calf drop/i.test(v)?' each leg':/dead bug|bird dog|row/i.test(v)?' each side':'');
+    const n={n:v,alt:[e.n],d:reps,p:Math.max(0,e.p-d.length),u:glUnit(v,src?src.load:''),rs:e.rs,s:glSets(rest),from:e.n};
+    if(d.length){e.s=d;e.p=Math.min(e.p,d.length);g.ex.splice(i+1,0,n);G.open=i+1}else g.ex[i]=n;G.swap=null;G.set=null;return re()}
+  if(k==='plus'){g.restEnd=Math.max(now,g.restEnd||now)+30000;glSave();$('#glClock').textContent=fmtClock(glRestLeft());return}
+  if(k==='norest'){delete g.restEnd;return re()}
+  if(k==='restoff'||k==='resttog'){const on=k==='resttog'?!glRestOn():false;try{localStorage.setItem('tarmo-gymrest',on?'1':'0')}catch(z){}delete g.restEnd;return re()}
+  if(k==='nod'){glStop();S.gl={id:G.id,g:null,quick:true};inBg((async()=>{if((sessionById(G.id)||{}).gym)await mutateSession(G.id,x=>{delete x.gym},'',{noAudit:true});await quickDone(G.id,true);if(S.sheetKind==='gym1')glEndDraw()})());return}
+  if(k==='noask'){G.ask=false;return glDraw(true)}
+  if(k==='finish'){const c=glCount(g);if(c.left&&!v&&!g.edit){G.ask=true;return glDraw(true)}return glFinish()}
+  if(k==='undoq'){quickDone(G.id,true);S.gl=null;return closeSheet()}
+  if(k==='details'){S.gl={id:G.id,g:glNew(sessionById(G.id)),saved:false};return openGym(G.id)}
+  const r=reviewFor(G.id);if(!r)return;
+  if(k==='edit'){const h=clone(r.gymLog);h.edit=1;delete h.restEnd;S.gl={id:G.id,g:h,open:null};return openGym(G.id)}
+  if(k==='del'){G.del=true;return glEndDraw(true)}if(k==='nodel'){G.del=false;return glEndDraw(true)}
+  if(k==='delok'){S.gl=null;closeSheet();const id=G.id;inBg((async()=>{await del(S.refs.reviews.doc(r.id));await mutateSession(id,x=>{x.status='planned';delete x.gym},'',{noAudit:true})})());return toast(tr('Log deleted'))}
+  const n=clone(r);n.updatedAt=new Date().toISOString();n.needsReview=false;
+  if(k==='rpe')n.rpe=+v;else if(k==='pain'){n.painLvl=v;if(v==='none'){n.painAt=[];n.painEx=[];n.painSide=''}}
+  else if(k==='painex'){const L=n.painEx||[];n.painEx=L.includes(v)?L.filter(x=>x!==v):[...L,v]}else if(k==='painat'){const L=n.painAt||[];n.painAt=L.includes(v)?L.filter(x=>x!==v):[...L,v]}else if(k==='prog'){S.gly=$('#sheetin').scrollTop;return openGymProg(v)}else return;
+  n.pain=composePain(n.painLvl,n.painAt||[],n.painNote,n.painSide);inBg(save(S.refs.reviews.doc(r.id),n));glEndDraw(true)}
+/* the log becomes the session's review. Written from the log each time, so finishing twice changes nothing */
+function glReview(s,g,prev){const c=glCount(g),now=new Date().toISOString(),h=clone(g);delete h.edit;delete h.restEnd;h.ex.forEach(e=>{delete e.any;e.s.forEach(x=>{delete x.own})});prev=prev&&!prev.quick?prev:null;
+  const min=g.start&&g.last?(g.last-g.start)/60000:0,sec=prev&&prev.durationSec?prev.durationSec:min>=5&&min<=180?Math.round(min)*60:(+s.durationMin||0)*60;
+  return Object.assign({},prev||{},{id:prev?prev.id:s.id,sessionId:s.id,week:s.week,date:prev?prev.date:s.date>today()?today():s.date,type:s.type,title:s.title,completion:c.done?'done':'rest',source:prev?prev.source:'manual',durationSec:c.done?sec:null,gymLog:h,createdAt:prev?prev.createdAt:now,updatedAt:now,needsReview:false})}
+function glFinish(){const G=S.gl,s=sessionById(G.id),r=glReview(s,G.g,reviewFor(G.id));glStop();
+  S.gl={id:G.id,g:null,r};inBg((async()=>{await save(S.refs.reviews.doc(r.id),r);await mutateSession(s.id,x=>{x.status=r.completion;delete x.gym},'',{noAudit:true})})());glEndDraw()}
+/* a session left open: the next day it is saved as it stands, so the sets still count */
+function glSweep(){if(S.glSwept||S.readonly||!S.rvLoaded||!S.weeksLoaded)return;S.glSwept=true;const t=today(),L=allSessions().filter(s=>s.gym&&s.date<t&&!(S.gl&&S.gl.g&&S.gl.id===s.id));
+  if(L.length)inBg((async()=>{for(const s of L){const any=s.gym.ex.some(e=>e.skip||e.s.some(x=>x.t)),r=any?glReview(s,s.gym,reviewFor(s.id)):null;if(r)await save(S.refs.reviews.doc(r.id),r);await mutateSession(s.id,x=>{if(r)x.status=r.completion;delete x.gym},'',{noAudit:true})}})())}
+/* ---- after Finish ---- */
+function glChange(e,P){const D=glDose(e.d),now=e.s.filter(x=>x.t),was=P.sets;if(!now.length||!was||e.skip)return now.length&&!was?tr('First time'):'';const top=L=>Math.max(...L.map(x=>x.w??0)),sum=L=>L.reduce((a,x)=>a+(x.r||0),0);
+  if(e.u&&P.u===e.u){const d=Math.round((top(now)-top(was))*100)/100;if(d)return `${Math.abs(d)} kg ${tr(d>0?'more':'less')}${e.u==='Each dumbbell'?' '+tr('on each dumbbell'):''} ${tr('than last time')}`}
+  if(D.kind==='tick'||now.length!==was.length&&D.kind!=='tick'){const d=now.length-was.length;return d?`${Math.abs(d)} ${tr(Math.abs(d)===1?'set':'sets')} ${tr(d>0?'more':'fewer')} ${tr('than last time')}`:tr('Same as last time')}
+  const d=sum(now)-sum(was);return d?`${Math.abs(d)} ${tr(D.kind==='sec'?(Math.abs(d)===1?'second':'seconds'):Math.abs(d)===1?'rep':'reps')} ${tr(d>0?'more':D.kind==='sec'?'less':'fewer')} ${tr('than last time')}`:tr('Same as last time')}
+function glListHTML(r,tap){return `<div class="list">${r.gymLog.ex.map(e=>{const L=e.s.filter(x=>x.t),D=glDose(e.d),W=[...new Set(L.map(x=>x.w).filter(x=>x!=null))],hurt=glHurt(r,e.n);
+  const b=`<span><b>${esc(e.n)}</b>${e.skip&&!L.length?`<small>${tr(e.skip==='pain'?'Skipped because of pain':'Skipped because of a niggle')}</small>`:!L.length?`<small>${tr('Not done')}</small>`:`<small>${e.u&&W.length?`${W.map(glW).join(', ')} kg${e.u==='Each dumbbell'?' '+tr('each dumbbell'):e.u==='Total, with the bar'?', '+tr('with the bar'):''}`:tr('No weight')}</small><small>${D.kind==='tick'?`${L.length} ${tr(L.length===1?'set':'sets')}`:`${tr(D.kind==='sec'?'Seconds':'Reps')} ${L.map(x=>x.r).join(', ')}${D.side?' '+tr('each '+D.side):''}`}</small>${tap?`<small class="c">${glChange(e,glLast(e.n,r.id,r.date))}</small>`:''}`}</span>`;
+  return tap&&L.length?`<button type="button" class="li" data-act="gl" data-k="prog" data-v="${esc(e.n)}">${b}${GL_IC.go}</button>`:`<div class="li">${b}</div>`}).join('')}</div>`}
+function glEndDraw(keep){const G=S.gl,s=sessionById(G.id),r=reviewFor(G.id)||G.r;if(!s||!r&&!G.quick)return closeSheet();S.sheetKind='gym1';S.sheetCtx=G.id;
+  const nm=esc(String(shownTitle(s)).split(' · ')[0]);
+  if(!r||r.quick||!r.gymLog)return glShow(`${glBar(s)}<div class="gl"><div class="done1"><span><b>${GL_SM} ${nm} ${tr('done')}</b>${tr('No sets or weights saved.')}</span>${r&&!r.quick||S.readonly?'':glB('undoq',tr('Undo'),'line')}</div>${S.readonly?'':glB('details',tr('Add sets and weights'),'line')}</div>`,keep);
+  const c=glCount(r.gymLog),ed=!S.readonly,lvl=r.painLvl||'none',chips=(k,L,on)=>`<div class="chips">${L.map(([v,l])=>`<button type="button" class="chipc ${on.includes(v)?'on':''}" data-act="gl" data-k="${k}" data-v="${esc(v)}" data-f="${k}${esc(v)}" aria-pressed="${on.includes(v)}">${esc(l)}</button>`).join('')}</div>`;
+  glShow(`${glBar(s)}<div class="gl"><div><h2 class="fin">${nm} · ${c.done} ${tr('of')} ${c.total} ${tr(c.total===1?'set':'sets')}</h2><p class="saved" style="margin-top:4px">${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long'}))}${r.durationSec?` · ${Math.round(r.durationSec/60)} min`:''} · ${GL_SM} ${tr('Saved')}</p></div>
+   ${glListHTML(r,true)}
+   ${ed&&c.done?`<fieldset><legend>${tr('How hard was it?')}</legend><div class="pick ten" role="radiogroup" aria-label="${esc(tr('How hard was it?'))}">${L.rpe.map((l,i)=>`<button type="button" role="radio" aria-checked="${r.rpe===i+1}" data-act="gl" data-k="rpe" data-v="${i+1}" data-f="rpe${i+1}" aria-label="${i+1}: ${esc(tr(l))}">${i+1}</button>`).join('')}</div><div class="ends"><span>1: ${esc(tr(L.rpe[0]).toLowerCase())}</span>${r.rpe?`<span class="cur">${r.rpe}: ${esc(tr(L.rpe[r.rpe-1]).toLowerCase())}</span>`:''}<span>10: ${esc(tr(L.rpe[9]).toLowerCase())}</span></div></fieldset>`:''}
+   ${ed?`<fieldset><legend>${tr('Any pain or niggles?')}</legend><div class="nig">${[['none','None'],['niggle','A niggle'],['pain','Pain']].map(([v,l])=>`<button type="button" aria-pressed="${lvl===v}" data-act="gl" data-k="pain" data-v="${v}" data-f="pain${v}">${tr(l)}</button>`).join('')}</div>
+    ${lvl==='none'?'':`<p class="q1">${tr('Which exercise?')}</p>${chips('painex',r.gymLog.ex.map(e=>[e.n,e.n]),r.painEx||[])}<p class="hint">${tr('Not sure? Leave it blank and Tarmo will be careful with all of them.')}</p><p class="q1">${tr('Where?')}</p>${chips('painat',PAIN_AT.map(a=>[a,tr(a)]),r.painAt||[])}${lvl==='pain'?`<p class="hint">${tr('If the pain does not go away, see a doctor or physio.')}</p>`:''}`}</fieldset>
+   ${G.del?`<div class="msg1" role="alert"><b>${tr('Delete this log?')}</b><span>${tr('Your sets and weights for this session will be deleted.')}</span><div class="two">${glB('nodel',tr('Keep it'),'line')}${glB('delok',tr('Delete'),'solid')}</div></div>`:`<div class="two">${glB('edit',tr('Edit'),'line')}${glB('del',tr('Delete this log'),'line')}</div>`}`:''}</div>`,keep)}
+/* ---- progress for one exercise ---- */
+function openGymProg(n,keep){const G=S.gl,L=glPast(n).filter(x=>x.e.s.some(y=>y.t)).reverse(),e0=L.length?L[L.length-1].e:null;if(!e0)return;const D=glDose(e0.d),u=e0.u&&L.some(x=>x.e.u===e0.u&&x.e.s.some(y=>y.t&&y.w!=null)),H=(u?L.filter(x=>x.e.u===e0.u):L).map(x=>{const T=x.e.s.filter(y=>y.t);return {r:x.r,T,e:x.e,v:u?Math.max(...T.map(y=>y.w??0)):D.kind==='tick'?T.length:Math.max(...T.map(y=>y.r||0))}});
+  S.sheetKind='gymprog';S.sheetCtx=n;const ttlx=u?tr('Heaviest weight each session'):D.kind==='sec'?tr('Longest hold each session'):D.kind==='tick'?tr('Sets each session'):tr('Most reps in a set, each session'),un=u?'kg':D.kind==='sec'?'s':D.kind==='tick'?tr('sets'):tr('reps'),last=glPast(n)[0],hurt=last&&(last.e.skip||glHurt(last.r,n)),fd=d=>fmtDate(d,{day:'numeric',month:'short'});
+  if(H.length>1){const V=H.map(x=>x.v),lo=Math.min(...V),hi=Math.max(...V),st=[1,2,2.5,5,10,20,25,50].find(x=>(hi-lo)/x<=3)||100,a=Math.max(0,Math.floor(lo/st)*st-(lo===hi?st:0)),b=Math.max(a+st*2,Math.ceil(hi/st)*st),tk=[];for(let q=a;q<=b+1e-6;q+=st)tk.push(Math.round(q*100)/100);
+    S.charts.gymp={type:'line',xLabels:H.map(x=>fd(x.r.date)),series:[{name:u?tr('Weight'):un,values:V,cls:'fg'}],yMin:a,yMax:b,ticks:tk,dots:1,area:0,h:200,unit:un,fmtY:q=>String(Math.round(q*100)/100)}}
+  const all=S.open.gpAll,rows=[...H].reverse(),sh=all?rows:rows.slice(0,5);
+  showSheet(`<div class="bar"><button class="btn sm ghost" data-act="glBack">← ${tr('Strength')}</button></div><div class="gl"><div class="top1"><h1>${esc(n)}</h1></div>
+   ${H.length>1?UI.chart(ttlx,`<div class="chart" data-chart="gymp"></div>${UI.m(tr('Tap the chart to see another day.'))}`):UI.card(ttlx,`<p><b>${fd(H[0].r.date)}: ${glW(H[0].v)} ${un}</b></p>${UI.m(tr('The chart starts after your second session.'))}`)}
+   ${hurt?'':`<p class="adv">${tr(u?'Same weight is fine. Add more only when all your reps feel comfortable.':'Same as last time is fine. Do more only when all your sets feel comfortable.')}</p>`}
+   <h4>${tr('Past sessions')}</h4><div class="list">${sh.map(x=>`<div class="li s"><span><b>${fd(x.r.date)}</b></span><span class="r">${u?`<b>${[...new Set(x.T.map(y=>y.w).filter(y=>y!=null))].map(glW).join(', ')} kg</b>`:''}<small>${D.kind==='tick'?`${x.T.length} ${tr(x.T.length===1?'set':'sets')}`:`${tr(D.kind==='sec'?'Seconds':'Reps')} ${x.T.map(y=>y.r).join(', ')}`}</small></span></div>`).join('')}${rows.length>5?`<button type="button" class="more" data-act="gpAll" aria-expanded="${!!all}">${all?tr('Show fewer'):`${tr('Show all')} ${rows.length} ${tr('sessions')}`} ${GL_IC.dn(all)}</button>`:''}</div></div>`,keep);drawCharts()}
 /* ================= feedback: answers, weekly check and a feedback form ================= */
 /* With the Supabase backend, feedback goes to the feedback table (the owner reads it in the
    Supabase dashboard); in the claude.ai version it is kept in the athlete's own logs. */
@@ -8627,7 +8824,7 @@ const doneish=st=>['done','modified','partial','replaced','stopped'].includes(st
 /* how much of a planned session was done, worked out from the log each time and never written to it: distance against plan,
    or time for sessions set by time. null = can't tell (no distance, races, gym work, a session eased at check-in), so it counts as done */
 const PART_AT=0.8; /* under 80% of the plan is "partly done"; 80% or more counts as the whole session */
-function doneShare(s,r){if(!s||!r||!(isRun(s.type)||s.type==='ride'||s.type==='cross')||s.type==='test'||sessionKind(s)==='race')return null;
+function doneShare(s,r){if(s&&r&&r.gymLog)return glCount(r.gymLog).share;if(!s||!r||!(isRun(s.type)||s.type==='ride'||s.type==='cross')||s.type==='test'||sessionKind(s)==='race')return null;
   return memo(['dsh',r.id,s.id,r.distanceKm,r.durationSec,r.quick,r.an?1:0,s.distanceKm,s.durationMin,s.reps].join('|'),()=>{
     const km=+r.distanceKm||0,min=(+r.durationSec||0)/60,pk=+s.distanceKm||0,pm=+s.durationMin||0;
     const byKm=pk&&km?km/pk:null,byT=pm&&min?min/pm:null,timed=!pk||+s.intervalSec>0||(s.segments||[]).some(x=>+x.sec>0&&!x.km);
@@ -9544,7 +9741,7 @@ document.addEventListener('click',()=>setTimeout(backSoon,60));
 function navLand(){const x=S.navTo;if(!x||navKey()!==x.key)return;S.navTo=null;const go=()=>scrollTo(0,x.y);go();[60,250].forEach(m=>setTimeout(()=>{if(navKey()===x.key&&Date.now()-S.navAt>m&&Math.abs(scrollY-x.y)>2&&!S.navMoved)go()},m));S.navMoved=false;
   if(x.sheet){const f=x.sheet.k==='hist'?openHist:openDetail;try{f(x.sheet.ctx);if(x.sheet.more)ACT.detMore({dataset:{id:x.sheet.ctx}});$('#sheetin').scrollTop=x.sheet.y}catch(e){}}}
 addEventListener('touchmove',()=>{S.navMoved=true;S.calMoved=true},{passive:true});addEventListener('wheel',()=>{S.navMoved=true;S.calMoved=true},{passive:true});
-function render(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;doRender();if(BK.hash==null)BK.hash=location.hash;backSoon()})}
+function render(){glSweep();if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;doRender();if(BK.hash==null)BK.hash=location.hash;backSoon()})}
 function route(){if(location.hash==='#week'){history.replaceState(null,'','#today');setTimeout(()=>{try{openWeekOverview()}catch(e){}},400);return 'today'}const h=(location.hash||'#today').slice(1);return ['plan','today','fuel','history','analytics','settings','builder','profile','coach','guide'].includes(h)?h:'today'}
 /* the app is a fixed page like a native app: no pinch or double-tap zoom (maps still zoom) */
 (()=>{const inMap=e=>e.target&&e.target.closest&&e.target.closest('.leaflet-container');
@@ -10829,12 +11026,12 @@ function dmStageHTML(k,sp,label,x){return `<div class="dmstage" data-k="${esc(k)
   <div class="dmctl"><button type="button" data-act="dmSlow" aria-pressed="false" aria-label="${esc(tr('Slow motion'))}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M11 6 4 12l7 6V6zm9 0-7 6 7 6V6z" fill="currentColor"/></svg></button><button type="button" data-act="dmPlay" aria-label="${esc(tr(DM_REDUCE?'Play':'Pause'))}">${DM_REDUCE?'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>'}</button></div></div>`}
 function openExercise(sid,i){
   const s=sessionById(sid)||(S.exCache||{})[sid], e=s&&s.exercises&&s.exercises[+i]; if(!e)return;
-  const x=exInfo(e.name), back=S.sheetKind==='detail'?sid:null, fromLib=S.sheetKind==='lib'; S.sheetKind='exercise'; S.sheetCtx={sid,back};
+  const x=exInfo(e.name), back=S.sheetKind==='detail'?sid:null, fromLib=S.sheetKind==='lib'||sid==='gl'; S.sheetKind='exercise'; S.sheetCtx={sid,back};
   const m=x&&EXM[x.key], lv=m?[[m[1],tr('Easier')],[x.key,tr('This one')],[m[2],tr('Harder')]].filter(z=>z[0]&&EXL[z[0]]&&EXM[z[0]]):[];
   const vid=x?.v?`<div class="exvid" data-v="${esc(x.v)}"><button class="explay" data-act="exPlay" data-v="${esc(x.v)}" aria-label="Play the demo video"><img src="https://i.ytimg.com/vi/${esc(x.v)}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="exbtn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="excap">Watch the demo</span></button></div>`:'';
   const kit=exKit(x,e.name),more=[x?det('exAll',tr('Full steps'),`<div id="exHow">${exHowHTML(x)}</div>`,!m):'',e.notes?det('exNote',tr('In this session'),`<p>${esc(e.notes)}</p>`,false):'',lv.length>1?det('exVer',tr('Easier and harder versions'),`<div class="exlv" role="group" aria-label="${esc(tr('Versions'))}">${lv.map(([k,l])=>`<button type="button" data-act="exLv" data-k="${esc(k)}" aria-pressed="${k===x.key}"><span>${esc(EXN[k]||e.name)}</span><small>${l}</small></button>`).join('')}</div>`,false):'',
     `<p><a class="btn sm ghost" href="${esc(ytSearch(e.name))}" target="_blank" rel="noopener">${tr(x?.v?'More videos on YouTube':'Watch a demo on YouTube')}</a></p>${x?.v?`<p class="small mut">${tr('Videos are from YouTube, chosen as clear demonstrations. Tarmo isn’t linked to their makers.')}</p>`:''}`].filter(Boolean).join('');
-  showSheet(`<div class="bar"><button class="btn sm ghost" data-act="${back?'detail':fromLib?'exLibBack':'close'}" ${back?`data-id="${esc(back)}" data-keep="1"`:''}>${back||fromLib?'← '+esc(kindLabel(s)):tr('Close')}</button>${back||fromLib?`<button class="btn sm ghost" data-act="close">${tr('Close')}</button>`:''}</div>
+  showSheet(`<div class="bar"><button class="btn sm ghost" data-act="${back?'detail':sid==='gl'?'glBack':fromLib?'exLibBack':'close'}" ${back?`data-id="${esc(back)}" data-keep="1"`:''}>${back||fromLib?'← '+esc(sid==='gl'?tr('Strength'):kindLabel(s)):tr('Close')}</button>${back||fromLib?`<button class="btn sm ghost" data-act="close">${tr('Close')}</button>`:''}</div>
    <h2 id="exT">${esc(e.name)}</h2>
    <p class="mut exkit" id="exK">${esc(kit)}</p>
    <p class="exdose"><b>${esc(e.sets)}</b> ${+e.sets===1?tr('set'):tr('sets')} <b>${esc(tDose(e))}</b>${/^\d+([–-]\d+)?$/.test(String(e.reps))?' '+tr('reps'):''}${e.load?` <span class="mut">· ${esc(e.load)}</span>`:''}</p>
@@ -10973,7 +11170,7 @@ function structureHTML_P(s,o){o=o||{};
   if(s.type==='strength'||s.type==='plyo'){
     const sid=s.id||'lib'; (S.exCache||(S.exCache={}))[sid]=s;
     return `<ol class="exlist exl2">${s.exercises.map((e,i)=>{const x=exInfo(e.name),m=x&&EXM[x.key],pic=m&&DMOT[m[0]]?dmStill(m[0],dmMoments(DMOT[m[0]])[1],dmWho(x.key)):'';return `<li data-act="exOpen" data-sid="${esc(sid)}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(e.name)}: ${esc(tr('how to do it'))}"><span class="exth">${pic||`<b>${i+1}</b>`}</span><div style="min-width:0"><div class="ext">${esc(e.name)}</div>${exKit(x,e.name)?`<div class="exk">${esc(exKit(x,e.name))}</div>`:''}
-        <div class="exdose"><b>${esc(e.sets)}</b> ${+e.sets===1?tr('set'):tr('sets')} <b>${esc(tDose(e))}</b>${/^\d+([–-]\d+)?$/.test(String(e.reps))?' '+tr('reps'):''}</div></div><span class="exgo2" aria-hidden="true">›</span></li>`}).join('')}</ol>${s.type==='plyo'?`<p class="small mut">Total ground contacts: ${s.exercises.reduce((a,e)=>a+(+e.contacts||0),0)}</p>`:''}`;
+        <div class="exdose"><b>${esc((e=gymOK(s)?Object.assign({},e,glPlan(e)):e).sets)}</b> ${+e.sets===1?tr('set'):tr('sets')} <b>${esc(tDose(e))}</b>${/^\d+([–-]\d+)?$/.test(String(e.reps))?' '+tr('reps'):''}</div></div><span class="exgo2" aria-hidden="true">›</span></li>`}).join('')}</ol>${s.type==='plyo'?`<p class="small mut">Total ground contacts: ${s.exercises.reduce((a,e)=>a+(+e.contacts||0),0)}</p>`:''}`;
   }
   return `<p class="mut">${esc(s.objective)}</p>`;
 }
@@ -11042,7 +11239,7 @@ function detChange(s){const wkSess=(S.weeks[s.week]?.sessions||[]).filter(x=>x.i
   return [mrow('adjS',tr('Adjust this session'),adjListHTML(s,wkSess,changed)+'<div id="adjBox"></div>',false,tr('move, swap or make it easier'),'adj'),mrow('chist',tr('Change history'),`<div id="auditBox" class="small mut">${tr('Loading…')}</div>`,false,tr('every change to this session'),'hist')]}
 function moreSessHTML(s){return `<div class="bar"><button class="btn sm ghost" data-act="detBack" data-id="${esc(s.id)}">← ${esc(String(s.title||'').split(' · ')[0])}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <h2 class="libh">${tr('More information')}</h2><div class="morepg">${s.type==='rest'?`<div class="morelist">${detChange(s).join('')}</div>`:sessionRowsHTML(s,{noSteps:isRun(s.type)&&!S.tmOn&&(['quality','test'].includes(s.type)||s.reps||(s.segments||[]).length),change:detChange(s)})}</div>`}
-const stripMeta=s=>{const c=clone(s);delete c.original;delete c.status;delete c.raceTarget;delete c.raceStrategy;delete c.notes;delete c.week;delete c.updatedAt;return c};
+const stripMeta=s=>{const c=clone(s);delete c.original;delete c.status;delete c.raceTarget;delete c.raceStrategy;delete c.notes;delete c.week;delete c.updatedAt;delete c.gym;return c};
 async function loadAudit(id){
   try{const sn=await S.refs.edits.where('sessionId','==',id).get();
     const rows=sn.docs.map(d=>d.data()).sort((a,b)=>b.at.localeCompare(a.at));
@@ -11143,8 +11340,8 @@ function scale(name,label,labels,val,{stars=false,ten=false}={}){
 }
 const L={sleep:['Very poor','Poor','Fair','Good','Excellent'],energy:['Very low','Low','Usual','Good','Excellent'],sore:['Very sore','Sore','A bit tired','Good','Fresh'],
   motiv:['Very low','Low','Neutral','Good','Very high'],stress:['Very high','High','Moderate','Low','Very low'],rating:['Very poor','Poor','Acceptable','Good','Excellent'],
-  rpe:['Very, very easy','Very easy','Easy','Comfortable','Moderate','Somewhat hard','Hard','Very hard (7–8)','Very hard','Maximum effort'],
   impact:['Very low','Low','Moderate','High','Very high'],energyAfter:['Drained','Low','Usual','Good','Excellent']};
+/* the only words for effort, 1 to 10, in both apps */
 L.rpe=['Very, very easy','Very easy','Easy','Easy–moderate','Moderate','Moderate–hard','Hard','Hard–very hard','Very hard','Maximum effort'];
 const fnum=(fd,k)=>{const v=(fd.get(k)||'').toString().trim();if(v==='')return null;const n=Number(v);return isFinite(n)?n:NaN};
 const fstr=(fd,k)=>(fd.get(k)||'').toString().trim();
@@ -11263,11 +11460,11 @@ async function decide0(id,v){
 }
 /* strength, jumps, drills and mobility: often done without a watch, so one tap marks them done */
 const isSupport=s=>!!s&&['strength','plyo','mobility'].includes(s.type);
-async function quickDone(id){const s=sessionById(id);if(!s)return;const old=reviewFor(id);
+async function quickDone(id,quiet){const s=sessionById(id);if(!s)return;const old=reviewFor(id);
   if(old){if(!old.quick)return;inBg((async()=>{await del(S.refs.reviews.doc(id));await mutateSession(id,x=>{x.status='planned'},'',{noAudit:true})})());return}const now=new Date().toISOString();
   const r={id:s.id,sessionId:s.id,week:s.week,date:s.date,type:s.type,title:s.title,completion:'done',quick:true,source:'manual',durationSec:(+s.durationMin||0)*60,createdAt:now,updatedAt:now};
-  inBg((async()=>{await save(S.refs.reviews.doc(id),r);await mutateSession(id,x=>{x.status='done'},'',{noAudit:true})})());
-  toastUndo(tr('Marked as done'),()=>inBg((async()=>{await del(S.refs.reviews.doc(id));await mutateSession(id,x=>{x.status='planned'},'',{noAudit:true})})()))}
+  {const p=(async()=>{await save(S.refs.reviews.doc(id),r);await mutateSession(id,x=>{x.status='done'},'',{noAudit:true})})();inBg(p);if(quiet)await p.catch(()=>{})}
+  if(!quiet)toastUndo(tr('Marked as done'),()=>inBg((async()=>{await del(S.refs.reviews.doc(id));await mutateSession(id,x=>{x.status='planned'},'',{noAudit:true})})()))}
 function restReview(s,notes=''){const now=new Date().toISOString();return {id:s?s.id:rid(),sessionId:s?s.id:null,week:s?s.week:null,date:s?s.date:today(),type:s?s.type:'rest',title:s?s.title:'Rest day',completion:'rest',notes,source:'manual',createdAt:now,updatedAt:now}}
 
 /* ---------- review ---------- */
@@ -11277,6 +11474,7 @@ function compSegHTML(v){const g=Math.max(0,COMP3.findIndex(x=>x[1].some(y=>y[0]=
   return `<div class="fld" id="compSeg"><span class="bplab">${tr('Did you complete it?')}</span><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-label="${esc(tr('Did you complete it?'))}">${COMP3.map((x,i)=>`<button type="button" data-act="compSet" data-v="${x[1][0][0]}" aria-pressed="${i===g}">${tr(x[0])}</button>`).join('')}</div>
    <div class="chips" style="margin-top:8px">${COMP3[g][1].map(([k,l])=>`<button type="button" class="chipc ${k===v?'on':''}" data-act="compSet" data-v="${k}" aria-pressed="${k===v}">${tr(l)}</button>`).join('')}</div></div>`}
 function openReview(id,extra){
+  {const s=id?sessionById(id):null,r=s&&reviewFor(id);if(gymOK(s)&&!(r&&r.gym&&r.gym.length&&!r.gymLog)&&!(r&&!r.quick&&!r.gymLog&&!r.needsReview))return openGym(id,{fresh:!(S.gl&&S.gl.id===id&&S.gl.g)})}
   const s=id?sessionById(id):null; const r=(id&&reviewFor(id))||{};
   const ci=id?checkinFor(id):null;
   S.sheetKind='review';S.sheetCtx={id,extra:!!extra,rid:r.id||(id||rid())};S.rvFile=null;
@@ -11701,7 +11899,7 @@ function openHist_P(id){
    ${run0&&shoes().length?(()=>{const sh=shoeOf(r);return `<div class="wline2">${SHOE_SVG}${sh?`${esc(sh.name)} · ${fmtKm(shoeKm(sh))} km`:tr('No shoes chosen')}<button type="button" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">${sh?tr('Change'):tr('Choose')}</button></div>`})():''}
    ${run0?'':UI.figs([r.rpe?[tr('Effort'),r.rpe,'',`${tr('out of')} 10`]:null,r.rating?[tr('Session rating'),r.rating,'',`${tr('out of')} 5`]:null],3)}<dl class="kv">${[['Energy after',r.energyAfter?r.energyAfter+'/5':null],['Recovery impact',r.recoveryImpact?r.recoveryImpact+'/5':null],...(!(r.an||r.route)?[...(run0?[]:[['Distance',r.distanceKm?fmtKm2(r.distanceKm)+' km':null],['Duration',r.durationSec?fmtClock(r.durationSec):null]]),['Avg HR',r.avgHr],['Max HR',r.maxHr],['Cadence',r.cadence],['Elevation',r.elevation!=null?r.elevation+' m':null]]:[])].filter(x=>x[1]!=null&&x[1]!=='').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    ${r.splits?.some(x=>x!=null)&&!S.repsShown?.[r.id]?`<div><p class="lbl" style="margin-bottom:8px">Splits${tgt?` · target ${fmtClock(tgt.lo)}–${fmtClock(tgt.hi)}`:''}</p><div class="row mono">${r.splits.map((x,i)=>`<span class="chip" style="color:${x!=null&&tgt&&x>=tgt.lo-3&&x<=tgt.hi+3?'var(--acc)':'var(--fg)'}">${i+1}: ${fmtClock(x)}</span>`).join('')}</div></div>`:''}
-   ${r.gym?.length?`<div class="scroll"><table class="t"><thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>kg</th></tr></thead><tbody>${r.gym.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${esc(g.sets)}</td><td class="n">${esc(g.reps)}</td><td class="n">${esc(g.weight)}</td></tr>`).join('')}</tbody></table></div>`:''}
+   ${r.gymLog?`<div class="gl">${glListHTML(r,false)}</div>`:r.gym?.length?`<div class="scroll"><table class="t"><thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>kg</th></tr></thead><tbody>${r.gym.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${esc(g.sets)}</td><td class="n">${esc(g.reps)}</td><td class="n">${esc(g.weight)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.plyo?.length?`<div class="scroll"><table class="t"><thead><tr><th>Exercise</th><th>Landings</th><th>Quality</th><th>Discomfort</th></tr></thead><tbody>${r.plyo.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${esc(g.contacts??'')}</td><td class="n">${esc(g.quality??'')}</td><td>${esc(g.discomfort)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${r.tags?.length?`<div class="stack small"><p class="lbl">How it felt</p><div class="chips">${r.tags.map(t=>`<span class="chipc" style="cursor:default">${esc(t)}</span>`).join('')}</div></div>`:''}
    ${r.pain?`<div class="prose"><p class="lbl">Pain or niggles</p><p>${esc(r.pain)}</p></div>`:''}
@@ -13579,7 +13777,7 @@ function unlockPage(){if(PGY==null)return;const y=PGY,k=PGK;PGY=null;document.do
     if(kb){s.style.top=V.offsetTop+'px';s.style.bottom='auto';s.style.height=V.height+'px'}else if(was){s.style.top=s.style.bottom=s.style.height=''}
     if(kb&&!was)setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#sheetin'))a.scrollIntoView({block:'center'})},60);was=kb};
   V.addEventListener('resize',fit);V.addEventListener('scroll',fit)})();
-function closeSheet(){if(S.sheetKind==='checkin')ciDraftClear();S.plnOpen=null;S.plnText='';if(S.sheetKind==='coach')coachEnd();$('#sheet').hidden=true;$('#sheetin').innerHTML='';$('#sheethd').innerHTML='';$('#sheetft').innerHTML='';{const s=$('#sheet');s.style.top=s.style.bottom=s.style.height='';s.classList.remove('kb','hasft','onplan')}S.wbPlan=false;unlockPage();S.sheetKind=null;S.sheetCtx=null;lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});render()}
+function closeSheet(){if(S.gl&&S.sheetKind==='gym1'){glStop();S.gl=null}if(S.sheetKind==='checkin')ciDraftClear();S.plnOpen=null;S.plnText='';if(S.sheetKind==='coach')coachEnd();$('#sheet').hidden=true;$('#sheetin').innerHTML='';$('#sheethd').innerHTML='';$('#sheetft').innerHTML='';{const s=$('#sheet');s.style.top=s.style.bottom=s.style.height='';s.classList.remove('kb','hasft','onplan')}S.wbPlan=false;unlockPage();S.sheetKind=null;S.sheetCtx=null;lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});render()}
 function confirmBox(msg,ok,kind,typed){
   return new Promise(res=>{const c=$('#confirm');
     $('#confirmin').innerHTML=`<p style="font-size:16px">${esc(msg)}</p>${typed?`<div class="fld"><label for="cf_t">Type DELETE to confirm</label><input id="cf_t" autocomplete="off"></div>`:''}<div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cfNo">Cancel</button><button class="btn ${kind==='danger'?'danger':'primary'}" id="cfYes" style="${kind==='danger'?'':'font-size:16px'}" ${typed?'disabled':''}>${esc(ok)}</button></div>`;
@@ -13753,7 +13951,7 @@ const ACT={
     toastUndo(tr('Session deleted'),()=>{W0.updatedAt=new Date().toISOString();inBg(save(weekRef(s.week),W0))})},
   shareRun:el=>shareRun(el.dataset.id),shareMonth:el=>shareMonth(el.dataset.m),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
   shoeOpen:el=>openShoe(el.dataset.id),shoeDel:el=>shoeDel(el),shoeDef:async el=>{if(await saveShoes(shoes(),{defaultShoe:el.dataset.id})){shoeEnd();toast(tr('This is now your usual pair'))}},shoeRetire:el=>shoeRetire(el),shoeBack:el=>shoeBack(el),
-  coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{gymEnd();closeSheet()},
+  coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{const id=gymc&&gymc.id;gymEnd();if(id&&gymOK(sessionById(id)))openGym(id);else closeSheet()},gl:el=>glDo(el),glOut:()=>{glStop();S.gl=null;closeSheet()},glBack:()=>{if(!S.gl)return closeSheet();openGym(S.gl.id);$('#sheetin').scrollTop=S.gly||0},gpAll:()=>{S.open.gpAll=!S.open.gpAll;openGymProg(S.sheetCtx,true)},
   crsDel:async el=>{const id=el.dataset.id,old=sessionById(id)?.course;if(!old)return;try{await mutateSession(id,x=>{delete x.course},'',{noAudit:true});if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render();toastUndo(tr('Course removed'),()=>inBg(mutateSession(id,x=>{x.course=old},'',{noAudit:true}).then(()=>{if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()})))}catch(e){toast(errMsg(e),true)}},
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsView:async el=>{S.open.rpSplits=true;await setRaceField(el.dataset.id,'courseView',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
