@@ -3978,8 +3978,6 @@ function yearCardTodayHTML(){const t=today(),md=t.slice(5);if(!(md>='12-15'||md<
 const shoes=()=>(S.profile?.shoes||[]);
 /* every run done in this pair, all of it or part of it. Skipped runs and rest don't count; nothing is ever retired or capped by the app */
 function shoeKm(sh){return Math.round(((+sh.startKm||0)+S.reviews.filter(r=>r.shoeId===sh.id&&isRun(r.type||'run')&&(r.completion?doneish(r.completion):true)).reduce((a,r)=>a+Math.max(0,+r.distanceKm||0),0))*10)/10}
-/* the distance to be reminded at, kept in `limit` as before; 0 is no reminder */
-const shoeRem=s=>s.limit===0?0:+s.limit>0?+s.limit:600;
 /* the default pair, only while it is still in use */
 const defShoe=()=>shoes().find(x=>x.id===S.profile?.defaultShoe&&!x.retired);
 function shoeSelectHTML(cur){
@@ -3987,73 +3985,47 @@ function shoeSelectHTML(cur){
   const def=cur===undefined?defShoe()?.id||'':cur||'';
   return `<div class="fld"><label for="rv_shoe">Shoes</label><select id="rv_shoe" name="shoeId"><option value="">Not recorded</option>${list.map(s=>`<option value="${esc(s.id)}" ${def===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>`;
 }
-/* the bar stretches to whichever is longer, the total or the reminder, with a mark where the reminder is */
-function shoeBarHTML(km,rem){
-  if(!rem)return '';
-  const max=Math.max(km,rem),fill=Math.min(100,Math.max(0,km/max*100)),at=rem/max*100,pc=v=>Math.round(v*10)/10;
-  return `<div class="shbar" aria-hidden="true"><div class="shtrack"><i style="width:${pc(fill)}%"></i></div><b style="left:${pc(at)}%"></b><span style="${at>50?`right:${pc(100-at)}%`:`left:${pc(at)}%`}">${tr(`Reminder ${fmtKm(rem)} km`)}</span></div>`;
-}
-const shoeTotalHTML=km=>`<div class="shkm"><b>${fmtKm(km)} km</b> <span>${tr('in total')}</span></div>`;
-function shoeCardHTML(s){
-  const km=shoeKm(s),rem=shoeRem(s),id=esc(s.id),isDef=S.profile?.defaultShoe===s.id;
-  return `<div class="item shoe" data-shoe="${id}" style="cursor:default"><div class="shmain"><div class="t">${esc(s.name)}${isDef?` <span class="tag">${tr('Default')}</span>`:''}</div>
-     ${shoeTotalHTML(km)}${shoeBarHTML(km,rem)}
-     ${det('shoeRem-'+s.id,tr(rem?'Change reminder':'Reminder: off'),`<div class="stack"><div class="fld"><label for="shr_${id}">${tr('Remind me at (km)')}</label><input id="shr_${id}" inputmode="numeric" value="${rem||''}" placeholder="600"></div>
-       <div class="row" style="gap:6px"><button type="button" class="btn sm" data-act="shoeRemSet" data-id="${id}">${tr('Save reminder')}</button>${rem?`<button type="button" class="btn sm ghost" data-act="shoeRemOff" data-id="${id}">${tr('Turn off')}</button>`:''}</div></div>`)}</div>
-     <div class="row" style="gap:6px"><button class="btn sm ghost" data-act="shoeRace" data-id="${id}" aria-pressed="${isRaceShoe(s)}">${isRaceShoe(s)?'Racing shoe ✓':'Racing shoe?'}</button>${isDef?'':`<button class="btn sm" data-act="shoeDef" data-id="${id}">Make default</button>`}<button class="btn sm ghost" data-act="shoeRetire" data-id="${id}">Retire</button></div></div>`;
-}
+/* a plain list: name, total and which pair is used by default. Tapping one opens its page */
 function shoesHTML(){
-  const L=shoes().filter(s=>!s.retired),R=shoes().filter(s=>s.retired);
-  return `<div class="section"><div class="hd"><h3>Shoes</h3></div><div class="panel stack small">
-   <p class="mut">${tr('Tarmo adds up the kilometres on each pair and keeps counting until you tap Retire. Most running shoes are worth checking for wear at around 500–800 km.')}</p>
-   ${L.length?`<div class="list">${L.map(shoeCardHTML).join('')}</div>`:''}
-   ${R.length?det('shoeRetired',tr(`Retired pairs (${R.length})`),`<div class="shret">${R.map(s=>`<div data-shoe="${esc(s.id)}"><div><div class="t">${esc(s.name)}</div>${shoeTotalHTML(shoeKm(s))}</div><button type="button" class="btn sm ghost" data-act="shoeBack" data-id="${esc(s.id)}">${tr('Bring back')}</button></div>`).join('')}</div>`):''}
-   <form id="shoeForm" class="stack" novalidate><div class="fld"><label for="sh_n">Add a pair</label><input id="sh_n" name="name" placeholder="e.g. Pegasus 41, blue"></div>
-     <div class="fg2"><div class="fld"><label for="sh_k">Km so far</label><input id="sh_k" name="startKm" inputmode="decimal" placeholder="0"></div><div class="fld"><label for="sh_l">${tr('Reminder (km)')}</label><input id="sh_l" name="limit" inputmode="numeric" placeholder="600"><span class="hint">${tr('Type 0 for no reminder.')}</span></div></div>
-     <button class="btn" type="submit" style="align-self:flex-start">Add shoes</button></form>
-   <p class="mut">Synced runs use your default pair; change it on any run’s review.</p></div></div>`;
+  const L=shoes().filter(s=>!s.retired),R=shoes().filter(s=>s.retired),d=defShoe(),row=s=>`<button type="button" class="shrow" data-act="shoeOpen" data-id="${esc(s.id)}"><span class="shnm" data-notr>${esc(s.name)}</span>${d&&d.id===s.id?`<span class="tag">${tr('Usual')}</span>`:''}<b>${fmtKm(shoeKm(s))} km</b><i aria-hidden="true">›</i></button>`;
+  return `<div class="section"><div class="hd"><h3>${tr('Shoes')}</h3></div>${L.length?`<div class="shlist">${L.map(row).join('')}</div>`:`<p class="mut">${tr('No shoes added yet.')}</p>`}
+   <button type="button" class="btn" style="margin-top:14px" data-act="shoeOpen" data-id="">${tr('+ Add shoes')}</button>
+   ${R.length?`<div style="margin-top:14px">${det('shoeRetired',`${tr('Retired')} (${R.length})`,`<div class="shlist">${R.map(row).join('')}</div>`)}</div>`:''}</div>`;
 }
+/* one pair on its own page, or a new one */
+function openShoe(id){
+  const s=id?shoes().find(x=>x.id===id):null;if(id&&!s)return closeSheet();const d=defShoe();S.sheetKind='shoe';S.sheetCtx=id;
+  showSheet(`<div class="bar"><button class="btn sm ghost" data-act="close">← ${tr('Shoes')}</button></div><div class="stack">
+   <h2${s?' data-notr':''}>${s?esc(s.name):tr('Add shoes')}</h2>${s?`<p class="shtot"><b>${fmtKm(shoeKm(s))} km</b> ${tr('in total')}${d&&d.id===s.id?` · ${tr('your usual pair')}`:''}</p>`:''}
+   <form id="shoeForm" class="stack" data-id="${esc(id||'')}" novalidate><div class="fld"><label for="sh_n">${tr('Name')}</label><input id="sh_n" name="name" maxlength="60" value="${s?esc(s.name):''}"></div>
+    ${s?'':`<div class="fld"><label for="sh_k">${tr('Km so far')}</label><input id="sh_k" name="startKm" inputmode="decimal" placeholder="0"></div>`}
+    <button class="btn primary block" type="submit">${tr(s?'Save name':'Add shoes')}</button></form>
+   ${!s?'':`${s.retired?`<button type="button" class="btn block" data-act="shoeBack" data-id="${esc(id)}">${tr('Bring back')}</button>`:`${d&&d.id===s.id?'':`<button type="button" class="btn block" data-act="shoeDef" data-id="${esc(id)}">${tr('Make usual')}</button>`}<button type="button" class="btn block" data-act="shoeRetire" data-id="${esc(id)}">${tr('Retire')}</button>`}
+   <button type="button" class="btn block" data-act="shoeDel" data-id="${esc(id)}">${tr('Delete')}</button>`}</div>`)}
+const shoeEnd=()=>{if(S.sheetKind==='shoe')closeSheet()};
 /* racing shoes (carbon plates, light foams) usually make you a few seconds a kilometre quicker, so comparisons allow for them */
 const RACE_SHOE_RX=/vaporfly|alphafly|metaspeed|adios pro|endorphin (pro|elite)|rocket ?x|fast-r|deviate elite|cielo x|sc elite|carbon x|hyperion elite|fuelcell (rc|sc) elite|takumi sen|zoom ?x|racer|racing|spike/i;
 const isRaceShoe=s=>!!s&&(s.race===true||(s.race!==false&&RACE_SHOE_RX.test(s.name||'')));
 const SHOE_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none"><path d="M3 16c4 0 6-2 8-6l2 2c2 2 5 3 8 3v3H3z"/></svg>';
 /* only the pair saved on the run: what is shown is what is counted */
 const shoeOf=r=>shoes().find(x=>x.id===r.shoeId);
-async function shoeRace(el){const L=shoes().map(x=>x.id===el.dataset.id?Object.assign({},x,{race:!isRaceShoe(x)}):x);await saveShoes(L);render()}
 async function saveShoes(list,extra){
   const old=S.profile,P=Object.assign(clone(old),{shoes:list},extra||{}); S.profile=P;
   try{await save(S.refs.profile,P);render();return true}catch(e){S.profile=old;toast(errMsg(e),true);render();return false}
 }
 const shoeSet=(id,ch,extra)=>saveShoes(shoes().map(x=>x.id===id?Object.assign({},x,ch):x),extra);
 async function submitShoe(form){
-  const fd=new FormData(form),name=fstr(fd,'name'); if(!name)return toast('Give the shoes a name.',true);
-  const sk=parseFloat(fstr(fd,'startKm').replace(/,(?=\d{3}\b)/g,'').replace(',','.')||'0'),lim=parseInt(fstr(fd,'limit')||'600',10);
-  const sh={id:'sh'+rid(),name,startKm:sk>0?sk:0,limit:lim>=0?lim:600,added:today()};
-  if(await saveShoes([...shoes(),sh],defShoe()?{}:{defaultShoe:sh.id}))toast('Shoes added');
+  const fd=new FormData(form),name=fstr(fd,'name').trim(),id=form.dataset.id; if(!name)return toast(tr('Give the shoes a name.'),true);
+  if(id){if(await shoeSet(id,{name}))shoeEnd();return}
+  const sk=parseFloat(fstr(fd,'startKm').replace(/,(?=\d{3}\b)/g,'').replace(',','.')||'0');
+  const sh={id:'sh'+rid(),name,startKm:sk>0?sk:0,added:today()};
+  if(await saveShoes([...shoes(),sh],defShoe()?{}:{defaultShoe:sh.id})){shoeEnd();toast(tr('Shoes added'))}
 }
-async function shoeRetire(el){const id=el.dataset.id;if(await shoeSet(id,{retired:true},S.profile?.defaultShoe===id?{defaultShoe:''}:{}))toast(tr('Moved to Retired pairs'))}
-async function shoeBack(el){const id=el.dataset.id;if(await shoeSet(id,{retired:false},defShoe()?{}:{defaultShoe:id}))toast(tr('Pair brought back'))}
-async function shoeRemSet(el){
-  const v=($('#shr_'+el.dataset.id)?.value||'').trim().replace(/,/g,''); if(!/^\d{1,5}$/.test(v))return toast(tr('Type a distance in km.'),true);
-  if(await shoeSet(el.dataset.id,{limit:+v}))toast(+v?tr('Reminder saved'):tr('Reminder off'));
-}
-async function shoeRemOff(el){if(await shoeSet(el.dataset.id,{limit:0}))toast(tr('Reminder off'))}
-/* the wear reminder: once for each pair and distance. It stays for the rest of the day it is first seen, unless closed */
-function shoeDue(s){const rem=shoeRem(s),was=+s.reminded||0;return !s.retired&&rem>0&&shoeKm(s)>=rem&&(rem>was||rem===was&&s.remindedOn===today())}
-function shoeAlertHTML(){
-  if(S.readonly)return '';
-  return shoes().filter(shoeDue).map(s=>`<div class="panel small nudge shrem" data-shoerem="${esc(s.id)}"><button type="button" class="x" data-act="shoeRemX" data-id="${esc(s.id)}" aria-label="${tr('Dismiss')}">×</button><p><strong>${esc(s.name)}</strong></p><p>${tr(`These have done ${fmtKm(shoeKm(s))} km. Check them for wear.`)}</p></div>`).join('');
-}
-function shoeRemX(el){const s=shoes().find(x=>x.id===el.dataset.id);if(s)return shoeSet(s.id,{reminded:shoeRem(s),remindedOn:''})}
-/* it only counts as shown once it has really been on the screen */
-let shoeIO=null;
-function shoeWatch(){
-  if(shoeIO){shoeIO.disconnect();shoeIO=null}
-  const L=document.querySelectorAll('#view [data-shoerem]'); if(!L.length||S.readonly||!window.IntersectionObserver)return;
-  shoeIO=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting||!e.target.isConnected)return;shoeIO&&shoeIO.unobserve(e.target);
-    const s=shoes().find(x=>x.id===e.target.dataset.shoerem); if(s&&shoeDue(s)&&+s.reminded!==shoeRem(s))shoeSet(s.id,{reminded:shoeRem(s),remindedOn:today()})}),{threshold:.6,rootMargin:'0px 0px -70px 0px'});
-  L.forEach(x=>shoeIO.observe(x));
-}
+async function shoeRetire(el){const id=el.dataset.id;if(await shoeSet(id,{retired:true,wasRetired:true},S.profile?.defaultShoe===id?{defaultShoe:''}:{})){shoeEnd();toast(tr('Moved to Retired'))}}
+async function shoeBack(el){const id=el.dataset.id;if(await shoeSet(id,{retired:false},defShoe()?{}:{defaultShoe:id})){shoeEnd();toast(tr('Pair brought back'))}}
+/* only the pair goes: the runs done in it, and their distances, are never touched */
+async function shoeDel(el){const id=el.dataset.id;if(!(await confirmBox(tr('Delete these shoes? Your runs stay.'),tr('Delete'),'danger')))return;
+  if(await saveShoes(shoes().filter(x=>x.id!==id),S.profile?.defaultShoe===id?{defaultShoe:''}:{})){shoeEnd();toast(tr('Shoes deleted'))}}
 
 /* ================= heat adjustment ================= */
 function heatPct(tC,dpC){const s=(tC*9/5+32)+(dpC*9/5+32);
@@ -4217,15 +4189,85 @@ async function wkFeel(el){const v=el.dataset.v, wk=el.dataset.w, txt=($('#wkFeel
   try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{weekFeel:Object.assign({},S.profile?.weekFeel||{},{[wk]:{v,txt:txt.slice(0,300)}})}))}catch(e){}
   fbSend('week',{rating:{easy:1,right:2,hard:3}[v],text:txt,meta:{week:wk,plan:planMeta().goal}}).catch(()=>{});
   toast(v==='hard'?tr('Thanks. If it keeps feeling too hard, ask Tarmo to ease the next week.'):tr('Thanks, noted.'));render()}
-function openFeedback(){
-  S.sheetKind='fb'; showSheet(`<div class="bar"><span class="lbl">${tr('Send feedback')}</span><button class="btn sm ghost" data-act="close">Close</button></div>
-   <form id="fbForm" class="stack" novalidate><p class="small mut">${tr('Something not working, confusing, or missing? Tell us. Your app version and the screen you were on are sent with it.')}</p>
-   <div class="fld"><label for="fb_k">${tr('Type')}</label><select id="fb_k" name="k">${[['bug','Something’s wrong'],['idea','An idea'],['other','Other']].map(([v,l])=>`<option value="${v}">${tr(l)}</option>`).join('')}</select></div>
-   <textarea name="t" rows="5" maxlength="2000" required aria-label="${esc(tr('Your feedback'))}" placeholder="${esc(tr('What happened, or what would you like?'))}"></textarea>
-   <button class="btn primary" type="submit">${tr('Send')}</button></form>`);
-  const f=$('#fbForm'); f.addEventListener('submit',async e=>{e.preventDefault();const t=f.t.value.trim();if(t.length<3)return toast(tr('Write a few words first.'),true);
-    try{await fbSend(f.k.value,{text:t});closeSheet();toast(tr('Thanks, your feedback has been sent.'))}catch(err){toast(tr('Couldn’t send it. Try again later.'),true)}});
-}
+/* ---------- Send feedback, and the owner's Feedback page ----------
+   Everything is checked on the server (supabase/feedback-form.sql): the limits, who may read, and the two-step code. The app only asks. */
+const FB_KINDS=[['like','Something<br>I like','What do you like?','Like'],['add','Something<br>to add','What should we add?','Add'],['improve','Something<br>to improve','What could be better?','Improve'],['broken','Something<br>not working','What isn’t working?','Not working']];
+/* written in two parts so Tarmo's build, which renames Tarmo to Tarmo, leaves it alone: this page lists messages from both apps */
+const FB_P='Pas'+'so';
+/* alert emails: off until the owner sets up the email service */
+const FB_ALERTS=false;
+const FB_MAX=1000,FB_PAGES={today:'Today',plan:'Plan',history:'Activities',analytics:'Progress',fuel:'Fuelling and hydration',guide:'Guide',builder:'Plan builder',profile:'You',settings:'Settings',coach:'Coach'};
+const fbKey=()=>(isTarmo()?'tarmo':'passo')+'-unsent-'+(S.uid||'');
+const fbUnsent=()=>{try{return JSON.parse(localStorage.getItem(fbKey())||'null')}catch(e){return null}};
+const fbKeep=m=>{try{m?localStorage.setItem(fbKey(),JSON.stringify(m)):localStorage.removeItem(fbKey())}catch(e){}};
+const fbDevice=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':/Android/.test(u)?(/Mobile/.test(u)?'Android phone':'Android tablet'):'Computer'};
+const fbVer=()=>APP_VERSION.replace(/^(passo|tarmo)-v?/,'');
+const fbId=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+function fbNow(){if(!S.fb){const u=fbUnsent();S.fb=u?Object.assign({},u,{state:u.state||'off'}):{id:fbId(),kind:'',text:'',reply:false,page:FB_PAGES[S.fbPrev]||'You',state:''}}return S.fb}
+const fbSvg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const fbChip=(act,v,l,on,c='')=>`<button type="button" class="chipc ${c} ${on?'on':''}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${!!on}">${l}</button>`;
+const fbNote=(i,h,x)=>`<div class="fbnote" role="status">${fbSvg(i)}<p><b>${tr(h)}</b> ${tr(x)}</p></div>`;
+function fbDraw(){const a=document.activeElement;if(a&&a.blur&&/^fb(T|Code)$/.test(a.id||''))a.blur();render()}
+function fbPageHTML(){const F=fbNow();
+  if(F.state==='sent')return `<div class="fbx fbdone">${fbSvg('<circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/>')}<h2>${tr('Thanks, your feedback has been sent')}</h2><button type="button" class="btn" data-act="fbAgain">${tr('Send another')}</button></div>`;
+  const K=FB_KINDS.find(k=>k[0]===F.kind),busy=F.state==='busy',row=(a,b)=>`<dt>${tr(a)}</dt><dd>${esc(b)}</dd>`;
+  return `<form id="fbForm" class="fbx" novalidate>
+   <div role="group" aria-labelledby="fbQ"><span class="fbh" id="fbQ">${tr('What’s it about?')}</span><div class="fb2">${FB_KINDS.map(k=>fbChip('fbKind',k[0],`<span>${tr(k[1])}</span>`,F.kind===k[0])).join('')}</div></div>
+   <p class="fbpriv">${tr('We don’t attach your training or health data. Please don’t include private details. This isn’t for urgent or medical help.')}</p>
+   <div><label class="fbh" for="fbT">${tr(K?K[2]:'Your message')}</label><textarea id="fbT" rows="5" maxlength="${FB_MAX}">${esc(F.text)}</textarea><p class="fblen" id="fbLen">${F.text.length.toLocaleString('en-GB')} ${tr('of')} ${FB_MAX.toLocaleString('en-GB')}</p></div>
+   <label class="fbsw"><span><b>${tr('You can reply to me')}</b><small>${tr('We’ll use your account email')}</small></span><span class="fbswl">${tr(F.reply?'On':'Off')}<input type="checkbox" class="swi" role="switch" data-act="fbReply" ${F.reply?'checked':''}></span></label>
+   <div class="morelist fbmore"><details data-k="fbSent" ${S.open.fbSent?'open':''}><summary><span class="fbsum">${tr('What’s sent with it')}<small style="display:block!important">${tr('App version, page, phone type and account')}</small></span></summary><div class="fbin"><dl>${row('App',isTarmo()?'Tarmo':'Tarmo')}${row('Version',fbVer())}${row('Page you came from',tr(F.page))}${row('Phone or computer',fbDevice())}${row('Your account',tr('Linked to this message'))}</dl><p>${tr('The link sets the daily limit, and deletes the message if you delete your account. Our feedback page doesn’t show who you are unless you ask for a reply. Messages are deleted after 12 months.')}</p></div></details></div>
+   ${F.state==='off'?fbNote('<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.5a5 5 0 0 1 6 0M12 20h.01M3 3l18 18"/>',F.noNet?'No signal.':'It hasn’t been sent.','Your message is saved on this phone.'):''}
+   ${F.state==='limit'?fbNote('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','You’ve sent 5 messages today.','You can send more tomorrow. Your message is saved on this phone.'):''}
+   <p class="err" id="fbErr" hidden></p>
+   <button type="submit" class="btn primary fbsend" ${busy?'disabled':''}>${tr(busy?'Sending…':F.state==='off'||F.state==='limit'?'Try again':'Send')}</button></form>`}
+async function fbSubmit(){const F=fbNow();if(F.state==='busy')return true;F.text=($('#fbT')||{value:F.text}).value;const txt=F.text.trim(),er=$('#fbErr'),say=m=>{if(er){er.textContent=tr(m);er.hidden=false}};
+  if(!F.kind){say('Choose what it’s about.');return false}if(txt.length<3){say('Write a few words first.');return false}
+  const keep=st=>{F.state=st;fbKeep({id:F.id,kind:F.kind,text:F.text,reply:F.reply,page:F.page,state:st,noNet:F.noNet})};
+  F.noNet=navigator.onLine===false;F.state='busy';fbDraw();
+  let d=null;if(!F.noNet)try{const r=await Promise.race([SB.rpc('feedback_send',{p_id:F.id,p_app:isTarmo()?'tarmo':'passo',p_kind:F.kind,p_body:txt,p_reply:!!F.reply,p_version:fbVer(),p_page:F.page,p_device:fbDevice()}),new Promise((_,n)=>setTimeout(()=>n(new Error('timeout')),20000))]);if(!r.error)d=r.data}catch(e){}
+  if(d&&d.ok){fbKeep(null);const id=F.id;F.state='sent';if(FB_ALERTS)SB.functions.invoke('feedback-alert',{body:{id}}).catch(()=>{});fbDraw();return true}
+  keep(d&&d.why==='limit'?'limit':'off');fbDraw();return false}
+/* the owner's page: a code from an authenticator app first, then the messages */
+async function fbCheckOwner(){if(typeof SB==='undefined'||!SB||!SB.rpc||S.readonly)return;try{const {data,error}=await SB.rpc('feedback_access');const v=error?'no':data;if(v!==S.fbAcc){S.fbAcc=v;render()}}catch(e){}}
+async function fbLoad(){const A=S.fba||(S.fba={app:'',kind:'',list:null});if(A.busy)return;A.busy=true;A.err='';
+  try{const {data:ac,error:e0}=await SB.rpc('feedback_access');if(e0)throw e0;S.fbAcc=ac;
+    if(ac==='code'){const {data,error}=await SB.auth.mfa.listFactors();if(error)throw error;A.factors=((data&&data.totp)||[]).filter(f=>f.status==='verified')}
+    else if(ac==='yes'){const {data,error}=await SB.rpc('feedback_list',{p_app:A.app||null,p_kind:A.kind||null});if(error)throw error;A.list=data||[];const m=await SB.auth.mfa.listFactors();A.factors=((m.data&&m.data.totp)||[]).filter(f=>f.status==='verified')}
+  }catch(e){A.err=navigator.onLine===false?'No signal. Try again when you’re online.':'Couldn’t load the messages. Try again.'}
+  A.busy=false;A.ready=true;fbDraw()}
+async function fbEnrol(){const A=S.fba;try{const all=await SB.auth.mfa.listFactors();for(const f of ((all.data&&all.data.all)||[]).filter(f=>f.status!=='verified'))await SB.auth.mfa.unenroll({factorId:f.id});
+    const {data,error}=await SB.auth.mfa.enroll({factorType:'totp',friendlyName:`${(A.factors||[]).length?'Backup':'Main'} ${Date.now()}`});if(error)throw error;A.enrol={id:data.id,qr:data.totp.qr_code,secret:data.totp.secret}}catch(e){A.err='Couldn’t start the set-up. Try again.'}fbDraw()}
+async function fbCode(){const A=S.fba,code=(($('#fbCode')||{}).value||'').replace(/\D/g,''),er=$('#fbErr'),say=m=>{if(er){er.textContent=tr(m);er.hidden=false}};if(code.length!==6)return say('Type all 6 numbers.');if(A.busy)return;A.busy=true;
+  let ok=false;for(const id of A.enrol?[A.enrol.id]:(A.factors||[]).map(f=>f.id)){try{const {error}=await SB.auth.mfa.challengeAndVerify({factorId:id,code});if(!error){ok=true;break}}catch(e){}}
+  A.busy=false;if(!ok)return say('That code didn’t work. Wait for a new one and try again.');A.enrol=null;A.ready=false;fbLoad()}
+function fbAdminHTML(){const A=S.fba||(S.fba={app:'',kind:'',list:null});if(!A.ready){if(!A.busy)setTimeout(fbLoad,0);return `<p class="mut">${tr('Loading…')}</p>`}
+  if(A.err)return `<div class="fbx"><p>${tr(A.err)}</p><button type="button" class="btn" data-act="fbReload">${tr('Try again')}</button></div>`;
+  if(S.fbAcc==='no')return `<p>${tr('This page is only for the app’s owner.')}</p>`;
+  const codeBox=(lead,extra='')=>`<form id="fbCodeForm" class="fbx" novalidate>${lead}<label class="fbh" for="fbCode">${tr('6-digit code')}</label><input id="fbCode" class="fbcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000"><p class="err" id="fbErr" hidden></p><button type="submit" class="btn primary fbsend">${tr('Continue')}</button>${extra}</form>`;
+  if(A.enrol)return codeBox(`<p>${tr('Scan this with an authenticator app, then type the code it shows.')}</p><img class="fbqr" alt="${esc(tr('Code to scan'))}" src="${esc(A.enrol.qr)}"><p class="small">${tr('Can’t scan it? Type this key into the app:')} <span class="mono fbkey">${esc(A.enrol.secret)}</span></p>`,`<button type="button" class="btn" data-act="fbEnrolOff">${tr('Cancel')}</button>`);
+  if(S.fbAcc==='code')return (A.factors||[]).length?codeBox(`<p>${tr('Enter the code from your authenticator app.')}</p>`,`<p class="small mut">${tr('Lost your phone? Use the code from your second authenticator.')}</p>`)
+    :`<div class="fbx"><p>${tr('Set up two-step sign-in before you can read messages.')}</p><button type="button" class="btn primary fbsend" data-act="fbEnrol">${tr('Set it up')}</button></div>`;
+  const L=A.list||[],d=x=>fmtDate(iso(new Date(x)),{day:'numeric',month:'short',year:'numeric'});
+  return `<div class="fbx">${(A.factors||[]).length<2?`<div class="fbnote"><p><b>${tr('Add a second authenticator')}</b> ${tr('If you lose your phone, it’s the only other way in.')}<br><button type="button" class="btn sm" style="margin-top:8px" data-act="fbEnrol">${tr('Add one')}</button></p></div>`:''}
+   <div role="group" aria-label="${esc(tr('App'))}"><span class="fbh">${tr('App')}</span><div class="fbflt">${[['','All'],['passo',FB_P],['tarmo','Tarmo']].map(([v,l])=>fbChip('fbApp',v,v?l:tr(l),A.app===v)).join('')}</div></div>
+   <div role="group" aria-label="${esc(tr('Type'))}"><span class="fbh">${tr('Type')}</span><div class="fbflt">${fbChip('fbType','',tr('All'),!A.kind)}${FB_KINDS.map((k,n)=>fbChip('fbType',k[0],tr(k[3]),A.kind===k[0],n>1?'half':'')).join('')}</div></div>
+   <p class="mut small" style="margin:0">${L.length} ${tr(L.length===1?'message':'messages')}${L.length>1?', '+tr('newest first'):''}</p>
+   ${L.map(m=>`<article class="panel fbmsg"><div class="fbmh"><h3>${tr((FB_KINDS.find(k=>k[0]===m.kind)||[])[3]||'')}</h3><time>${esc(d(m.at))}</time></div><p class="fbmeta">${esc([(m.app==='tarmo'?'Tarmo ':FB_P+' ')+(m.version||''),m.page?m.page+' page':'',m.device].filter(Boolean).join(' · '))}</p><p class="fbtext">${esc(m.body)}</p>${m.email?`<a class="fbreply" href="mailto:${esc(encodeURIComponent(m.email).replace('%40','@'))}">${tr('Reply')}: ${esc(m.email)}</a>`:''}${m.alert||!FB_ALERTS?'':`<span class="fbwarn">${tr('Alert email not sent')}</span>`}
+     <div class="fbst" role="group" aria-label="${esc(tr('Status'))}">${[['new','New'],['planned','Planned'],['done','Done']].map(([v,l])=>`<button type="button" class="chipc ${m.status===v?'on':''}" data-act="fbStatus" data-id="${esc(m.id)}" data-v="${v}" aria-pressed="${m.status===v}">${tr(l)}</button>`).join('')}</div>
+     <div class="fbfoot"><span>${tr('Deletes itself on')} ${esc(d(m.until))}</span><button type="button" class="fbdel" data-act="fbDel" data-id="${esc(m.id)}">${tr('Delete')}</button></div></article>`).join('')}</div>`}
+const FBACT={fbKind:el=>{const F=fbNow();F.text=($('#fbT')||{value:F.text}).value;F.kind=el.dataset.v;fbDraw()},fbReply:el=>{const F=fbNow();F.text=($('#fbT')||{value:F.text}).value;F.reply=!!el.checked;fbDraw()},fbAgain:()=>{S.fb=null;fbDraw();scrollTo(0,0)},
+  fbReload:()=>{S.fba.ready=false;fbDraw()},fbEnrol:()=>fbEnrol(),fbEnrolOff:()=>{S.fba.enrol=null;fbDraw()},fbApp:el=>{S.fba.app=el.dataset.v;fbDraw();fbLoad()},fbType:el=>{S.fba.kind=el.dataset.v;fbDraw();fbLoad()},
+  fbStatus:async el=>{const m=(S.fba.list||[]).find(x=>x.id===el.dataset.id);if(!m)return;const was=m.status;m.status=el.dataset.v;fbDraw();const {data,error}=await SB.rpc('feedback_status',{p_id:m.id,p_status:m.status});if(error||!data){m.status=was;fbDraw();toast(tr('Couldn’t save that. Try again.'),true)}},
+  fbDel:async el=>{const id=el.dataset.id;if(!(await confirmBox(tr('Delete this message?'),tr('Delete'),'danger')))return;const {data,error}=await SB.rpc('feedback_delete',{p_id:id});if(error||!data)return toast(tr('Couldn’t delete it. Try again.'),true);S.fba.list=S.fba.list.filter(x=>x.id!==id);fbDraw();toast(tr('Message deleted'))}};
+document.addEventListener('input',e=>{if(e.target.id==='fbT'){const F=fbNow();F.text=e.target.value;const l=$('#fbLen');if(l)l.textContent=`${F.text.length.toLocaleString('en-GB')} ${tr('of')} ${FB_MAX.toLocaleString('en-GB')}`}});
+document.addEventListener('focusout',e=>{if(/^fb(T|Code)$/.test(e.target.id||'')&&S.fbHold){S.fbHold=false;setTimeout(render,0)}});
+/* the link in the alert email */
+const fbLink=()=>{if(location.hash==='#feedback'){S.setPage='fbadmin';S.setFrom='you';history.replaceState(null,'','#settings')}};fbLink();addEventListener('hashchange',fbLink);
+/* signing out with a message that hasn't gone: send it first, or it is deleted */
+function fbOutBox(){return new Promise(res=>{const c=$('#confirm');$('#confirmin').innerHTML=`<p style="font-size:17px;font-weight:600">${tr('You have an unsent message. Signing out deletes it.')}</p><div class="stack" style="gap:10px"><button type="button" class="btn primary block" id="foS">${tr('Send it first')}</button><button type="button" class="btn block" id="foD">${tr('Sign out and delete it')}</button><button type="button" class="btn ghost block" id="foN">${tr('Cancel')}</button></div>`;c.hidden=false;const done=v=>{c.hidden=true;res(v)};$('#foS').onclick=()=>done('send');$('#foD').onclick=()=>done('drop');$('#foN').onclick=()=>done('')})}
+async function fbBeforeOut(){if(!fbUnsent())return true;const v=await fbOutBox();if(!v)return false;if(v==='drop'){fbKeep(null);S.fb=null;return true}
+  S.fb=null;fbNow();if(await fbSubmit()){toast(tr('Thanks, your feedback has been sent'));return true}S.setPage='feedback';S.setFrom='you';if(location.hash!=='#settings')location.hash='#settings';else render();return false}
 
 /* ================= course: import a GPX route, find the climbs, pace it at even effort =================
    Like a pace band built on the course: splits slow on climbs and quicken on descents so effort stays even,
@@ -4499,7 +4541,7 @@ function tacticsHTML(s){
     <div class="tacph">${p.P.map(([h,c])=>`<div><p class="lbl">${esc(h)}</p>${c.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`).join('')}</div>
     ${p.riv&&p.riv.length?`<div class="tacriv">${p.riv.map(r=>`<span class="chip" title="${esc(r.note)}"><b>${esc(r.n)}</b>${r.note?' · '+esc(r.note):''}</span>`).join('')}</div>`:''}
     ${p.ifs.length?det('tacIf',`${tr('If this happens')} · ${p.ifs.length}`,`<div class="crsl">${p.ifs.map(([a,b])=>`<div style="display:block"><b>${esc(a)}</b>${b?`<br><span class="mut">${esc(b)}</span>`:''}</div>`).join('')}</div>`,false):''}
-    ${aiOn()?`<button class="btn block" data-act="tacAI" data-id="${esc(s.id)}" ${S.tacBusy?'disabled':''}>${S.tacBusy?tr('The coach is writing…'):s.tacAI?tr('Ask the coach again'):tr('Ask the coach to write it')}</button><p class="small mut" style="margin-top:-4px">${tr('Sends your notes and a course summary to the assistant.')}</p>`:''}`
+    ${aiOn()&&aiAge().ok?`<button class="btn block" data-act="tacAI" data-id="${esc(s.id)}" ${S.tacBusy?'disabled':''}>${S.tacBusy?tr('The coach is writing…'):s.tacAI?tr('Ask the coach again'):tr('Ask the coach to write it')}</button><p class="small mut" style="margin-top:-4px">${tr('Sends your notes and a course summary to the assistant.')}</p>`:''}`
     :`<p class="small mut">${ride?tr('Tell the team car about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.'):tr('Tell your coach about the race: your goal, who to watch and how it’s been won. You get a plan for each part of it, and what to do if things change.')}</p>`;
   return `<div class="panel stack tac"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tacTitle(s)}</p><span class="small mut">${ride?tr('From the team car'):tr('From your coach')}</span></div>
     ${body}${det('tacForm',t?tr('Change what the coach knows'):tr('Tell the coach about the race'),form,!t)}</div>`;
@@ -4517,7 +4559,7 @@ function tacPrompt(s){
     'Use only these facts; do not invent riders, runners or results. Reply only in this format, 4 to 6 phases in race order, 1 to 3 short bullets each:\n## Phase name (e.g. Start, To km 8, The climb at km 11, Finish)\n- instruction\n## If this happens\n- If situation: what to do'].filter(Boolean).join('\n\n');
 }
 async function tacAsk(id){
-  if(S.tacBusy)return;const s=sessionById(id);if(!s||!s.tac)return;S.tacBusy=true;if(S.sheetKind==='detail')openDetail(id,true);
+  if(S.tacBusy)return;if(!aiAge().ok)return openChat();const s=sessionById(id);if(!s||!s.tac)return;S.tacBusy=true;if(S.sheetKind==='detail')openDetail(id,true);
   try{const q=tacPrompt(s);const {data,error}=await SB.functions.invoke('coach-chat',{body:{messages:[{role:'user',content:q}],context:aiContext(q)}});
     if(error||!data||!data.text)throw new Error(tr('The coach couldn’t answer just now. Try again later.'));
     if(!tacParse(data.text))throw new Error(tr('The coach’s reply didn’t come back as a plan. Try again.'));
@@ -4636,7 +4678,7 @@ function aiPlan(){
     startsInDays:start&&t<start?diffDays(t,start):undefined,paces:m.paces,pacesFrom:m.current,approach:m.approach,runsPerWeek:m.runsPerWeek,level:LEVELS[m.level||3]?.l,
     capOverride:!!m.capOverride,masters:m.masters||undefined,runWalk:m.runWalk||undefined,overview:weeks};
 }
-function aiContext(q){
+function aiContext0(q){
   const t=today(), m=planMeta?planMeta():{}, P=S.profile||{};
   /* the next two weeks in detail (plus the past week); if the plan hasn't started yet, its first two weeks */
   const start=P.startDate||m.startDate, from=hasPlan()&&start&&start>t?start:addDays(t,-6), to=addDays(from>t?from:t,14);
@@ -4742,8 +4784,22 @@ function aiMsgHTML(m,mi){
   const body=aiLinks(esc(m.text||'').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/^[-•] (.*)$/gm,'<span class="aili">$1</span>').replace(/\n/g,'<br>').replace(/<\/span><br>/g,'</span>'));
   return `<div class="aimsg ${m.role}">${body?`<div class="aib">${body}</div>`:''}${(m.actions||[]).map((a,ai)=>{const d=AI_DESC[a.name];return `<div class="aiact"><span>${esc(d?d(a.input||{}):a.name)}</span>${a.done?`<span class="small mut">${esc(a.done)}</span>${a.undo&&S.undo.length&&S.undo[S.undo.length-1].id===a.undo?`<button class="btn sm ghost" data-act="aiUndo" data-id="${esc(a.undo)}">Undo</button>`:''}`:`<button class="btn sm primary" data-act="aiDo" data-m="${mi}" data-a="${ai}">Apply</button>`}</div>`}).join('')}${(m.noted||[]).map(n=>`<div class="small mut ainoted">${tr('Remembered')}: ${esc(n)}</div>`).join('')}${m.role==='assistant'&&!m.err&&m.at?aiRateHTML(m,mi):''}</div>`;
 }
+/* AI answers are for people aged 18 and over: Groq's terms ask for that. No date of birth counts as under 18. The server checks it too (coach-chat) */
+const aiAge=()=>{const a=ageOf(pInfo().birthday);return {ok:a!=null&&a>=18,none:a==null}};
+function aiOffHTML(){const A=aiAge();
+  return `<div class="bar"><span class="lbl">Ask Tarmo</span><button class="btn sm ghost" data-act="close">Close</button></div>
+   <div class="stack aioff" style="gap:14px"><h2 style="margin:0">${tr(A.none?'Ask Tarmo needs your date of birth':'Ask Tarmo is for over-18s')}</h2>
+   <p style="margin:0">${tr(A.none?'AI answers are only for people aged 18 and over. Add your date of birth to use them.':'AI answers are switched off for under-18s.')} ${tr('Everything else in Tarmo works as normal.')}</p>
+   <p style="margin:0">${tr('The Guide explains how the app works. If you have pain or feel unwell, speak to an adult or a GP, or call 111.')}</p>
+   ${A.none?`<button type="button" class="btn primary block" data-act="personal">${tr('Add my date of birth')} ›</button>`:''}
+   <button type="button" class="btn ${A.none?'':'primary'} block" data-act="guideGo">${tr('Open the Guide')} ›</button></div>`}
+/* runs that came out of Strava (its archive, its activities.csv or a GPX file it made) are never sent to an AI service */
+const fromStrava=r=>!!(r&&(r.strava||r.source==='import'||/strava/i.test((r.file&&r.file.name)||'')));
+function aiContext(q){const all=S.reviews;if(!all.some(fromStrava))return aiContext0(q);
+  S.reviews=all.filter(r=>!fromStrava(r));MEMO_GEN++;try{return aiContext0(q)}finally{S.reviews=all;MEMO_GEN++}}
 function openChat(){
   S.sheetKind='chat';
+  if(!aiAge().ok)return showSheet(aiOffHTML(),true);
   const chips=['Review my last four weeks','How did my last run go?','Is my plan right for my current training?','What’s coming up this week?','Make my next long run 2 km longer','I can’t run on Wednesdays','My calf feels tight. What should I do?','My runs aren’t syncing'];
   showSheet(`<div class="bar"><span class="lbl">Ask Tarmo</span><div class="row" style="gap:6px">${S.ai.msgs.length?`<button class="btn sm ghost" data-act="aiClear">New chat</button>`:''}<button class="btn sm ghost" data-act="close">Close</button></div></div>
     <div id="aiLog" class="ailog">${S.ai.msgs.length?S.ai.msgs.map(aiMsgHTML).join(''):`<div class="aimsg assistant"><div class="aib">Hi. I can review your training, explain your plan, change sessions or whole weeks, fit the plan around your life, or build new sessions. Any changes I suggest only happen when you tap Apply.</div><div class="small mut" style="margin-top:6px">${(()=>{const n=runReviews().length;return n?(n===1?tr('I can see 1 logged run, your weekly totals and your plan.'):tr(`I can see ${n} logged runs, your weekly totals for the last 12 weeks and your plan.`)):tr('No runs logged yet. Connect intervals.icu in Settings so I can see your training.')})()}</div></div>`}
@@ -4766,7 +4822,7 @@ function zoomies(){
   setTimeout(()=>document.body.classList.remove('zoomies'),1300);setTimeout(()=>box.remove(),4300);
 }
 async function aiSend(q){
-  q=String(q||'').trim(); if(!q||S.ai.busy)return;
+  q=String(q||'').trim(); if(!q||S.ai.busy)return;if(!aiAge().ok)return openChat();
   if(EGG_FAST.test(q)){S.ai.msgs.push({role:'user',text:q},{role:'assistant',text:'Run faster.'});aiSave();openChat();setTimeout(zoomies,350);
     setTimeout(()=>{S.ai.msgs.push({role:'assistant',text:'…or run easy. Most of the time.'});aiSave();if(S.sheetKind==='chat')openChat()},2200);return}
   const at=()=>new Date().toISOString();
@@ -4775,7 +4831,7 @@ async function aiSend(q){
     const history=S.ai.msgs.slice(-10).map(m=>({role:m.role,content:(m.text||'')+((m.actions||[]).length?`\n[Proposed: ${(m.actions||[]).map(a=>(AI_DESC[a.name]?AI_DESC[a.name](a.input||{}):a.name)+(a.done?` (${a.done})`:' (not applied)')).join('; ')}]`:'')})).filter(m=>m.content.trim());
     const {data,error}=await SB.functions.invoke('coach-chat',{body:{messages:history,context:aiContext(q)}});
     if(error){let code='';try{code=(await error.context.json()).error}catch(e){}
-      throw new Error(code==='not_configured'?'The assistant isn’t switched on for this Tarmo yet. The app’s owner needs to add a free Groq API key in Supabase (see the README).':code==='setup'?'The assistant needs one more setup step: run supabase/ai.sql in Supabase (see the README).':code==='limit'?'You’ve used today’s Ask Tarmo messages. They reset at midnight.':code==='global'?'Ask Tarmo has reached today’s limit for the whole app. It resets at midnight.':code==='busy'?'The assistant is busy right now. Try again in a minute.':'The assistant couldn’t be reached. Check your connection and try again.')}
+      throw new Error(code==='not_configured'?'The assistant isn’t switched on for this Tarmo yet. The app’s owner needs to add a free Groq API key in Supabase (see the README).':code==='setup'?'The assistant needs one more setup step: run supabase/ai.sql in Supabase (see the README).':code==='age'?'Ask Tarmo is only for people aged 18 and over.':code==='limit'?'You’ve used today’s Ask Tarmo messages. They reset at midnight.':code==='global'?'Ask Tarmo has reached today’s limit for the whole app. It resets at midnight.':code==='busy'?'The assistant is busy right now. Try again in a minute.':'The assistant couldn’t be reached. Check your connection and try again.')}
     const acts=data.actions||[], notes=acts.filter(a=>a.name==='remember'&&a.input&&a.input.note);
     notes.forEach(a=>{const n=String(a.input.note).slice(0,160);if(!S.aiMem.notes.some(x=>x.note===n))S.aiMem.notes.push({date:today(),note:n})});
     S.ai.msgs.push({role:'assistant',text:data.text||'',at:at(),noted:notes.length?notes.map(a=>String(a.input.note).slice(0,160)):undefined,actions:acts.filter(a=>AI_DESC[a.name])});
@@ -5141,7 +5197,7 @@ function vProfile(){
   const kmYr=runs.filter(r=>r.date.startsWith(y)).reduce((a,r)=>a+(+r.distanceKm||0),0);
   const pbs=YR.bests?pbTable(pbEfforts(),'all').length:0, streak=weekStreak(), age=ageOf(p.birthday);
   const facts=[age!=null?`${tr('Age')} ${age}`:'',p.location||''].filter(Boolean).join(' · ');
-  const I={plan:SET_ICO.plan,shoe:'<path d="M3 15c0-3 1-7 3-8l3 3c2 1 4 1 6 2l4 1c1 0 2 1 2 2v2H3z"/><path d="M3 18h18"/>',coach:'<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><path d="M16 6l2 2 4-4"/>',wb:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+  const I={plane:'<path d="M21 3L3 10.5l7.5 3 3 7.5z"/><path d="M10.5 13.5L21 3"/>',inbox:'<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h5l1.5 2.5h3L15 13h5"/>',plan:SET_ICO.plan,shoe:'<path d="M3 15c0-3 1-7 3-8l3 3c2 1 4 1 6 2l4 1c1 0 2 1 2 2v2H3z"/><path d="M3 18h18"/>',coach:'<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><path d="M16 6l2 2 4-4"/>',wb:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',pb:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',pred:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',cyc:'<circle cx="12" cy="12" r="8"/><path d="M12 4v4"/>',fuel:SET_ICO.nutrition,ask:'<path d="M4 5h16v11H9l-5 4z"/>',how:'<path d="M6 3h12v18H6zM9 8h6M9 12h6"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
   const link=(act,k,label,sub,extra)=>`<button type="button" class="yti" data-act="${act}" ${extra||''} aria-label="${esc(`${tr(label)}${sub?', '+tr(sub):''}. ${tr('Opens')} ${tr(label)}.`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg><b>${esc(tr(label))}</b>${sub?`<small>${esc(tr(sub))}</small>`:''}<i class="go" aria-hidden="true">›</i></button>`,nS=(S.profile?.mySessions||[]).length,nP=(S.profile?.shoes||[]).length;
   return `<div class="stack" style="max-width:720px">
    <div class="youhd"><div class="phero2"><button class="pavatar" data-act="personal" aria-label="${esc(tr('Edit personal information'))}">${avatarHTML(64)}</button>
@@ -5160,6 +5216,8 @@ function vProfile(){
      ${p.gender!=='male'?link('cycleOpen','cyc','Menstrual cycle',cyc().on?'Tracking':'Optional'):''}
      ${link('goSet','coach','Coach and sharing','Share your training','data-v="coach" data-from="you"')}
      ${link('guideGo','how','Guide','How it all works')}
+     ${link('goSet','plane','Send feedback','Tell us what you think','data-v="feedback" data-from="you"')}
+     ${S.fbAcc&&S.fbAcc!=='no'?link('goSet','inbox','Feedback','Read messages','data-v="fbadmin" data-from="you"'):''}
    </div>
    ${S.email?`<p class="small mut">Signed in as ${esc(S.email)}</p>`:''}
   </div>`;
@@ -5864,7 +5922,7 @@ document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.cla
 function vHome(){
   if(S.briefId)return vToday();if(S.homeDay&&(S.homeDay===today()||mondayOf(S.homeDay)!==mondayOf(today())))S.homeDay=null;
   const other=!!S.homeDay;
-  return `<div class="stack">${homeHead()}${homeStrip()}${other?homeDayHTML(S.homeDay):`${timeOffTodayHTML()}${coachChangesHTML()}${cnTodayHTML()}${vToday()}${stkRowHTML()}${raceWeekHTML()}`}${other?'':homeNext()}${homeWeek()}${homeTiles()}${other?'':`${nextPlanCardHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${cycleTodayHTML()}${yearCardTodayHTML()}${fitnessNudgeHTML()}${shoeAlertHTML()}`}</div>`;
+  return `<div class="stack">${homeHead()}${homeStrip()}${other?homeDayHTML(S.homeDay):`${timeOffTodayHTML()}${coachChangesHTML()}${cnTodayHTML()}${vToday()}${stkRowHTML()}${raceWeekHTML()}`}${other?'':homeNext()}${homeWeek()}${homeTiles()}${other?'':`${nextPlanCardHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${cycleTodayHTML()}${yearCardTodayHTML()}${fitnessNudgeHTML()}`}</div>`;
 }
 const YOU_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 function navAvatar(){
@@ -8883,6 +8941,7 @@ async function start(user){
   S.refs.aimem=db.doc(`${b}/aimem`);S.refs.aimem.onSnapshot(sn=>{if(sn.exists)aiMemLoad(clone(sn.data()))},()=>{});
   try{await db.loadAll()}catch(e){if(!db.loadCached()){S.profileLoaded=S.weeksLoaded=S.ciLoaded=S.rvLoaded=S.ntLoaded=true;S.error=errMsg(e);render();return}}
   db.startRealtime();
+  setTimeout(fbCheckOwner,1500);
   setTimeout(()=>{try{pushSync()}catch(e){}},3000);
   setTimeout(()=>{try{autoSync().catch(()=>{})}catch(e){}},1200);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{try{autoSync().catch(()=>{})}catch(e){}},1500)});
@@ -8918,11 +8977,11 @@ async function submitAuth(form){
   }catch(e){er.textContent=/load failed|failed to fetch|networkerror/i.test(e.message||'')?'Couldn’t reach your Supabase project. Check that supabaseUrl in config.js is exactly your Project URL (https://<project-id>.supabase.co) and that the project isn’t paused.':/invalid api key|no api key/i.test(e.message||'')?'Supabase rejected the key. Check supabaseAnonKey in config.js is your publishable (or anon) key.':/invalid login/i.test(e.message||'')?'Email or password is incorrect. Check both and try again.':/not confirmed/i.test(e.message||'')?'Confirm your email first: check your inbox for the link.':(e.message||'Something went wrong. Try again.');er.hidden=false}
   btn.disabled=false;
 }
-async function signOut(){if(!(await confirmBox('Sign out of Tarmo on this device?','Sign out')))return;try{S.db&&await Promise.race([S.db.flush(),new Promise(r=>setTimeout(r,5000))])}catch(e){}S.db&&S.db.clearCache();await SB.auth.signOut();location.hash='';location.reload()}
+async function signOut(){if(fbUnsent()){if(!(await fbBeforeOut()))return}else if(!(await confirmBox('Sign out of Tarmo on this device?','Sign out')))return;try{S.db&&await Promise.race([S.db.flush(),new Promise(r=>setTimeout(r,5000))])}catch(e){}S.db&&S.db.clearCache();fbKeep(null);await SB.auth.signOut();location.hash='';location.reload()}
 async function deleteAccount(){
   const ok=await secureConfirm('Delete your account and all training data permanently? This also deletes your Passo account, which uses the same sign-in. Export first if you want a copy.','Your account and all your training data will be permanently deleted.','Yes, delete my account');
   if(!ok)return;
-  try{const {error}=await SB.rpc('delete_my_account');if(error)throw error;S.db.clearCache();await SB.auth.signOut();location.reload()}
+  try{const {error}=await SB.rpc('delete_my_account');if(error)throw error;S.db.clearCache();fbKeep(null);await SB.auth.signOut();location.reload()}
   catch(e){toast('Couldn’t delete the account: '+(e.message||'try again'),true)}
 }
 async function saveFile(filename,data){
@@ -9213,7 +9272,7 @@ const STK=[
  ['easy10','training','Easy Means Easy','10 easy runs done','sq',{top:'EASY',it:'means easy.',m:'flat',c:SK.ice}],
  ['race','training','Race Day','Log a race','box',{t:'RACE',s:80,top:'START · LINE',bot:'A RACE LOGGED · BIB ON',c:SK.yel}],
  ['easier','training','Listened','Take the easier option after a check-in','stamp',{word:'LISTENED',ring:'TOOK THE EASIER OPTION · SMART · ',c:SK.olv,s:26}],
- ['retired','odd','Retired','Shoes past 500 km','tomb',{top:'IN LOVING MEMORY',word:'500 KM'}],
+ ['retired','odd','Retired','Retire a pair of shoes','tomb',{top:'IN LOVING MEMORY',word:'OLD SHOES'}],
  ['bangon','odd','Bang On','A run of exactly 5.00 or 10.00 km','pill',{big:'BANG ON',small:'NOT A METRE MORE',c:SK.yel}],
  ['samesame','odd','Same Same','A run time like 25:25','cal',{top:'SAME SAME',big:'25:25',sub:'MINUTES · SECONDS',foot:'NOBODY PLANS THIS',c:SK.cob,s:52}],
  ['fuel','odd','Take With Carbs','Log fuel on a run','rx',{l1:'TAKE WITH',l2:'CARBS',m1:'FUEL LOGGED ON A RUN',m2:'SIDE EFFECTS: NONE',c:SK.org}]
@@ -9358,7 +9417,7 @@ function stkTests(F){const T=t=>!!t, maxRun=Math.max(0,...F.runs.map(r=>+r.dista
    early:F.runs.some(r=>{const h=F.hr(r);return h!=null&&h>=3&&h<6}),night:F.runs.some(r=>{const h=F.hr(r);return h!=null&&h>=21}),lp:F.runs.some(r=>(+r.durationSec||0)>=5400),
    sat:F.runs.some(r=>new Date(r.date+'T12:00').getDay()===6&&+r.distanceKm>=4.9&&+r.distanceKm<=5.4&&(F.hr(r)==null||F.hr(r)<11)),xmas:F.runs.some(r=>r.date.slice(5)==='12-25'),nyd:F.runs.some(r=>r.date.slice(5)==='01-01'),
    plyo5:F.plyo>=5,gym10:F.gym>=10,plandone:badgesSaved().length>0,q10:F.dn.filter(s=>isKeySess(s)).length>=10,easy10:F.dn.filter(s=>s.type==='easy').length>=10,race:F.dn.some(s=>s.event?.kind==='race'),easier:(S.checkins||[]).some(c=>c.decision==='modify'),
-   retired:shoes().some(sh=>shoeKm(sh)>=500),bangon:F.runs.some(r=>[5,10].some(k=>Math.abs(+r.distanceKm-k)<0.005)),samesame:F.runs.some(r=>{const s=Math.round(+r.durationSec||0),m=Math.floor(s/60);return s>=600&&s<3600&&m===s%60}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length))};
+   retired:shoes().some(sh=>sh.retired||sh.wasRetired),bangon:F.runs.some(r=>[5,10].some(k=>Math.abs(+r.distanceKm-k)<0.005)),samesame:F.runs.some(r=>{const s=Math.round(+r.durationSec||0),m=Math.floor(s/60);return s>=600&&s<3600&&m===s%60}),fuel:F.R.some(r=>r.fuelLog&&(Array.isArray(r.fuelLog)?r.fuelLog.length:Object.keys(r.fuelLog).length))};
 }
 /* the room a line of sticker text really has: the narrowest solid shape it sits on (a calendar page, a label), less a margin */
 function stkRoom(el){try{const tb=el.getBBox(),cx=tb.x+tb.width/2,cy=tb.y+tb.height/2,svg=el.ownerSVGElement;let best=null;
@@ -9497,7 +9556,8 @@ function route(){if(location.hash==='#week'){history.replaceState(null,'','#toda
 function sysNote(){let el=document.getElementById('sysnote');const h=S.readonly?`${tr('This view is read-only. Changes can’t be saved from this account.')}${S.uid?` <button type="button" class="linkbtn" data-act="signOut">${tr('Sign out')}</button>`:''}`:S.error?esc(S.error):'';
   if(!el){if(!h)return;el=document.createElement('div');el.id='sysnote';el.setAttribute('role','status');document.body.appendChild(el)}
   if(el.innerHTML!==h)el.innerHTML=h;el.hidden=!h;document.body.classList.toggle('syswait',!!h)}
-function doRender(){if(S.wbPlan)setTimeout(segPaint,0);if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
+function doRender(){const _r=route();if(!['settings','profile'].includes(_r))S.fbPrev=_r;if(_r!=='settings'||S.setPage!=='feedback'){if(S.fb&&(S.fb.state==='sent'||!S.fb.text&&!S.fb.kind))S.fb=null}else if((document.activeElement||{}).id==='fbT'){S.fbHold=true;return}if(_r==='settings'&&S.setPage==='fbadmin'&&(document.activeElement||{}).id==='fbCode'){S.fbHold=true;return}
+  if(S.wbPlan)setTimeout(segPaint,0);if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -9520,7 +9580,6 @@ function doRender(){if(S.wbPlan)setTimeout(segPaint,0);if(!S.ciTried&&S.weeksLoa
   $('#view').innerHTML=html;
   window.scrollTo(0,keepY);
   navPaint();cxSync();
-  shoeWatch();
   drawCharts();
   navLand();
   if(['plan','today'].includes(r))setTimeout(()=>markTerms($('#view')));
@@ -11405,7 +11464,7 @@ async function submitReview(form){
   if(type==='strength')r.gym=$$('.gymrow',form).map(rowVals).filter(x=>x.name);
   if(type==='plyo')r.plyo=$$('.plyorow',form).map(rowVals).filter(x=>x.name).map(x=>({...x,contacts:x.contacts===''?null:Number(x.contacts),quality:x.quality===''?null:Number(x.quality)}));
   if(!restDay)r.hydration=readHydration(fd,errs);
-  if(S.rvFile){r.source='file';r.file=S.rvFile;if(S.rvA)applyAnalysis(r,S.rvA)}else if(prev?.file)r.file=prev.file;
+  if(S.rvFile){r.source='file';if(S.rvFile.strava)r.strava=true;r.file=S.rvFile;if(S.rvA)applyAnalysis(r,S.rvA)}else if(prev?.file)r.file=prev.file;
   if(!r.durationSec&&s&&!isRun(type)&&!restDay)r.durationSec=(s.durationMin||0)*60||null;
   if(errs.length){er.textContent=errs.join(' ');er.hidden=false;er.scrollIntoView({block:'center'});return}
   const now=new Date().toISOString(); r.createdAt=prev?.createdAt||now; r.updatedAt=now; r.needsReview=false;
@@ -12406,16 +12465,17 @@ function vSettings(){
     <div class="panel stack small"><p class="mut">The original version, for the app’s owner only. Its data is kept separately.</p>
      <a class="btn" href="https://claude.ai/artifact/EpEagbbeB7mYJ7iM6W5C9b" target="_blank" rel="noopener" style="align-self:flex-start">Open the claude.ai version</a></div></div>
 `],
-   about:['About Tarmo',()=>`${tr('How Tarmo works, feedback')} · ${esc(APP_VERSION.replace('tarmo-',''))}`,()=>`   <div class="section"><div class="hd"><h3>About Tarmo</h3></div>
+   feedback:['Send feedback',()=>'',()=>fbPageHTML()],
+   fbadmin:['Feedback',()=>'',()=>fbAdminHTML()],
+   about:['About Tarmo',()=>`${tr('How Tarmo works, privacy')} · ${esc(APP_VERSION.replace('tarmo-',''))}`,()=>`   <div class="section"><div class="hd"><h3>About Tarmo</h3></div>
     <div class="panel stack small"><p>How plans, power targets, check-ins and load are worked out, with the research behind them.</p>
      <button class="btn" data-act="methods" style="align-self:flex-start">How Tarmo works</button>
      ${privacyHTML()}
      ${diagHTML()}</div></div>
-   <button class="btn block" data-act="feedback">${tr('Send feedback')}</button>
    <p class="small mut appver">Tarmo ${esc(APP_VERSION.replace('tarmo-',''))}</p>`]};
   const pg=PG[S.setPage], BACK={you:['profGo','profile','You'],fuel:['profGo','fuel','Fuel'],hist:['profGo','history','Activities']}[S.setFrom||''];
   if(pg)return `<div class="stack" style="max-width:720px">${BACK?`<button class="btn sm ghost" data-back style="align-self:flex-start" data-act="${BACK[0]}" data-r="${BACK[1]}" data-h="">← ${tr(BACK[2])}</button>`:`<button class="btn sm ghost" data-back style="align-self:flex-start" data-act="setPg" data-v="">← ${tr('Settings')}</button>`}<h1>${tr(pg[0])}</h1>${dupHead(pg[2](),tr(pg[0]))}</div>`;
-  return `<div class="stack" style="max-width:720px"><button class="btn sm ghost" data-back style="align-self:flex-start" data-act="profGo" data-r="profile" data-h="">← ${tr('You')}</button><h1>${tr('Settings')}</h1><div class="setmenu">${Object.entries(PG).filter(([k])=>!['shoes','coach','nutrition','imp'].includes(k)).map(([k,[t,d]])=>`<button class="smi" data-act="setPg" data-v="${k}"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ICO[k]}</svg></span><span class="stx"><b>${tr(t)}</b><span>${d()}</span></span><span class="mut">›</span></button>`).join('')}</div></div>`;
+  return `<div class="stack" style="max-width:720px"><button class="btn sm ghost" data-back style="align-self:flex-start" data-act="profGo" data-r="profile" data-h="">← ${tr('You')}</button><h1>${tr('Settings')}</h1><div class="setmenu">${Object.entries(PG).filter(([k])=>!['shoes','coach','nutrition','imp','feedback','fbadmin'].includes(k)).map(([k,[t,d]])=>`<button class="smi" data-act="setPg" data-v="${k}"><span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ICO[k]}</svg></span><span class="stx"><b>${tr(t)}</b><span>${d()}</span></span><span class="mut">›</span></button>`).join('')}</div></div>`;
 }
 async function submitProfile(form){
   const {p,errs}=readProfile(form), fd=new FormData(form), er=$('#pfErr'), btn=$('#pfBtn');
@@ -12488,12 +12548,12 @@ function csvItems(text){
 async function handleImportFiles(files){
   const box=$('#impBox'); box.innerHTML='<p class="small mut">Reading files…</p>';
   const items=[], errs=[];
-  try{files=await expandFiles(files)}catch(e){box.innerHTML=`<p class="err">${esc(e.message||'Couldn’t open that file.')}</p>`;return}
-  let done=0;
+  const ups=files;try{files=await expandFiles(files)}catch(e){box.innerHTML=`<p class="err">${esc(e.message||'Couldn’t open that file.')}</p>`;return}
+  const arch=files.length!==ups.length&&files.some(f=>f.name.toLowerCase()==='activities.csv');let done=0;
   for(const f of files){if(files.length>20&&++done%10===0)box.innerHTML=`<p class="small mut">Reading ${done} of ${files.length} files…</p>`;const ext=(f.name.split('.').pop()||'').toLowerCase();
     try{
-      if(ext==='csv')items.push(...csvItems(await f.text()));
-      else{const o=await parseWorkoutFile(f);items.push({kind:'file',date:o.date,km:o.km,dur:o.dur,hr:o.avgHr,maxHr:o.maxHr,cad:o.cadence,elev:o.elev,laps:o.laps,title:o.title||'',sport:o.sport,sportLabel:o.sport==='run'?'':'Not a ride',name:o.name,source:o.source,A:o.A||null,pw:o.pw||null})}
+      if(ext==='csv')items.push(...csvItems(await f.text()).map(o=>Object.assign(o,{strava:/^activities\.csv$/i.test(f.name)||undefined})));
+      else{const o=await parseWorkoutFile(f);items.push({kind:'file',date:o.date,km:o.km,dur:o.dur,hr:o.avgHr,maxHr:o.maxHr,cad:o.cadence,elev:o.elev,laps:o.laps,title:o.title||'',sport:o.sport,sportLabel:o.sport==='run'?'':'Not a ride',name:o.name,source:o.source,strava:arch||o.strava||undefined,A:o.A||null,pw:o.pw||null})}
     }catch(e){errs.push(`${f.name}: ${e.message||'couldn’t read it'}`)}}
   items.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b.A?1:0)-(a.A?1:0)));
   items.forEach((o,i)=>{const match=S.reviews.find(x=>x.date===o.date&&x.distanceKm&&Math.abs(x.distanceKm-o.km)<0.06&&(!o.dur||!x.durationSec||Math.abs(x.durationSec-o.dur)<30));
@@ -12522,7 +12582,7 @@ async function doImport(btn){
     const now=new Date().toISOString(), sp=s?lapSplits(s,o.laps):null;
     const r={id:s?s.id:'imp-'+rid(),sessionId:s?s.id:null,week:s?s.week:null,date:o.date,type:s?s.type:'ride',title:s?s.title:(o.title||'Imported ride'),srcTitle:o.title||undefined,completion:'done',
       distanceKm:o.km,durationSec:o.dur,paceSec:o.dur&&o.km?Math.round(o.dur/o.km):null,avgHr:o.hr||null,maxHr:o.maxHr||null,cadence:o.cad||null,elevation:o.elev||null,devElev:/\.fit$/i.test(o.name||'')&&o.elev?o.elev:undefined,
-      splits:sp||undefined,file:o.kind==='file'?{name:o.name,source:o.source,laps:o.laps}:undefined,source:o.kind==='file'?'file':'import',needsReview:true,createdAt:now,updatedAt:now};
+      splits:sp||undefined,file:o.kind==='file'?{name:o.name,source:o.source,laps:o.laps}:undefined,source:o.kind==='file'?'file':'import',strava:o.strava?true:undefined,needsReview:true,createdAt:now,updatedAt:now};
     if(o.A)applyAnalysis(r,o.A);if(o.pw)Object.assign(r,o.pw);
     /* the default pair, but not for runs from before it was added: those were not necessarily in it */
     {const d=defShoe();if(d&&(!d.added||r.date>=d.added))r.shoeId=d.id}
@@ -13123,6 +13183,7 @@ function parseTCX(text){
 function parseGPX(text){
   const x=parseXML(text), pts=[...x.getElementsByTagName('*')].filter(e=>e.localName==='trkpt');
   if(pts.length<2)throw new Error('No track points found in this GPX file.');
+  const viaS=/strava/i.test((x.documentElement&&x.documentElement.getAttribute('creator'))||'');
   const R=6371000, rad=d=>d*Math.PI/180; let m=0, gain=0, hrs=[], prev=null, prevEle=null;
   for(const p of pts){const lat=+p.getAttribute('lat'), lon=+p.getAttribute('lon'), ele=+(kidText(p,'ele')??NaN);
     if(prev){const dl=rad(lat-prev[0]), dn=rad(lon-prev[1]);const a=Math.sin(dl/2)**2+Math.cos(rad(prev[0]))*Math.cos(rad(lat))*Math.sin(dn/2)**2;m+=2*R*Math.asin(Math.sqrt(a))}
@@ -13136,7 +13197,7 @@ function parseGPX(text){
   const trk=[...x.getElementsByTagName('*')].find(e=>e.localName==='trk'), type=kidText(trk,'type')||'';
   return {stream,source:'gpx',sport:!type||/cycl|rid|bik|^1$/i.test(type)?'run':'other',startISO:t0,km:m/1000,dur:t0&&t1?(Date.parse(t1)-Date.parse(t0))/1000:null,
     avgHr:hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):null,maxHr:hrs.length?Math.max(...hrs):null,cadence:null,elev:Math.round(gain)||null,
-    laps:[],title:kidText(trk,'name')||kidText(x.documentElement,'metadata','name')};
+    strava:viaS||undefined,laps:[],title:kidText(trk,'name')||kidText(x.documentElement,'metadata','name')};
 }
 /* ---- zip and .gz support (COROS bulk export, Strava archive) using the browser's own decompressor ---- */
 async function inflate(bytes,fmt){
@@ -13207,7 +13268,7 @@ async function fillReviewFromFile(file){
     const sp=lapSplits(s,o.laps);if(sp)sp.forEach((v,i)=>set('sp_'+i,fmtClock(v)));
     const f=$('#rvForm');if(f&&!$('input[name=completion]:checked',f)){const c=$('input[name=completion][value=done]',f);if(c)c.checked=true}
     if(o.date&&s&&o.date!==s.date)toast(`Heads up: this file is from ${fmtDate(o.date)}, not ${fmtDate(s.date)}.`,true);
-    S.rvFile={name:o.name,source:o.source,laps:o.laps};S.rvA=o.A||null;
+    S.rvFile={name:o.name,source:o.source,laps:o.laps,strava:o.strava||undefined};S.rvA=o.A||null;
     note.textContent=`Filled from ${o.name}: ${fileSummary(o)}${sp?` · ${sp.length} reps matched to laps`:s?.reps?' · reps not matched, add splits by hand':''}. Add your ratings and reflection, then save.`;
     if(o.sport!=='run')note.textContent+=' This file doesn’t look like a ride; check it’s the right one.';
     const more=$('#rvMore');if(more&&(o.avgHr||o.maxHr||o.cadence||o.elev))more.open=true;
@@ -13581,7 +13642,7 @@ const ACT={
   navBack:()=>{const x=(S.nav||[]).pop();if(x)navGo(x)},
   backToday:()=>{S.briefId=null;S.todayPick=null;render()},
   edit:el=>openEditor(el.dataset.id),
-  checkin:el=>openCheckin(el.dataset.id),
+  ...FBACT,checkin:el=>openCheckin(el.dataset.id),
   review:el=>openReview(el.dataset.id),
   reviewExtra:el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);openReview(null,true);S.sheetCtx.rid=r.id;fillExtra(r)},
   logExtra:()=>openReview(null,true),
@@ -13691,7 +13752,7 @@ const ACT={
     W.sessions=W.sessions.filter(x=>x.id!==s.id);W.updatedAt=new Date().toISOString();inBg(save(weekRef(s.week),W));
     toastUndo(tr('Session deleted'),()=>{W0.updatedAt=new Date().toISOString();inBg(save(weekRef(s.week),W0))})},
   shareRun:el=>shareRun(el.dataset.id),shareMonth:el=>shareMonth(el.dataset.m),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
-  shoeDef:el=>saveShoes(shoes(),{defaultShoe:el.dataset.id}),shoeRetire:el=>shoeRetire(el),shoeBack:el=>shoeBack(el),shoeRemSet:el=>shoeRemSet(el),shoeRemOff:el=>shoeRemOff(el),shoeRemX:el=>shoeRemX(el),
+  shoeOpen:el=>openShoe(el.dataset.id),shoeDel:el=>shoeDel(el),shoeDef:async el=>{if(await saveShoes(shoes(),{defaultShoe:el.dataset.id})){shoeEnd();toast(tr('This is now your usual pair'))}},shoeRetire:el=>shoeRetire(el),shoeBack:el=>shoeBack(el),
   coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{gymEnd();closeSheet()},
   crsDel:async el=>{const id=el.dataset.id,old=sessionById(id)?.course;if(!old)return;try{await mutateSession(id,x=>{delete x.course},'',{noAudit:true});if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render();toastUndo(tr('Course removed'),()=>inBg(mutateSession(id,x=>{x.course=old},'',{noAudit:true}).then(()=>{if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()})))}catch(e){toast(errMsg(e),true)}},
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
@@ -13702,7 +13763,7 @@ const ACT={
   tacPick:el=>{const g=el.closest('.bpseg');g.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});const h=g.nextElementSibling;if(h&&h.name===el.dataset.k)h.value=el.dataset.v},
   tacAI:el=>tacAsk(el.dataset.id),
   tacStd:el=>{S.tacStd=el.dataset.v==='1';if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
-  wkFeel:el=>wkFeel(el),shoeRace:el=>shoeRace(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},brQuick:el=>{const n=Math.max(1,+el.dataset.n||3),t=today();openBreak(null,{reason:el.dataset.r||'ill',symptoms:'below',from:t,to:addDays(t,n-1),notes:''})},brQuickN:el=>{S.brQuickN=+el.dataset.n||3;const y=scrollY;render();scrollTo(0,y)},obWatch:()=>{S.obWatch=!S.obWatch;render()},obNoPlan:()=>obNoPlan(),noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{if(el.classList?.contains('ant'))try{localStorage.setItem('tarmo-tiletip','1')}catch(x){}S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>pageTabKeep('.ytabs',()=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}render()}),yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>tabKeep('#sheetin','.rtabs',()=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;openHist(el.dataset.id)}),planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),feedback:()=>openFeedback(),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
+  wkFeel:el=>wkFeel(el),notesNow:el=>{(S.notesNow||(S.notesNow={}))[el.dataset.id]=1;render();if(S.sheetKind==='hist'||$('#sheet:not([hidden])'))openHist(el.dataset.id)},weekOv:el=>openWeekOverview(el.dataset.m),popStk:async el=>{const on=!!el.checked;try{await save(S.refs.profile,Object.assign(clone(S.profile||{}),{popStk:on}));S.profile=Object.assign({},S.profile,{popStk:on});toast(on?tr('Sticker pop-ups on'):tr('Sticker pop-ups off'))}catch(e){toast(errMsg(e),true)}},brQuick:el=>{const n=Math.max(1,+el.dataset.n||3),t=today();openBreak(null,{reason:el.dataset.r||'ill',symptoms:'below',from:t,to:addDays(t,n-1),notes:''})},brQuickN:el=>{S.brQuickN=+el.dataset.n||3;const y=scrollY;render();scrollTo(0,y)},obWatch:()=>{S.obWatch=!S.obWatch;render()},obNoPlan:()=>obNoPlan(),noBest:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;const u=Object.assign(clone(r),{noBest:!!el.checked});try{await save(S.refs.reviews.doc(r.id),u);Object.assign(r,u);MEMO_GEN++;toast(el.checked?tr('Left out of your best efforts'):tr('Counted in your best efforts again'))}catch(e){toast(errMsg(e),true)}},pushNow:async()=>{await pushWorkouts(true);if(S.sheetKind==='detail'&&S.sheetCtx)openDetail(S.sheetCtx);else render()},anTab:el=>{if(el.classList?.contains('ant'))try{localStorage.setItem('tarmo-tiletip','1')}catch(x){}S.anTab=el.dataset.v;try{sessionStorage.setItem('tarmo-antab',S.anTab)}catch(e){}render();scrollTo(0,0)},yrTab:el=>pageTabKeep('.ytabs',()=>{S.yrTab=el.dataset.v;try{sessionStorage.setItem('tarmo-yrtab',S.yrTab)}catch(e){}render()}),yrGo:el=>{S.yr=+el.dataset.v;render()},yrGoal:()=>yrGoal(),yrGoalSave:()=>yrGoalSave(),habPick:()=>habPick(),habSet:()=>habSet(),habTick:el=>habTick(el),habOpen:()=>{S.anRestored=1;S.anTab='year';S.yrTab='habits';location.hash='#analytics'},weekOvHide:el=>{try{localStorage.setItem('tarmo-wkov',el.dataset.m)}catch(e){}render()},coachAdj:el=>coachAdj(el),coachMode:el=>coachMode(el),taRm:el=>taRm(el),coachRemove:el=>coachRemove(el),coachRefresh:()=>coachLoad(true),briefEx:el=>{const f=$('#briefForm');if(f){f.q.value=el.dataset.q;briefPreview()}},setPg:el=>{S.setFrom='';S.setPage=el.dataset.v||null;render();scrollTo(0,0)},anJump:el=>{if(!document.querySelector('svg.stk')&&S.sheetKind==='hist'){S.rTab='charts';S.rTabId=S.sheetCtx;openHist(S.sheetCtx);setTimeout(()=>anJump(el),350)}else anJump(el)},rTab:el=>tabKeep('#sheetin','.rtabs',()=>{S.rTab=el.dataset.v;S.rTabId=el.dataset.id;openHist(el.dataset.id)}),planFix:el=>planFix(el),fuelStep:el=>fuelStep(el),aiRate:el=>aiRate(el),aiRateTxt:el=>aiRateTxt(el),coachToggle:()=>coachToggle(),coachSkip:()=>{if(coach){clearInterval(coach.t);coach.run=false;coachNext()}},coachStop:()=>{coachEnd();closeSheet()},
   methods:()=>openMethods(),syncFrom:async()=>{const v=($('#sy_rf')||{}).value;if(!isDate(v))return toast('Choose a date.',true);const n=Object.assign(clone(S.sync),{from:v});await save(S.refs.sync,n);S.sync=n;syncIntervals(true)},anRetry:async el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);if(!r)return;delete r.anTried;delete r.anErrAt;delete r.anErr;el.disabled=true;el.textContent='Fetching…';await ensureRoute(r,true);openHist(r.id);toast(r.an?'Map and analysis added':'Nothing new from intervals.icu',!r.an)},goProfile:()=>{gearOpen(false);profGo('profile','')},personal:()=>openPersonal(),profGo:el=>profGo(el.dataset.r,el.dataset.h),photoRemove:()=>{S.newPhoto='';const b=$('#pfPhoto');if(b){const n=initials(($('#pf_n')||{}).value||'');b.innerHTML=`<span class="avatar ph" style="width:112px;height:112px;font-size:42px">${esc(n)}</span>`}},aiOpen:()=>openChat(),aiChip:el=>aiSend(el.dataset.t),aiClear:()=>{const d=today();S.ai.msgs.filter(m=>m.role==='user').forEach(m=>S.aiMem.topics.push({date:(m.at||d).slice(0,10),q:(m.text||'').slice(0,120)}));S.ai.msgs=[];S.ai.focus=null;aiSave();openChat()},
   aiOpenS:el=>openDetail(el.dataset.id),aiOpenW:el=>{openLibTile(el.dataset.k,el.dataset.d&&isDate(el.dataset.d)?el.dataset.d:today());openLibPick(el.dataset.i)},
   aiForget:el=>{S.aiMem.notes.splice(+el.dataset.i,1);aiSave();openChat()},
@@ -13786,7 +13847,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden&&$('#confirm').hidden)closeSheet()});
 const busy=new WeakSet();
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(busy.has(f))return;busy.add(f);
-  try{const h={authForm:submitAuth,setupForm:submitSetup,shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
+  try{const h={authForm:submitAuth,setupForm:submitSetup,fbForm:()=>fbSubmit(),fbCodeForm:()=>fbCode(),shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
 function clockField(t){return t&&t.tagName==='INPUT'&&t.type!=='time'&&t.type!=='date'&&(t.hasAttribute('data-clock')||/\d:\d\d/.test(t.placeholder||''))}
 document.addEventListener('focusin',e=>{const t=e.target;if(clockField(t)&&t.inputMode!=='decimal')t.inputMode='decimal'});
 document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return;
