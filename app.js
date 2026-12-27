@@ -4401,6 +4401,9 @@ const fbDevice=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone'
 const fbVer=()=>APP_VERSION.replace(/^(passo|tarmo)-v?/,'');
 const fbId=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
 function fbNow(){if(!S.fb){const u=fbUnsent();S.fb=u?Object.assign({},u,{state:u.state||'off'}):{id:fbId(),kind:'',text:'',reply:false,page:FB_PAGES[S.fbPrev]||'You',state:''}}return S.fb}
+/* the Send feedback tile: a post box standing on the bottom edge. The words say what it does, so the drawing is hidden from screen readers */
+const FB_BOX='<svg class="pbox" viewBox="0 0 140 228" aria-hidden="true" focusable="false"><path class="pb" d="M14 228v-46a6 6 0 0 1 6-6h100a6 6 0 0 1 6 6v46z"/><path class="pr" d="M20 46h100v132H20z"/><path class="pd" d="M104 46h16v132h-16z"/><rect class="pd" x="12" y="36" width="116" height="14" rx="4"/><path class="pr" d="M0 24Q70-24 140 24v10a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z"/><path class="pd" d="M8 25h6v8h-6z"/><path class="pd" d="M19 25h6v8h-6z"/><path class="pd" d="M30 25h6v8h-6z"/><path class="pd" d="M41 25h6v8h-6z"/><path class="pd" d="M52 25h6v8h-6z"/><path class="pd" d="M63 25h6v8h-6z"/><path class="pd" d="M74 25h6v8h-6z"/><path class="pd" d="M85 25h6v8h-6z"/><path class="pd" d="M96 25h6v8h-6z"/><path class="pd" d="M107 25h6v8h-6z"/><path class="pd" d="M118 25h6v8h-6z"/><path class="pd" d="M129 25h6v8h-6z"/><rect class="pd" x="32" y="62" width="64" height="21" rx="4"/><path class="pl" d="M38 36l46-7q3-.5 3.500 2.500l6 34q.5 3-2.500 3.500L46 73q-4 .5-4.500-3L35 40q-.5-3.500 3-4z"/><path class="pk" d="M37 40l28 14 22-21"/><path class="ps" d="M38 70h52v8H38z"/><rect class="pd" x="44" y="98" width="40" height="46" rx="3"/><path class="pn" d="M48 102h32v38H48z"/><path class="pk" d="M53 111h22M53 120h22M53 129h14"/><circle class="pd" cx="98" cy="120" r="3.500"/></svg>';
+const fbTile=()=>`<button type="button" class="yti fbtile" data-act="goSet" data-v="feedback" data-from="you" aria-label="${esc(`${tr('Send feedback')}, ${tr('Tell us what you think')}`)}">${FB_BOX}<b>${esc(tr('Send feedback'))}</b><small>${esc(tr('Tell us what you think'))}</small><i class="go" aria-hidden="true">›</i></button>`;
 const fbSvg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const fbChip=(act,v,l,on,c='')=>`<button type="button" class="chipc ${c} ${on?'on':''}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${!!on}">${l}</button>`;
 const fbNote=(i,h,x)=>`<div class="fbnote" role="status">${fbSvg(i)}<p><b>${tr(h)}</b> ${tr(x)}</p></div>`;
@@ -5413,7 +5416,7 @@ function vProfile(){
      ${p.gender!=='male'?link('cycleOpen','cyc','Menstrual cycle',cyc().on?'Tracking':'Optional'):''}
      ${link('goSet','coach','Coach and sharing','Share your training','data-v="coach" data-from="you"')}
      ${link('guideGo','how','Guide','How it all works')}
-     ${link('goSet','plane','Send feedback','Tell us what you think','data-v="feedback" data-from="you"')}
+     ${fbTile()}
      ${S.fbAcc&&S.fbAcc!=='no'?link('goSet','inbox','Feedback','Read messages','data-v="fbadmin" data-from="you"'):''}
    </div>
    ${S.email?`<p class="small mut">Signed in as ${esc(S.email)}</p>`:''}
@@ -9647,12 +9650,14 @@ function stkRowHTML(){const L=stkNewList();if(S.readonly||!L.length||onBreakNow(
 function stkSeen(){S.stkNew=null;if(S.readonly||!S.profile?.stkNew)return;const P=clone(S.profile);delete P.stkNew;S.profile=P;inBg(save(S.refs.profile,P))}
 function stkOrder(){const h=stkSaved();return Object.keys(h).filter(id=>stkDef(id)).sort((a,b)=>String(h[b]).localeCompare(String(h[a]))||(a==='tag')-(b==='tag')||STK.findIndex(x=>x[0]===a)-STK.findIndex(x=>x[0]===b))}
 /* stuck on at angles, overlapping, like stickers on a laptop lid; the same sticker always lands in the same place */
-function stkLid(ids,w){const n=ids.length,cols=n>8?6:Math.max(3,Math.min(5,n)),cw=(w-20)/cols;
-  return ids.map((id,i)=>{const R=skRand(id),x=Math.round(i%cols*cw-6+R()*10),y=Math.round(Math.floor(i/cols)*84+R()*14),r=Math.round(R()*30-15),sz=Math.round(cw*1.45+R()*10);return `<span style="left:${x}px;top:${y}px;width:${sz}px;transform:rotate(${r}deg);z-index:${1+Math.floor(R()*20)}">${stickerSVG(id)}</span>`}).join('')}
+/* the pile on You. Everything is worked out from the turned size of each sticker, as a share of the card's width, so none can reach past the card's edge */
+function stkLid(ids){const n=ids.length;if(!n)return `<span class="m">${tr('Your first sticker will show here.')}</span>`;
+  const W=326,rows=n>6?2:1,cols=Math.ceil(n/rows),A=10,k=Math.cos(A*Math.PI/180)+Math.sin(A*Math.PI/180),bb=Math.min(104,W/(1+.68*(cols-1))),sz=bb/k,step=cols>1?Math.min(bb*.96,(W-bb)/(cols-1)):0,J=8,H=bb+(rows-1)*bb*.8+J,pc=(a,b)=>(a/b*100).toFixed(2)+'%';
+  return `<span class="stkpile" style="aspect-ratio:${W}/${Math.round(H)}">${ids.map((id,i)=>{const R=skRand(id),x=i%cols*step+(bb-sz)/2,y=Math.floor(i/cols)*bb*.8+(bb-sz)/2+R()*J,r=Math.round(R()*A*2-A);return `<span style="left:${pc(x,W)};top:${pc(y,H)};width:${pc(sz,W)};transform:rotate(${r}deg);z-index:${1+Math.floor(R()*20)}">${stickerSVG(id)}</span>`}).join('')}</span>`}
 function stickerShelfHTML(){if(!STK_ON||S.readonly)return '';stkDefs();setTimeout(()=>stkFit($('.stkshelf')),0);const ids=stkOrder(),n=ids.length,show=ids.slice(0,12),last=ids[0]&&stkDef(ids[0]),t=today(),mi=+t.slice(5,7)-1,y=+t.slice(0,4),mid=`m${y}-${t.slice(5,7)}`;
   let drop='';try{const pr=stkProgM(stkFacts(),y,mi);drop=stkSaved()[mid]?`${tr(stkMon(mi,y)[0])} ✓`:`${tr(stkMon(mi,y)[0])} · ${pr.have} ${tr('of')} ${pr.need}`}catch(e){}
   return `<button type="button" class="panel stkshelf" data-act="stickers" aria-label="${esc(tr('Stickers')+': '+n+' '+tr('collected'))}"><span class="bdghd"><b>${tr('Stickers')}</b><i class="go" aria-hidden="true">›</i></span>
-   <span class="stklid" style="height:${show.length>6?160:80}px">${stkLid(show,330)}</span></button>`}
+   <span class="stklid">${stkLid(show)}</span></button>`}
 function stkCell(x,h){const got=!!h[x[0]];return `<${got?`button type="button" data-act="stkOne" data-id="${x[0]}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(x[0],!got)}<b>${esc(got?tr(x[2]):tr('Locked'))}${got?'<i class="go" aria-hidden="true">›</i>':''}</b><small>${esc(got?fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}):tr(x[3]))}</small></${got?'button':'div'}>`}
 function stkCellX(id,got,name,sub){return `<${got?`button type="button" data-act="stkOne" data-id="${esc(id)}"`:'div'} class="stkcell${got?'':' lk'}">${stickerSVG(id,!got)}<b>${esc(name)}${got?'<i class="go" aria-hidden="true">›</i>':''}</b><small>${esc(sub)}</small></${got?'button':'div'}>`}
 function stkMonthCell(F,h,y,mi,t){const id=`m${y}-${String(mi+1).padStart(2,'0')}`,M=stkMon(mi,y),ym=id.slice(1),got=!!h[id],end=stkLastDay(y,mi),mon=fmtDate(ym+'-01',{month:'short'});
