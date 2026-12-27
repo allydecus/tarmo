@@ -6224,7 +6224,7 @@ document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.cla
 function vHome(){
   if(S.briefId)return vToday();if(S.homeDay&&(S.homeDay===today()||mondayOf(S.homeDay)!==mondayOf(today())))S.homeDay=null;
   const other=!!S.homeDay;
-  return `<div class="stack">${homeHead()}${homeStrip()}${other?homeDayHTML(S.homeDay):`${timeOffTodayHTML()}${recCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${vToday()}${stkRowHTML()}${raceWeekHTML()}`}${other?'':homeNext()}${homeWeek()}${homeTiles()}${other?'':`${nextPlanCardHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${cycleTodayHTML()}${yearCardTodayHTML()}${fitnessNudgeHTML()}`}</div>`;
+  return `<div class="stack">${homeHead()}${homeStrip()}${other?'':weekDoneHTML()}${other?homeDayHTML(S.homeDay):`${timeOffTodayHTML()}${recCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${vToday()}${stkRowHTML()}${raceWeekHTML()}`}${other?'':homeNext()}${!other&&(weekDone()||{}).sun?'':homeWeek()}${homeTiles()}${other?'':`${nextPlanCardHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${cycleTodayHTML()}${yearCardTodayHTML()}${fitnessNudgeHTML()}`}</div>`;
 }
 const YOU_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 function navAvatar(){
@@ -12188,6 +12188,20 @@ function breakthroughHTML(){
     <h3>${tr('New')} ${esc(tr(lbl))} ${tr('best')}: ${fmtClock(b.e.sec)}</h3><p class="small">${(()=>{const x=bestIn(S.reviews.find(q=>q.id===b.e.rid));return x&&x.d===b.e.d?esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(bestTxt(x)))+'.':tr('Your first time at this distance.')})()}</p>
     <div class="row"><button class="btn sm" data-act="btShare" data-id="${esc(b.e.rid)}" data-d="${b.e.d}">${tr('Share')}</button></div></div>`;
 }
+/* the end-of-week box: Sunday from 5 pm (or once everything is done), then Monday and Tuesday. Closing it hides it for that week */
+function weekDone(){
+  if(S.readonly)return null;const t=today(),i=dowIdx(t),m=mondayOf(t),w1=weekOfDate(m);if(i>1&&i<6)return null;
+  const a=i===6?m:addDays(m,-7),b=addDays(a,6);try{if(localStorage.getItem('tarmo-wkx-'+a))return null}catch(e){}
+  const w=i===6?w1:weekOfDate(a),st=w>=1&&w<=planLen()&&S.weeks[w]?weekStats(w):null,rv=S.reviews.filter(r=>r.date>=a&&r.date<=b&&(r.completion?doneish(r.completion):true)),mine=rv.filter(r=>isTarmo()?r.type==='ride':isRun(r.type||'run'));
+  if(!rv.length||i===6&&new Date().getHours()<17&&!(st&&st.planned&&st.done>=st.planned))return null;
+  const pl=st&&st.planned?st:null,all=pl?pl.train.every(s=>isTarmo()?s.type==='ride':isRun(s.type)):true;
+  return {a,sun:i===6,pl,all,n:mine.length,done:st?st.doneKm:mine.reduce((x,r)=>x+(isTarmo()?(+r.durationSec||0)/3600:+r.distanceKm||0),0),plan:pl?pl.plannedKm:0,stk:weekStreak()}}
+function weekDoneHTML(){const o=weekDone();if(!o)return '';const T=isTarmo(),h=v=>String(+(+v).toFixed(1)),k=v=>fmtKm(Math.floor(v+1e-6)),F=[],wd=o.all?(T?'rides':'runs'):'sessions';
+  if(o.done>=(T?.02:1))F.push(T?[h(o.done),`${o.plan?`/ ${h(o.plan)} `:''}h`,'ridden']:[k(o.done),`${o.plan>=1?`/ ${fmtKm(Math.round(o.plan))} `:''}km`,'run']);
+  if(o.pl)F.push([o.pl.done,`/ ${o.pl.planned}`,`planned ${wd}`]);else if(o.n)F.push([o.n,'',T?(o.n===1?'ride':'rides'):(o.n===1?'run':'runs')]);
+  if(o.stk)F.push([o.stk,streakFlame(o.stk),'week streak']);
+  return `<div class="stack small wkdone"><div class="wkd">${F.map(([n,s,l])=>`<div><p class="num">${n}${s?`<small>${s}</small>`:''}</p><p>${tr(l)}</p></div>`).join('')}</div>${o.pl&&o.pl.done>=o.pl.planned?`<p>${tr('Every session done.')}</p>`:''}
+    <div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="btn sm" data-act="weekOv" data-m="${o.a}">${tr(o.sun?'See your week':'See last week')} ›</button><button class="x" data-act="wkHide" data-m="${o.a}" aria-label="${esc(tr('Hide'))}">×</button></div></div>`}
 function athleteProfile(){
   const pi=pInfo(), sex=pi.gender, age=pi.birthday?Math.floor(diffDays(pi.birthday,today())/365.25):null;
   const axes=isMi()?[[805,'½ mile'],[1609,'1 mile'],[3219,'2 mile'],[16093,'10 mile'],[21098,'Half'],[42195,'Marathon']]:[[400,'400 m'],[805,'800 m'],[1000,'1K'],[3000,'3K'],[5000,'5K'],[10000,'10K'],[21098,'Half'],[42195,'Marathon']];
@@ -14063,6 +14077,7 @@ const ACT={
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsView:async el=>{S.open.rpSplits=true;await setRaceField(el.dataset.id,'courseView',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsHilly:el=>crsHilly(el.dataset.id,el.dataset.on==='1'),
+  wkHide:el=>{try{localStorage.setItem('tarmo-wkx-'+el.dataset.m,'1')}catch(e){}render()},
   btHide:el=>{try{localStorage.setItem('tarmo-bt-'+el.dataset.id+'-'+el.dataset.d,'1')}catch(e){}render()},
   btShare:el=>{const b=runBreakthrough();if(!b)return;const lbl=(PB_DIST.find(x=>x[0]===b.e.d)||[0,''])[1];openShare({kicker:tr('Breakthrough'),title:`${tr('New')} ${tr(lbl)} ${tr('best')}`,big:[fmtClock(b.e.sec),''],stats:[[tr('Pace'),fmtClock(Math.round(b.e.sec/(b.e.d/1000))),'/km'],[tr('Quicker than expected'),b.gain+' s','']]},'breakthrough')},
   tacPick:el=>{const g=el.closest('.bpseg');g.querySelectorAll('button').forEach(b=>{const on=b===el;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});const h=g.nextElementSibling;if(h&&h.name===el.dataset.k)h.value=el.dataset.v},
