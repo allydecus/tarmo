@@ -3699,6 +3699,7 @@ function fitnessNudge(){
   return {key,km:opt[0],label:opt[1],pred,curAt,src:p.src};
 }
 function fitnessNudgeHTML(){
+  return '';/* turned off 29 Dec 2026 */
   /* one pace suggestion at a time: the weekly pace check wins when both apply */
   if(paceTodayHTML())return '';
   const n=fitnessNudge(); if(!n)return '';
@@ -6546,7 +6547,6 @@ function runReport(r){
     const hrs=L.map(x=>x.hr).filter(Boolean);if(hrs.length>=3&&hrs[hrs.length-1]-hrs[0]>=8)add('note',L[L.length-1].t,`Heart rate climbed across the reps (${hrs[0]} → ${hrs[hrs.length-1]} bpm), normal as fatigue builds.`);
     const fade=pn&&p1?(pn/p1-1)*100:0;
     if(cont){}else if(!varied&&(fade>=4||(anyT&&slow>=Math.ceil(L.length/2)))&&(!r.rpe||r.rpe>=8))plan={act:'reps-1',text:'The last reps slowed. For the next interval session, I’d drop one rep and keep the same pace, so you finish the set strong.',label:'Take one rep off the next session'};
-    else if(anyT&&on===L.length&&r.rpe&&r.rpe<=6&&!varied)plan={act:'pace-2',text:`Every rep was on target at RPE ${r.rpe}, so you’re ready for the next interval session to be 2 s/km quicker.`,label:'Make the next interval pace 2 s/km quicker'};
   }else{
     const sp=an.splits.filter(x=>x.km>=0.95&&!x.stop);
     if(sp.length>=4&&!cont){const p=sp.map(x=>x.sec),restAvg=avg(p.slice(1));if(p[0]<restAvg*0.97)add('warn',0,`The first kilometre (${fmtClock(p[0])}) was ${Math.round(restAvg-p[0])} s quicker than the rest of the run.`)}
@@ -7757,8 +7757,8 @@ function paceCheckHTML_P(w,compact){
   const W=S.weeks[w]; if(!W||weekRange(w)[1]<today())return '';
   const c=paceCheck(), m=planMeta(), done=(S.profile?.paceChecks||{})[w];
   if(compact){if(!c.n)return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${tr('Not enough runs yet')}</span></summary><div class="wmin"><p class="small mut">${tr('Log a few runs with heart rate and some hard sessions, and Tarmo will suggest whether to speed up or ease off your paces.')}</p></div></details>`;
-    const r=c.rec>0?`${tr('Speed up')} ${c.rec}%`:c.rec<0?`${tr('Ease off')} ${-c.rec}%`:tr('Keep as they are');
-    return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${r}</span></summary><div class="wmin"><ul class="small" style="margin:0 0 10px;padding-left:18px">${c.signals.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="chips">${[[-2,'Faster 2%'],[-1,'Faster 1%'],[0,'Keep'],[1,'Slower 1%'],[3,'Slower 3%']].map(([f,l])=>`<button class="chipc" data-act="paceShift" data-f="${f}" data-w="${w}">${tr(l)}</button>`).join('')}</div>${done?`<p class="small mut" style="margin-top:8px">${tr('Reviewed')}: ${esc(done)}</p>`:''}</div></details>`}
+    const r='';
+    return `<details class="wmrow"><summary><span>${tr('Pace check')}</span><span class="mut">${r}</span></summary><div class="wmin"><div class="chips">${[[-2,'Faster 2%'],[-1,'Faster 1%'],[0,'Keep'],[1,'Slower 1%'],[3,'Slower 3%']].map(([f,l])=>`<button class="chipc" data-act="paceShift" data-f="${f}" data-w="${w}">${tr(l)}</button>`).join('')}</div>${done?`<p class="small mut" style="margin-top:8px">${tr('Reviewed')}: ${esc(done)}</p>`:''}</div></details>`}
   if(!c.n)return `<div class="panel stack small"><p class="lbl">Weekly pace check</p><p class="mut">Log a few runs with heart rate and some hard sessions, and Tarmo will suggest whether to speed up or ease off your paces.</p></div>`;
   const recTxt=c.rec>0?`Speed up by about ${c.rec}%`:c.rec<0?`Ease off by about ${-c.rec}%`:'Keep your paces as they are';
   return `<div class="panel stack small"><div class="row" style="justify-content:space-between"><p class="lbl">Weekly pace check</p>${done?`<span class="small mut">Reviewed: ${esc(done)}</span>`:''}</div>
@@ -7773,7 +7773,7 @@ function paceCheckHTML_P(w,compact){
     ${c.rec?`<p class="small mut">Suggested: ${c.rec>0?'Faster':'Slower'} ${Math.abs(c.rec)}%.</p>`:''}</div>`;
 }
 /* the weekly pace check, on Today only when it suggests a change and this week hasn't been reviewed (it also lives in Amend week) */
-function paceTodayHTML(){if(typeof ftpTodayHTML==='function')return ftpTodayHTML();if(S.readonly||!hasPlan()||planMeta().sport==='ride')return '';const w=currentWeek();if(!w||w>planLen()||(S.profile?.paceChecks||{})[w])return '';
+function paceTodayHTML(){if(typeof ftpTodayHTML==='function')return ftpTodayHTML();return '';/* turned off 29 Dec 2026: the weekly pace review replaces it */if(S.readonly||!hasPlan()||planMeta().sport==='ride')return '';const w=currentWeek();if(!w||w>planLen()||(S.profile?.paceChecks||{})[w])return '';
   let c;try{c=paceCheck()}catch(e){return ''}if(!c||!c.n||!c.rec)return '';const up=c.rec>0,a=Math.abs(c.rec);
   return `<div class="panel stack pctoday"><p class="pch">${tr(up?'Your paces look about':'Your paces look about')} ${a}% ${tr(up?'too slow':'too quick')}</p>${(up?c.up:c.down)[0]?`<p class="small mut" style="margin:0">${esc((up?c.up:c.down)[0])}</p>`:''}
    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="paceShift" data-f="${up?-a:a}" data-w="${w}">${tr(up?'Faster':'Slower')} ${a}%</button><button class="btn sm" data-act="paceShift" data-f="0" data-w="${w}">${tr('Keep')}</button></div></div>`}
@@ -14226,7 +14226,7 @@ setTimeout(()=>{try{remCheck()}catch(e){}},5000);setInterval(()=>{try{remCheck()
 
 /* ================= TARMO LAYER ================= */
 /* ================= Tarmo words: riders use bike computers, not watches ================= */
-function tr(t){if(t==='Deload')t='Lighter week';if(T_EVW[t]&&!tIsRace())t=T_EVW[t];let x=tr_P(t);if(typeof x!=='string')return x;
+function tr(t){if(t==='Deload')t='Lighter week';if(T_EVW&&T_EVW[t]&&!tIsRace())t=T_EVW[t];let x=tr_P(t);if(typeof x!=='string')return x;
   return x.replace(/\byour watch\b/g,'your device').replace(/\bYour watch\b/g,'Your device').replace(/^Watch set-up/,'Device set-up').replace(/\bto watch app\b/g,'to device app').replace(/\byour watch app\b/g,'your device app')}
 
 /* ================= Tarmo: zones and the ride library ================= */
@@ -16106,7 +16106,7 @@ const TPHW=[['Base',/base/i,'mostly steady riding, to build the fitness everythi
 const tPhaseWords=L=>TPHW.filter(([n,re])=>L.some(p=>re.test(p||''))).map(([n,re,w])=>`<p><b>${tr(n)}:</b> ${tr(w)}</p>`).join('');
 /* a sportive or a first 100 km is an event, not a race */
 const TREAL=['roadrace','crit','tt','hillclimb','cx','rseason'];
-const T_EVW={'Race':'Event','race':'event','Race week':'Event week','Forecast to race day':'Forecast to event day','Race morning':'Event morning','Races':'Events'};
+var T_EVW={'Race':'Event','race':'event','Race week':'Event week','Forecast to race day':'Forecast to event day','Race morning':'Event morning','Races':'Events'};
 function tIsRace(){try{const g=route()==='builder'&&(S.bp&&S.bp.goal||S.pv&&S.pv.goal)||(S.cx&&S.cx.pc==='pv'&&S.pv?S.pv.goal:planMeta().goal);return !g||TREAL.includes(g)}catch(e){return true}}
 /* ---------- one logged ride ---------- */
 function openHist(id){
