@@ -4494,7 +4494,7 @@ const FB_KINDS=[['like','Something<br>I like','What do you like?','Like'],['add'
 /* written in two parts so Tarmo's build, which renames Tarmo to Tarmo, leaves it alone: this page lists messages from both apps */
 const FB_P='Pas'+'so';
 /* alert emails: off until the owner sets up the email service */
-const FB_ALERTS=false;
+const FB_ALERTS=true;
 const FB_MAX=1000,FB_PAGES={today:'Today',plan:'Plan',history:'Activities',analytics:'Progress',fuel:'Fuelling and hydration',guide:'Guide',builder:'Plan builder',profile:'You',settings:'Settings',coach:'Coach'};
 const fbKey=()=>(isTarmo()?'tarmo':'passo')+'-unsent-'+(S.uid||'');
 const fbUnsent=()=>{try{return JSON.parse(localStorage.getItem(fbKey())||'null')}catch(e){return null}};
