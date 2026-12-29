@@ -216,6 +216,68 @@ const PAIN_AT=['Foot','Achilles','Calf','Shin','Knee','Hamstring','Quad','Hip','
 function painSideOf(r){if(r.painSide)return r.painSide;const t=String(r.painNote||r.pain||'').toLowerCase(),L=/\bleft\b/.test(t),R=/\bright\b/.test(t);return L&&R?'both':L?'left':R?'right':''}
 const sideWord=(sd,a)=>sd==='left'||sd==='right'?`${sd} ${a.toLowerCase()}`:sd==='both'?`${a.toLowerCase()} (both sides)`:a.toLowerCase();
 function composePain(lvl,at,note,side){if(!lvl||lvl==='none')return note||'';return (lvl==='pain'?'Pain':'Niggle')+(at.length?': '+at.map(a=>sideWord(side,a)).join(', '):'')+(note?' · '+note:'')}
+/* the health question isn't live yet: until it is, health data is used as before, and the only birthday is the one on the profile */
+const healthOn=()=>true,bornDate=()=>null;
+/* ================= chest pain, collapse and pain advice =================
+   The wording follows the NHS website. It has not been clinically checked, and nothing in the app may say that it has.
+   Compared with the NHS pages on NHS_CHECKED; compare again every 6 months. */
+const NHS_CHECKED='2026-12-29';
+const NHS={chest:'https://www.nhs.uk/symptoms/chest-pain/',faint:'https://www.nhs.uk/symptoms/fainting/',head:'https://www.nhs.uk/conditions/head-injury-and-concussion/',pain:'https://www.nhs.uk/conditions/sprains-and-strains/'};
+const PAIN_ALL=['Chest','Head',...PAIN_AT];
+const inUK=()=>{if(LANG==='it')return false;try{return /^Europe\/(London|Belfast|Jersey|Guernsey|Isle_of_Man)$|^GB/.test(Intl.DateTimeFormat().resolvedOptions().timeZone||'')}catch(e){return true}};
+const sosNum=()=>LANG==='it'?'112':'999';
+const nhsLink=k=>`<a class="nhs" href="${NHS[k]}" target="_blank" rel="noopener">${tr('Read the NHS advice')}</a>`;
+const WARN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3.500l9.500 16.500h-19zM12 10v4.500M12 17.300h.01"/></svg>';
+/* {at,date,kind}: saved the moment it is tapped, and only with a yes to health data. ok = the day a doctor had checked them */
+const medStop=()=>{const m=S.profile&&S.profile.medStop;return m&&!m.ok&&healthOn()?m:null};
+async function medSave(m){if(S.readonly||!healthOn()||!S.refs||!S.refs.profile)return;const p=Object.assign(clone(S.profile||{}));if(m)p.medStop=m;else delete p.medStop;S.profile=p;MEMO_GEN++;render();try{await save(S.refs.profile,p)}catch(e){toast(errMsg(e),true)}}
+/* until an age is known, the line says who it is for */
+const ageKnown=()=>ageOf(bornDate()||pInfo().birthday)!=null;
+const adultLine=(c,s)=>under18()?`<p class="${c}">${tr(s)}</p>`:ageKnown()?'':`<p class="${c}">${tr('Under 18?')} ${tr(s)}</p>`;
+const sosNow=k=>`<h2>${tr('Stop exercising.')} ${tr(`Call ${sosNum()} now.`)}</h2>${adultLine('ad','Tell an adult now.')}<a class="soscall" href="tel:${sosNum()}">${tr(`Call ${sosNum()}`)}</a>${LANG==='it'?'':`<p>${tr('Outside the UK? Call your local emergency number. In the EU, it’s 112.')}</p>`}${k==='chest'?`<p class="sm">${tr('Chest pain completely gone? See a GP before you train again.')}</p>`:''}`;
+const sosLater=()=>`<h2>${tr('Don’t train again until a doctor has checked you.')}</h2><p>${tr(`If you have chest pain now, or you faint again, call ${sosNum()}.`)}</p>${adultLine('ad','Tell a parent, carer or coach.')}${LANG==='it'?'':`<p class="sm">${tr('Outside the UK? Call your local emergency number. In the EU, it’s 112.')}</p>`}`;
+/* over everything, straight away. The form underneath is left as it was */
+let SOS_BACK=null;
+function sosOpen(kind,undo){
+  SOS_BACK=undo||null;sosClose();const fresh=!S.readonly&&healthOn()&&!medStop();if(fresh)medSave({at:new Date().toISOString(),date:today(),kind});
+  const el=document.createElement('div');el.id='sos';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',tr('Stop exercising.'));el.dataset.k=kind;el.dataset.fresh=fresh?'1':'';document.body.append(el);sosDraw(false);const a=el.querySelector('.soscall');if(a)a.focus({preventScroll:true})}
+function sosDraw(ask){const el=document.getElementById('sos');if(!el)return;
+  el.innerHTML=ask==='end'?`<div class="sosin">${WARN_SVG}${sosLater()}<button type="button" class="sosb" data-act="sosEnd">${tr('OK')}</button></div>`:ask?`<div class="sosin">${WARN_SVG}<h2>${tr('Are you sure you’re OK?')}</h2><button type="button" class="sosb" data-act="sosNo">${tr('No, go back')}</button><button type="button" class="sosb ln" data-act="sosOK">${tr('Yes, I’m OK')}</button></div>`
+   :`<div class="sosin">${WARN_SVG}${sosNow(el.dataset.k)}<div class="sosf"><button type="button" class="linkbtn" data-act="sosShut">${tr('Close')}</button><button type="button" class="linkbtn" data-act="sosOops">${tr('I chose this by mistake')}</button></div></div>`;
+  const f=el.querySelector('.soscall,.sosb');if(f)f.focus({preventScroll:true})}
+function sosClose(){const e=document.getElementById('sos');if(e)e.remove()}
+document.addEventListener('keydown',e=>{const el=document.getElementById('sos');if(!el)return;if(e.key==='Escape'){e.stopPropagation();e.preventDefault();return}
+  if(e.key==='Tab'){const L=[...el.querySelectorAll('a,button')],i=L.indexOf(document.activeElement);e.preventDefault();L[(i+(e.shiftKey?-1:1)+L.length)%L.length].focus()}},true);
+/* a session logged with chest pain or a collapse */
+const medRev=r=>!!r&&healthOn()&&((r.painAt||[]).includes('Chest')||r.fainted===true);
+const sosAsk=()=>S.readonly?'':`<div class="sosask"><button type="button" class="btn" data-act="sosFaint">${tr('I collapsed or fainted')}</button>${healthOn()?'':`<button type="button" class="btn" data-act="sosChest">${tr('I had chest pain')}</button>`}</div>`;
+function medCardHTML(){const m=medStop();if(!m)return '';
+  return `<section class="soscard" role="note"><span>${WARN_SVG}</span>${m.date===today()?sosNow(m.kind):sosLater()}${S.readonly?'':`<button type="button" class="sosb ln" data-act="medOK">${tr('A doctor has checked me')}</button>`}${nhsLink(m.kind==='faint'?'faint':'chest')}</section>`}
+/* on the session itself: past training stays open underneath */
+function medNote(r){return medRev(r)?`<section class="soscard" role="note"><span>${WARN_SVG}</span>${r.date===today()?sosNow((r.painAt||[]).includes('Chest')?'chest':'faint'):sosLater()}${nhsLink((r.painAt||[]).includes('Chest')?'chest':'faint')}</section>`:r.date>=addDays(today(),-7)?painHelp(r.painLvl||(r.pain?'niggle':''),r.painAt):''}
+/* suggested and planned sessions can't be started until a doctor has checked them */
+function medHold(){if(!medStop())return false;closeSheet();if(location.hash!=='#today')location.hash='#today';S.homeDay=null;render();scrollTo(0,0);toast(tr('Paused until a doctor has checked you.'));return true}
+/* everyday pain: the same words on every page that asks about it. Lines and bullets, so it can be read at a glance */
+const callB=n=>`<a class="btn sosn" href="tel:${n}">${tr(`Call ${n}`)}</a>`;
+function painInfo(k){const uk=inUK(),it=LANG==='it',ride=isTarmo(),em=uk?'Call 999 if you:':it?'Call 112 if you:':'Call your local emergency number (112 in the EU) if you:',AE=uk?'Go to A&E if you were knocked out, have been sick, or have a headache that won’t go away. Don’t drive yourself.':'Go to a hospital emergency department if you were knocked out, have been sick, or have a headache that won’t go away. Don’t drive yourself.';
+  if(k==='head')return {h:'Stop now. Don’t train.',P:[{t:em,L:['hit your head at high speed or in a road accident','are confused, acting differently or can’t stay awake','have had a seizure','have trouble seeing, hearing, speaking or walking','have new weakness or numbness','have clear fluid from your nose or ears, or blood from your ears'],b:uk?'999':it?'112':''},{t:AE},{t:uk?'Not sure? Call 111.':'Not sure? Get medical help today.',b:uk?'111':''},{t:'Don’t train again until you feel completely better.'}]};
+  if(k==='pain')return {h:ride?'Stop riding for now.':'Stop running for now.',P:[{t:uk?'Go to A&E if:':'Go to a hospital emergency department if:',L:['you heard a crack','it has changed shape','it’s numb or tingling','the skin is blue, grey or cold']},{t:uk?'Call 111 if:':'Get medical help today if:',L:['you can’t put weight on it','it’s very painful','it’s badly swollen'],b:uk?'111':''},{t:uk?'See a physio or your GP if it’s getting worse or not feeling better.':'See a physio or your doctor if it’s getting worse or not feeling better.'}]};
+  return {h:'',P:[{t:ride?'Keep it easy, and stop if it gets worse or changes how you ride.':'Keep it easy, and stop if it gets worse or changes how you run.'},{t:uk?'See a physio or your GP if it’s not feeling better.':'See a physio or your doctor if it’s not feeling better.'}]}}
+const painText=k=>{const I=painInfo(k);return [I.h,...I.P.flatMap(x=>[x.t,...(x.L||[])])].filter(Boolean).map(x=>tr(x)).join(' ')};
+function painHelp(lvl,at){if(!healthOn()||!lvl||lvl==='none')return '';at=at||[];const head=at.includes('Head'),other=!head||at.some(a=>a!=='Head'&&a!=='Chest'),
+  box=(q,k)=>{const I=painInfo(q);return `<div class="saf"><span>${WARN_SVG}</span><div>${I.h?`<h4>${tr(I.h)}</h4>`:''}${I.P.map(x=>`${x.L?`<p><b>${tr(x.t)}</b></p><ul>${x.L.map(l=>`<li>${tr(l)}</li>`).join('')}</ul>`:`<p>${tr(x.t)}</p>`}${x.b?callB(x.b):''}`).join('')}${nhsLink(k)}</div></div>`};
+  return `${head?box('head','head'):''}${other?box(lvl==='pain'?'pain':'niggle','pain'):''}${adultLine('safad','Tell a parent, carer or coach.')}`}
+const painLab=a=>tr(a==='Head'?'I hit my head':a);
+const painForm=f=>{const v=(f.querySelector('[name=painLvl]:checked')||{}).value||'none',at=[...f.querySelectorAll('[name=painAt]:checked')].map(x=>x.value),h=f.querySelector('[data-painhelp]');if(h)h.innerHTML=painHelp(v,at);const sd=f.querySelector('[data-painside]');if(sd)sd.hidden=at.length>0&&at.every(a=>a==='Head'||a==='Chest')};
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.form||t.form.id!=='rvForm')return;if(t.name==='painLvl'||t.name==='painAt')painForm(t.form);
+  if(t.name==='painAt'&&t.value==='Chest'&&t.checked){const f=t.form;sosOpen('chest',()=>{t.checked=false;painForm(f)})}});
+const SOSACT={
+  sosFaint:()=>{const f=$('#rvForm'),g=S.sheetKind==='gym1'&&S.gl?reviewFor(S.gl.id):null;if(f)f.dataset.fainted=healthOn()?'1':'';else if(g&&healthOn())inBg(save(S.refs.reviews.doc(g.id),Object.assign(clone(g),{fainted:true})));
+    sosOpen('faint',()=>{if(f)f.dataset.fainted='';else if(g){const c=clone(reviewFor(S.gl.id)||g);delete c.fainted;inBg(save(S.refs.reviews.doc(g.id),c))}})},
+  sosChest:()=>sosOpen('chest'),sosOops:()=>sosDraw(true),sosNo:()=>sosDraw(false),
+  sosOK:()=>{const n=(document.getElementById('sos')||{dataset:{}}).dataset.fresh;sosClose();if(n&&medStop())medSave(null);const b=SOS_BACK;SOS_BACK=null;if(b)b()},
+  sosShut:()=>sosDraw('end'),sosEnd:()=>{sosClose();SOS_BACK=null},
+  medOK:async()=>{const m=medStop();if(m&&await confirmBox(tr('Has a doctor checked you and said you can train?'),tr('Yes, they have')))medSave(Object.assign({},m,{ok:new Date().toISOString()}))}};
 const COMPLETION_SHORT={done:'As planned',modified:'With changes',partial:'Partly',stopped:'Stopped early',replaced:'Did something else',rest:'Rested'};
 const COMPLETION=[['done','Completed as planned'],['modified','Completed with modifications'],['partial','Partially completed'],['stopped','Stopped early'],['replaced','Replaced with an alternative session'],['rest','Rest day instead']];
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.6 2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
@@ -4349,7 +4411,7 @@ function glCard(e,i,g){const G=S.gl,open=G.open===i,n=e.s.filter(x=>x.t).length,
   const how=exInfo(e.n)?glB('how',`${tr('How to do it')}${GL_IC.go}`,'how',`data-i="${i}"`):'';
   if(e.skip)return `<section class="xc open">${head}${how}<div class="msg"><b>${tr('Skipped today')}</b><span>${tr('It won’t count as missed.')}</span>${glB('unskip',tr('Undo'),'line',`data-i="${i}"`)}</div></section>`;
   const flag=G.g.edit?'':P.flag,last=`<p class="last">${P.sets?`${tr('Last time')}: ${glSetsTxt(P.sets,P.u,D.kind)}${P.u==='Added weight'||P.u==='Total weight held'?` (${tr('total weight held')})`:''}`:tr(e.u?'First time: start with a light weight':'First time')}</p>`;
-  if(flag==='pain'&&!e.any&&!n)return `<section class="xc open">${head}${how}<div class="msg" role="alert"><b>${tr('You logged pain. Skip this today.')}</b><span>${tr('If the pain does not go away, see a doctor or physio.')}</span>${glB('skipx',tr('Skip exercise'),'solid',`data-i="${i}"`)}${glB('any',tr('Do it anyway'),'quiet',`data-i="${i}"`)}</div></section>`;
+  if(flag==='pain'&&!e.any&&!n)return `<section class="xc open">${head}${how}<div class="msg" role="alert"><b>${tr('You logged pain. Skip this today.')}</b><span>${esc(tr(painInfo('pain').P[2].t))}</span>${glB('skipx',tr('Skip exercise'),'solid',`data-i="${i}"`)}${glB('any',tr('Do it anyway'),'quiet',`data-i="${i}"`)}</div></section>`;
   const msg=flag&&!all?`<div class="msg" role="alert"><b>${tr('Go lighter or skip this today')}</b><span>${tr(flag==='pain'?(e.u?'You logged pain, so the weight is left blank.':'You logged pain last time.'):flag==='skipped'?(e.u?'You skipped this last time, so the weight is left blank.':'You skipped this last time.'):(e.u?'You logged a niggle, so the weight is left blank.':'You logged a niggle last time.'))}</span>${glB('skipx',tr('Skip exercise'),'line',`data-i="${i}"`)}</div>`:'';
   const gh=k=>flag||!e.u||!P.sets||P.u!==e.u&&!(P.u==='Added weight'&&e.u==='Total weight held')?null:(P.sets[Math.min(k,P.sets.length-1)]||{}).w,act=G.pre?null:glAct(e),tick=D.kind==='tick';
   const kg=(x,k)=>!e.u?'<span></span>':x.w!=null||gh(k)==null||(G.typ===k)?`<input class="box glw${x.w==null?' ph':''}" type="text" inputmode="decimal" maxlength="6" autocomplete="off"${G.pre?' disabled':''} value="${x.w==null?'':glW(x.w)}" data-i="${i}" data-s="${k}" data-f="w${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr('weight in kg')}`)}">`:glB('ghost',glW(gh(k)),'box ph',`${G.pre?'disabled ':''}data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Last time')} ${gh(k)} kg. ${tr('Tap to use it')}`)}"`);
@@ -4435,7 +4497,8 @@ function glDo(el){const G=S.gl;if(!G)return;const g=G.g,k=el.dataset.k,i=+el.dat
   const n=clone(r);n.updatedAt=new Date().toISOString();n.needsReview=false;
   if(k==='rpe')n.rpe=+v;else if(k==='pain'){n.painLvl=v;if(v==='none'){n.painAt=[];n.painEx=[];n.painSide=''}}
   else if(k==='painex'){const L=n.painEx||[];n.painEx=L.includes(v)?L.filter(x=>x!==v):[...L,v]}else if(k==='painat'){const L=n.painAt||[];n.painAt=L.includes(v)?L.filter(x=>x!==v):[...L,v]}else if(k==='prog'){S.gly=$('#sheetin').scrollTop;return openGymProg(v)}else return;
-  n.pain=composePain(n.painLvl,n.painAt||[],n.painNote,n.painSide);inBg(save(S.refs.reviews.doc(r.id),n));glEndDraw(true)}
+  n.pain=composePain(n.painLvl,n.painAt||[],n.painNote,n.painSide);inBg(save(S.refs.reviews.doc(r.id),n));glEndDraw(true);
+  if(k==='painat'&&v==='Chest'&&(n.painAt||[]).includes('Chest'))sosOpen('chest',()=>{const c=clone(reviewFor(G.id)||n);c.painAt=(c.painAt||[]).filter(x=>x!=='Chest');c.pain=composePain(c.painLvl,c.painAt,c.painNote,c.painSide);inBg(save(S.refs.reviews.doc(c.id),c));if(S.gl)glEndDraw(true)})}
 /* the log becomes the session's review. Written from the log each time, so finishing twice changes nothing */
 function glReview(s,g,prev){const c=glCount(g),now=new Date().toISOString(),h=clone(g);delete h.edit;delete h.restEnd;h.ex.forEach(e=>{delete e.any;e.s.forEach(x=>{delete x.own})});prev=prev&&!prev.quick?prev:null;
   const min=g.start&&g.last?(g.last-g.start)/60000:0,sec=prev&&prev.durationSec?prev.durationSec:min>=5&&min<=180?Math.round(min)*60:(+s.durationMin||0)*60;
@@ -4461,7 +4524,7 @@ function glEndDraw(keep){const G=S.gl,s=sessionById(G.id),r=reviewFor(G.id)||G.r
    ${glListHTML(r,true)}
    ${ed&&c.done?`<fieldset><legend>${tr('How hard was it?')}</legend><div class="pick ten" role="radiogroup" aria-label="${esc(tr('How hard was it?'))}">${L.rpe.map((l,i)=>`<button type="button" role="radio" aria-checked="${r.rpe===i+1}" data-act="gl" data-k="rpe" data-v="${i+1}" data-f="rpe${i+1}" aria-label="${i+1}: ${esc(tr(l))}">${i+1}</button>`).join('')}</div><div class="ends"><span>1: ${esc(tr(L.rpe[0]).toLowerCase())}</span>${r.rpe?`<span class="cur">${r.rpe}: ${esc(tr(L.rpe[r.rpe-1]).toLowerCase())}</span>`:''}<span>10: ${esc(tr(L.rpe[9]).toLowerCase())}</span></div></fieldset>`:''}
    ${ed?`<fieldset><legend>${tr('Any pain or niggles?')}</legend><div class="nig">${[['none','None'],['niggle','A niggle'],['pain','Pain']].map(([v,l])=>`<button type="button" aria-pressed="${lvl===v}" data-act="gl" data-k="pain" data-v="${v}" data-f="pain${v}">${tr(l)}</button>`).join('')}</div>
-    ${lvl==='none'?'':`<p class="q1">${tr('Which exercise?')}</p>${chips('painex',r.gymLog.ex.map(e=>[e.n,e.n]),r.painEx||[])}<p class="hint">${tr('Not sure? Leave it blank and Tarmo will be careful with all of them.')}</p><p class="q1">${tr('Where?')}</p>${chips('painat',PAIN_AT.map(a=>[a,tr(a)]),r.painAt||[])}${lvl==='pain'?`<p class="hint">${tr('If the pain does not go away, see a doctor or physio.')}</p>`:''}`}</fieldset>
+    ${lvl==='none'?'':`<p class="q1">${tr('Which exercise?')}</p>${chips('painex',r.gymLog.ex.map(e=>[e.n,e.n]),r.painEx||[])}<p class="hint">${tr('Not sure? Leave it blank and Tarmo will be careful with all of them.')}</p><p class="q1">${tr('Where?')}</p>${chips('painat',PAIN_ALL.map(a=>[a,painLab(a)]),r.painAt||[])}${painHelp(lvl,r.painAt)}`}${sosAsk()}</fieldset>
    ${G.del?`<div class="msg1" role="alert"><b>${tr('Delete this log?')}</b><span>${tr('Your sets and weights for this session will be deleted.')}</span><div class="two">${glB('nodel',tr('Keep it'),'line')}${glB('delok',tr('Delete'),'solid')}</div></div>`:`<div class="two">${glB('edit',tr('Edit'),'line')}${glB('del',tr('Delete this log'),'line')}</div>`}`:''}</div>`,keep)}
 /* ---- progress for one exercise ---- */
 function openGymProg(n,keep){const G=S.gl,L=glPast(n).filter(x=>x.e.s.some(y=>y.t)).reverse(),e0=L.length?L[L.length-1].e:null;if(!e0)return;const D=glDose(e0.d),u=e0.u&&L.some(x=>x.e.u===e0.u&&x.e.s.some(y=>y.t&&y.w!=null)),H=(u?L.filter(x=>x.e.u===e0.u):L).map(x=>{const T=x.e.s.filter(y=>y.t);return {r:x.r,T,e:x.e,v:u?Math.max(...T.map(y=>y.w??0)):D.kind==='tick'?T.length:Math.max(...T.map(y=>y.r||0))}});
@@ -6229,6 +6292,7 @@ document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.cla
 function vHome(){
   if(S.briefId)return vToday();if(S.homeDay&&(S.homeDay===today()||mondayOf(S.homeDay)!==mondayOf(today())))S.homeDay=null;
   const other=!!S.homeDay;
+  if(medStop())return `<div class="stack">${homeHead()}${homeStrip()}${medCardHTML()}${S.homeDay&&S.homeDay<today()?homeDayHTML(S.homeDay):todayRunsHTML(today())}${S.readonly?'':UI.card(tr('Add to your training'),UI.row(tr('Log a session you’ve done'),tr('A run, gym or anything else, today or earlier'),'data-act="logExtra"'))}</div>`;
   return `<div class="stack">${homeHead()}${homeStrip()}${other?'':weekDoneHTML()}${other?homeDayHTML(S.homeDay):`${timeOffTodayHTML()}${recCardHTML()}${coachChangesHTML()}${cnTodayHTML()}${vToday()}${stkRowHTML()}${raceWeekHTML()}`}${other?'':homeNext()}${!other&&(weekDone()||{}).sun?'':homeWeek()}${homeTiles()}${other?'':`${nextPlanCardHTML()}${planReviewCardHTML()}${weekFeelHTML()}${remBannerHTML()}${paceTodayHTML()}${breakthroughHTML()}${todayHabitsHTML()}${cycleTodayHTML()}${yearCardTodayHTML()}${fitnessNudgeHTML()}`}</div>`;
 }
 const YOU_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
@@ -7888,8 +7952,8 @@ function vNoPlan_P(){
   let load='';try{load=det('npLoad','Fitness, fatigue and form',pmcHTML(true),false)}catch(e){}
   return `<div class="stack" style="max-width:760px">
    <div><p class="lbl">Off plan</p><h1>No active plan</h1></div>
-   ${homeSwipe()}
-   ${todayRunsHTML(today())}${watchReadyHTML()}${weekSummaryHTML()}
+   ${medStop()?medCardHTML():homeSwipe()}
+   ${todayRunsHTML(today())}${medStop()?'':watchReadyHTML()}${weekSummaryHTML()}
    <div class="row"><button class="btn primary" data-act="buildNew">Build a plan</button>${past.length?`<button class="btn" data-act="goSettingsPlans">Restore a previous plan</button>`:''}</div>
    <div class="panel stack"><p class="lbl">Already ran?</p><div class="row"><button class="btn" data-act="logExtra">${tr('Log a session you’ve done')}</button><button class="btn ghost" data-act="logRest">${tr('Log rest day')}</button></div></div>
    ${load}
@@ -10339,11 +10403,11 @@ const calSegHTML=()=>`<div class="calseg" role="tablist"><button type="button" r
 /* a day the plan can take: a session outside a running plan has no week to go in */
 const planDay=d=>{const P=hasPlan()&&planMeta().source!=='free'?planRange():null;return P&&d<P[0]&&P[0]>today()?P[0]:d};
 function wbNextDay(){const L=allSessions(),t=planDay(today());for(let i=0;i<21;i++){const d=addDays(t,i);if(!L.some(s=>s.date===d&&s.type!=='rest'))return d}return t}
-function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack"><div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}${calHTML()}</div>`}
+function vPlan(){setTimeout(calHdr,0);if(S.planView==='cal'){setTimeout(calWire,0);return `<div class="stack pstack">${medCardHTML()}<div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}${calHTML()}</div>`}
   const cw=currentWeek(), N=planLen(), M=planMeta(); if(S.planWeek==null||S.planWeek>N)S.planWeek=cw>=1&&cw<=N?cw:cw>N?N:1;
   const w=S.planWeek, W=S.weeks[w], st=weekStats(w), t=today();
   const days=Array.from({length:7},(_,i)=>addDays(st.rg[0],i));
-  return `<div class="stack pstack"><div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}
+  return `<div class="stack pstack">${medCardHTML()}<div class="calsegsp"${S.segSp!=null?` style="height:${S.segSp}px"`:''}></div>${calSegFix()}
    ${planMeta().source==='free'?'':(planUpdateHTML()||(()=>{const u=planUndoInfo();return u&&String(u.at).slice(0,10)===today()?planUndoHTML():''})())+planCardHTML(w)}
    ${cycPlanFlagHTML(days)}
    ${(()=>{try{return localStorage.getItem('tarmo-dragtip')||S.readonly?'':`<p class="dragtip">${tr('Hold a session, then drag it to another day.')}</p>`}catch(e){return ''}})()}
@@ -11503,6 +11567,7 @@ function feltHTML_P(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI
 /* the back button at the top of a page opened over another: it names the page it returns you to */
 const shBack=()=>`<button class="btn sm ghost" data-act="close">← ${esc(tr({today:'Today',plan:'Plan',history:'Activities',analytics:'Progress',profile:'You',settings:'Settings',fuel:'Fuel',dashboard:'Today'}[route()]||'Back'))}</button>`;
 function openCheckin(id){
+  if(medHold())return;
   const s=ciSes(id); const c=checkinFor(id)||{};
   S.sheetKind='checkin';S.sheetCtx=id;
   showSheet(`<div class="bar">${shBack()}</div><h2 class="libh">${tr('Check-in')}</h2>
@@ -11616,9 +11681,9 @@ ${hasData?'':rvDT}      ${hasData?'':`<p class="small mut" id="rvPaceL" style="m
       <button type="button" class="btn sm" data-act="addRow" data-k="plyo">Add exercise</button></div>
     ${(()=>{const lvl=r.painLvl||(r.pain?'niggle':'none'), at=r.painAt||[], note=r.painLvl?(r.painNote||''):(r.pain||'');
       return `<fieldset class="fld"><legend>Any pain or niggles?</legend><div class="chips" data-painlvl>${[['none','None'],['niggle','A niggle'],['pain','Pain']].map(([v,l])=>`<label class="chipc"><input type="radio" name="painLvl" value="${v}" ${lvl===v?'checked':''}> ${l}</label>`).join('')}</div>
-      <div class="stack" data-painmore ${lvl==='none'?'hidden':''} style="margin-top:10px"><p class="lbl">Where?</p><div class="chips">${PAIN_AT.map(a=>`<label class="chipc"><input type="checkbox" name="painAt" value="${a}" ${at.includes(a)?'checked':''}> ${a}</label>`).join('')}</div>
-      <p class="lbl">Which side?</p><div class="chips">${[['left','Left'],['right','Right'],['both','Both']].map(([v,l])=>`<label class="chipc"><input type="radio" name="painSide" value="${v}" ${painSideOf(r)===v?'checked':''}> ${l}</label>`).join('')}</div>
-      <input id="rv_pain" name="painNote" value="${esc(note)}" placeholder="Anything else? e.g. only on downhills" aria-label="Pain details"></div></fieldset>`})()}
+      <div class="stack" data-painmore ${lvl==='none'?'hidden':''} style="margin-top:10px"><p class="lbl">Where?</p><div class="chips">${PAIN_ALL.map(a=>`<label class="chipc"><input type="checkbox" name="painAt" value="${a}" ${at.includes(a)?'checked':''}> ${painLab(a)}</label>`).join('')}</div>
+      <div data-painside class="stack" ${at.length&&at.every(a=>a==='Head'||a==='Chest')?'hidden':''}><p class="lbl">Which side?</p><div class="chips">${[['left','Left'],['right','Right'],['both','Both']].map(([v,l])=>`<label class="chipc"><input type="radio" name="painSide" value="${v}" ${painSideOf(r)===v?'checked':''}> ${l}</label>`).join('')}</div></div>
+      <input id="rv_pain" name="painNote" value="${esc(note)}" placeholder="Anything else? e.g. only on downhills" aria-label="Pain details"></div><div data-painhelp>${painHelp(lvl,at)}</div></fieldset>`})()}${sosAsk()}
     ${!s?`<details class="rvfold" data-k="rvMeta" ${S.open.rvMeta?'open':''}><summary>${tr('Date, type and title')} <span class="mut" id="rvMetaL">${esc(fmtDate(r.date||today(),{weekday:'short',day:'numeric',month:'short'}))}</span></summary><div class="stack"><div class="fg2"><div class="fld"><label for="rv_date">Date</label><input type="date" id="rv_date" name="date" value="${esc(r.date||today())}"></div>
       <div class="fld"><label for="rv_type">Type</label><select id="rv_type" name="type">${['ride','strength','cross'].map(t=>`<option value="${t}" ${type===t?'selected':''} ${['easy','long','quality','test'].includes(t)?'hidden':''}>${({quality:tr('Hard run'),test:tr('Race')})[t]||TYPE_LABEL[t]}</option>`).join('')}</select></div></div>
       <div class="fld"><label for="rv_title">Title</label><input id="rv_title" name="title" value="${esc(r.title||'')}" placeholder="e.g. Saturday club ride, gym session"></div></div></details>`:''}
@@ -11750,7 +11815,7 @@ async function submitReview(form){
   const r={id:ctx.rid,sessionId:s?s.id:(prev?.sessionId??null),week:s?s.week:(prev?.week??null),date:s?s.date:fstr(fd,'date'),type,title:s?s.title:(fstr(fd,'title')||({quality:tr('Hard run'),test:tr('Race')})[type]||TYPE_LABEL[type]),
     completion:fstr(fd,'completion'),rating:fnum(fd,'rating'),rpe:fnum(fd,'rpe'),energyAfter:fnum(fd,'energyAfter'),recoveryImpact:fnum(fd,'recoveryImpact'),
     tags:fd.getAll('tag').map(String),painLvl:fstr(fd,'painLvl')||'none',painAt:fd.getAll('painAt').map(String),painSide:fstr(fd,'painSide')||'',painNote:fstr(fd,'painNote'),fuel:fstr(fd,'fuel'),fuelLog:fuelRead(fd),reflection:fstr(fd,'reflection'),notes:fstr(fd,'notes'),source:prev?.source||'manual'};
-  if(r.painLvl==='none'){r.painAt=[];r.painSide=''} r.pain=composePain(r.painLvl,r.painAt,r.painNote,r.painSide);
+  if(r.painLvl==='none'){r.painAt=[];r.painSide=''}if(r.painAt.length&&r.painAt.every(a=>a==='Head'||a==='Chest'))r.painSide=''; if(healthOn()&&(form.dataset.fainted==='1'||prev?.fainted&&form.dataset.fainted!==''))r.fainted=true;r.pain=composePain(r.painLvl,r.painAt,r.painNote,r.painSide);
   if(isRun(type))r.shoeId=fstr(fd,'shoeId')||null; else if(prev?.shoeId)r.shoeId=prev.shoeId;
   ['extId','route','routeTried','streamed','best','an','laps','reaction','reTriedV','repApplied','avgHr','maxHr','cadence','elevation','devElev','elevAn','icuDec','icuSum','anTried','reTried','runW','icuPw','pwTried'].forEach(k=>{if(prev&&prev[k]!=null)r[k]=prev[k]});
   const errs=[];
@@ -11780,7 +11845,7 @@ async function submitReview(form){
   try{
     inBg((async()=>{await save(S.refs.reviews.doc(r.id),r);if(s&&s.status!==r.completion)await mutateSession(s.id,x=>{x.status=r.completion},'',{noAudit:true})})());
     await new Promise(r=>setTimeout(r,0));closeSheet();
-    if(doneish(r.completion)&&!prev?.reaction)openPraise(r.sessionId,r.id);else toast('Review saved');
+    if(medRev(r)){toast('Review saved')}else if(doneish(r.completion)&&!prev?.reaction)openPraise(r.sessionId,r.id);else toast('Review saved');
   }catch(e){er.textContent=errMsg(e);er.hidden=false;btn.disabled=false;btn.textContent='Save review'}
 }
 const rowVals=row=>Object.fromEntries($$('[data-f]',row).map(i=>[i.dataset.f,i.value.trim()]));
@@ -12004,7 +12069,7 @@ function openHist_P(id){
   const when=[r.startTime?`${tr('Started')} ${esc((String(r.startTime).match(/(\d{1,2}:\d{2})(?::\d{2})?(?!.*\d{1,2}:\d{2})/)||[,''])[1]||String(r.startTime))}`:'',r.device?`<span data-notr>${esc(r.device)}</span>`:'',r.place?`${PIN_SVG}<span data-notr>${esc(r.place)}</span>`:''].filter(Boolean).join(' · ');
   showSheet(`<div class="bar">${shBack()}<span class="barr">${run0&&(r.distanceKm||r.route)?shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this run'):''}</span></div>
    <div class="stack"><div class="khd"><h2>${esc(tt[0])}</h2><p>${[esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:r.date.slice(0,4)===today().slice(0,4)?undefined:'numeric'})),esc(tt.slice(1).join(' · ')),s&&s.date!==r.date?`${tr('planned for')} ${esc(fmtDate(s.date,{weekday:'long'}))}`:''].filter(Boolean).join(' · ')}</p>${mkL}</div>
-   ${runAnalysisHTML(r)}
+   ${medNote(r)}${medRev(r)&&r.date===today()?'':runAnalysisHTML(r)}
    ${sum?`${ci?UI.card(`${tr('Check-in')}, ${esc(fmtDate(ci.date,{weekday:'short',day:'numeric',month:'short'}))}`,ciRowsHTML(ci)+UI.m(tr('5 is always the best score.'))+(ci.notes?`<p>${esc(ci.notes)}</p>`:''),{r:UI.st(CI_COL[ci.status],tr(CI_WORD[ci.status]||ci.status))}):''}
    ${pairRowHTML(r,s)}
    ${run0&&shoes().length?(()=>{const sh=shoeOf(r);return `<div class="wline2">${SHOE_SVG}${sh?`${esc(sh.name)} · ${fmtKm(shoeKm(sh))} km`:tr('No shoes chosen')}<button type="button" data-act="${r.sessionId?'review':'reviewExtra'}" data-id="${esc(r.sessionId||r.id)}">${sh?tr('Change'):tr('Choose')}</button></div>`})():''}
@@ -12100,7 +12165,7 @@ const BODY_M={front:{
 const BODY_C={Hip:[29,181],Quad:[24,228],Knee:[23.500,283],Shin:[27,328],Foot:[25,385],Back:[16,150],Glute:[21,187],Hamstring:[23,240],Calf:[24,312],Achilles:[23,360]};
 function niggleData(days){
   const from=addDays(today(),-(days||42)), c={}, last={}, pain={};
-  for(const r of S.reviews){if(r.date<from)continue;const sd=painSideOf(r);for(const a of (r.painAt||[])){const k=a+'|'+sd;c[k]=(c[k]||0)+1;if(!last[k]||r.date>last[k])last[k]=r.date;if(r.painLvl==='pain')pain[k]=true}}
+  for(const r of S.reviews){if(r.date<from)continue;const sd=painSideOf(r);for(const a of (r.painAt||[])){if(a==='Chest'||a==='Head')continue;const k=a+'|'+sd;c[k]=(c[k]||0)+1;if(!last[k]||r.date>last[k])last[k]=r.date;if(r.painLvl==='pain')pain[k]=true}}
   return {c,last,pain,total:Object.values(c).reduce((a,b)=>a+b,0)};
 }
 const nigLabel=k=>{const [a,sd]=k.split('|');return sd==='left'?`Left ${a.toLowerCase()}`:sd==='right'?`Right ${a.toLowerCase()}`:sd==='both'?`${a} (both)`:a};
@@ -13970,8 +14035,12 @@ function showTerm(el){const d=TERMS[el.dataset.k],t=$('#toast');if(!d)return;if(
   toast(`${d[0]}: ${tr(d[1])}`);t.classList.add('xp');t.dataset.term=el.dataset.k;t.onclick=()=>{t.hidden=true};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,8000);
   /* if the word is low on the screen, show the meaning at the top so it isn't covered */
   if(t.getBoundingClientRect().top<el.getBoundingClientRect().bottom+8){t.style.bottom='auto';t.style.top='calc(env(safe-area-inset-top,0px) + 12px)'}}
-let tt;function toastUndo(m,fn){toast(m);const t=$('#toast'),b=document.createElement('button');b.className='tundo';b.textContent=tr('Undo');b.onclick=()=>{t.hidden=true;fn()};t.appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
-function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;delete t.dataset.term;t.textContent=m;t.className='toast'+(bad?' bad':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?5200:2600)}
+let tt;function toastUndo(m,fn){toast(m);const t=$('#toast'),b=document.createElement('button');b.className='tundo';b.textContent=tr('Undo');b.onclick=()=>{t.hidden=true;fn()};(t.querySelector('.tm')||t).appendChild(b);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
+function toastPut(t){const sh=$('#sheet'),ft=$('#sheetft'),n=document.querySelector('.nav'),nb=n&&n.getBoundingClientRect(),inS=sh&&!sh.hidden&&ft;
+  if(inS){if(t.nextElementSibling!==ft)ft.before(t);if(!t.classList.contains('insh'))t.classList.add('insh');return}if(t.parentElement!==document.body)document.body.append(t);if(t.classList.contains('insh'))t.classList.remove('insh');const low=nb&&nb.height&&nb.top>innerHeight/2;t.style.bottom=low?Math.round(innerHeight-nb.top)+'px':'0px';t.style.left=nb&&!low&&nb.width<innerWidth/2?Math.round(nb.right)+'px':'0px'}
+new MutationObserver(()=>{const t=document.getElementById('toast');if(!t)return;const on=!t.hidden&&!t.classList.contains('xp');document.body.classList.toggle('toasting',on&&!t.classList.contains('insh'));if(on)toastPut(t)}).observe(document.getElementById('toast'),{attributes:true,attributeFilter:['hidden','class']});
+new MutationObserver(()=>{const t=document.getElementById('toast');if(t&&!t.hidden&&!t.classList.contains('xp'))toastPut(t)}).observe(document.getElementById('sheet'),{attributes:true,attributeFilter:['hidden']});
+function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;delete t.dataset.term;t.innerHTML='<span class="tm"></span>';t.firstChild.textContent=m;t.className='toast'+(bad?' bad':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?5200:2600)}
 
 /* ================= events ================= */
 const ACT={
@@ -13982,7 +14051,7 @@ const ACT={
   navBack:()=>{const x=(S.nav||[]).pop();if(x)navGo(x)},
   backToday:()=>{S.briefId=null;S.todayPick=null;render()},
   edit:el=>openEditor(el.dataset.id),
-  ...FBACT,checkin:el=>openCheckin(el.dataset.id),recLightOn:el=>recLightSet(el.dataset.id,true),recLightOff:el=>recLightSet(el.dataset.id,false),
+  ...FBACT,...SOSACT,checkin:el=>openCheckin(el.dataset.id),recLightOn:el=>recLightSet(el.dataset.id,true),recLightOff:el=>recLightSet(el.dataset.id,false),
   review:el=>openReview(el.dataset.id),
   reviewExtra:el=>{const r=S.reviews.find(x=>x.id===el.dataset.id);openReview(null,true);S.sheetCtx.rid=r.id;fillExtra(r)},
   logExtra:()=>openReview(null,true),
@@ -14093,7 +14162,7 @@ const ACT={
     toastUndo(tr('Session deleted'),()=>{W0.updatedAt=new Date().toISOString();inBg(save(weekRef(s.week),W0))})},
   shareRun:el=>shareRun(el.dataset.id),shareMonth:el=>shareMonth(el.dataset.m),sharePB:el=>sharePB(+el.dataset.d),shareWeek:el=>shareWeek(el&&el.dataset&&el.dataset.a),shareYear:el=>shareYear(el&&el.dataset&&el.dataset.y),sharePlan:()=>sharePlan(),shareGo:()=>shareGo(),shareStyle:el=>{S.share.style=el.dataset.v;shareDraw()},shareRatio:el=>{S.share.ratio=el.dataset.v;shareDraw()},
   shoeOpen:el=>openShoe(el.dataset.id),shoeDel:el=>shoeDel(el),shoeDef:async el=>{if(await saveShoes(shoes(),{defaultShoe:el.dataset.id})){shoeEnd();toast(tr('This is now your usual pair'))}},shoeRetire:el=>shoeRetire(el),shoeBack:el=>shoeBack(el),
-  coach:el=>openCoach(el.dataset.id),gymCoach:el=>openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{const id=gymc&&gymc.id;gymEnd();if(id&&gymOK(sessionById(id)))openGym(id);else closeSheet()},gl:el=>glDo(el),glOut:()=>{glStop();S.gl=null;closeSheet()},glBack:()=>{if(!S.gl)return closeSheet();openGym(S.gl.id);$('#sheetin').scrollTop=S.gly||0},gpAll:()=>{S.open.gpAll=!S.open.gpAll;openGymProg(S.sheetCtx,true)},
+  coach:el=>medHold()||openCoach(el.dataset.id),gymCoach:el=>medHold()||openGymCoach(el.dataset.id),gymDone:()=>gymDone(),gymGo:()=>{if(gymc){gymc.left=1;gymTick()}},gymPlus:()=>{if(gymc){gymc.left+=30;gymDraw()}},gymStop:()=>{const id=gymc&&gymc.id;gymEnd();if(id&&gymOK(sessionById(id)))openGym(id);else closeSheet()},gl:el=>glDo(el),glOut:()=>{glStop();S.gl=null;closeSheet()},glBack:()=>{if(!S.gl)return closeSheet();openGym(S.gl.id);$('#sheetin').scrollTop=S.gly||0},gpAll:()=>{S.open.gpAll=!S.open.gpAll;openGymProg(S.sheetCtx,true)},
   crsDel:async el=>{const id=el.dataset.id,old=sessionById(id)?.course;if(!old)return;try{await mutateSession(id,x=>{delete x.course},'',{noAudit:true});if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render();toastUndo(tr('Course removed'),()=>inBg(mutateSession(id,x=>{x.course=old},'',{noAudit:true}).then(()=>{if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()})))}catch(e){toast(errMsg(e),true)}},
   crsHill:async el=>{await setRaceField(el.dataset.id,'courseHill',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
   crsView:async el=>{S.open.rpSplits=true;await setRaceField(el.dataset.id,'courseView',el.dataset.v);if(S.sheetKind==='detail')openDetail(S.sheetCtx,true);else render()},
@@ -15400,6 +15469,7 @@ function wbSumTxt(){if(!S.wb.blocks.length)return tr('Tap a block to add it, or 
   return R&&R.r?`${fmtMin(rideMin(R.r))}${' · '+tr(R.hard?'hard ride':R.mod?'moderate ride':'easy ride')}`:tr('Check the blocks below.')}
 function wbTTHTML(){const K=wbKinds(),k=wbTT();return K.length>1?`<p class="lbl">${tr('Show targets as')}</p><div class="tsw" role="group" aria-label="${esc(tr('Show targets as'))}">${K.map(([v,l])=>`<button type="button" class="${v===k?'on':''}" aria-pressed="${v===k}" data-act="wbTgt" data-v="${v}">${tr(l)}</button>`).join('')}</div>`:''}
 function openWB(date,saved,o){
+  if(medHold())return;
   o=o||{};S.wb={date:date||S.lib?.date||today(),picked:!o.coach&&!!date&&date>=today()&&o.from!=='plan',name:saved?.name||'',id:saved?.id||null,rid:null,coach:!!o.coach,blocks:saved?clone(saved.blocks):wbStart()};
   S.sheetKind='wb';
   showSheet(`<div class="bar"><button class="btn sm ghost" data-act="${o.coach?'coWBBack':'tBack'}">← ${o.coach?tr('Back'):tr('Add a session')}</button></div>
@@ -15594,6 +15664,7 @@ function rideReviewHTML(r,s){if(s===undefined)s=r.sessionId?sessionById(r.sessio
   const mk=s?markOf(revStatus(r,s)):'',hm=tHM((r.durationSec||0)/60),T=sessionTSS(r),when=[r.startTime?`${tr('Started')} ${esc((String(r.startTime).match(/(\d{1,2}:\d{2})/)||[,''])[1]||String(r.startTime))}`:'',r.device?`<span data-notr>${esc(r.device)}</span>`:''].filter(Boolean).join(' · ');
   const ci=(r.sessionId?checkinFor(r.sessionId):null)||S.checkins.find(c=>c.date===r.date)||null;
   return `<div class="stack"><div class="khd"><h2>${esc(r.title||tr('Ride'))}</h2><p>${esc(fmtDate(r.date,{weekday:'long',day:'numeric',month:'long',year:r.date.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))}${s&&s.date!==r.date?` · ${tr('planned for')} ${esc(fmtDate(s.date,{weekday:'long'}))}`:''}</p>${mk?`<span class="kmk">${markIc(mk,1)}${esc(tr(MARK_L[mk])+(mk==='part'&&partOf(s,r)?': '+partOf(s,r):''))}</span>`:''}</div>
+    ${medNote(r)}
     ${UI.card('',UI.figs([r.durationSec?[tr('Time'),...hm]:null,r.distanceKm?[tr('Distance'),fmtKm(r.distanceKm),'km']:null,r.distanceKm&&r.durationSec?[tr('Speed'),(r.distanceKm/(r.durationSec/3600)).toFixed(1),'km/h']:null],3)+UI.figs([r.wAvgW||r.avgW?[tr(r.wAvgW?'Weighted power':'Average power'),r.wAvgW||r.avgW,'W']:null,r.avgHr?[tr('Heart rate'),r.avgHr,'bpm']:null,r.rpe?[tr('Effort'),r.rpe,'',tr('out of 10')]:null],3))}
     ${r.route?`<div class="chartx" data-title="${esc(tr('Map'))}"><div class="mapwrap">${mapSVG(r.route,{})}</div></div>`:''}
     ${chart}${reserveHTML(r)}
@@ -16191,6 +16262,7 @@ function tPowerStart(){const R=rider(),rides=rideRevs().filter(r=>r.wAvgW||r.avg
    ${tConnectHTML()}`}
 /* ---------- add a session: the day first, then the ride ---------- */
 function openAddRun(date){
+  if(medHold())return;
   const d=date&&date>=today()?date:today(),t=today(),a=d<=addDays(t,6)?t:mondayOf(d),P=hasPlan()&&planMeta().source!=='free'?planRange():null;S.lib={date:d,tile:null};S.sheetKind='lib';
   showSheet(`<div class="bar">${shBack()}</div><h2 class="libh">${tr('Add a session')}</h2>
    <section class="kc addday"><div class="kch"><h3>${tr('Which day?')}</h3><label class="addcal"><span>${tr('Another day')}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.500 6l4.500 4.500L12.500 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><input type="date" id="addCal" min="${t}" value="${d}" aria-label="${tr('Another day')}"></label></div>
@@ -16238,10 +16310,6 @@ function cfgFromPlan(m){if(m.source!=='tarmo'||m.gymOnly)return null;
 /* how long until the next event, in the plan's own words */
 function raceCountHTML(){const t=today(),s=allSessions().find(x=>x.type==='ride'&&x.kind==='event'&&x.date>t&&!reviewFor(x.id)&&!x.noDate);if(!s||raceWeekHTML())return '';const k=diffDays(t,s.date);
   return `<div class="cdn"><b>${k}</b><span>${tr(k===1?'day to':'days to')} ${esc(s.title)}<small>${esc(fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'}))}</small></span></div>`}
-/* messages sit over the logo, never over the page: between the buttons at the top, whatever is open */
-const toast_T0=toast;toast=function(m,bad){toast_T0(m,bad);const t=$('#toast'),sh=$('#sheet'),bar=sh&&!sh.hidden?$('#sheethd')&&$('#sheethd').querySelector('.bar')||sh.querySelector('.bar'):document.querySelector('header.top');if(!t||!bar||innerWidth>959)return;
-  const b=bar.getBoundingClientRect(),K=[...bar.querySelectorAll('button,a,.lbl')].filter(e=>e.offsetWidth&&!e.closest('.brand')).map(e=>e.getBoundingClientRect()),mid=innerWidth/2,l=Math.max(10,...K.filter(r=>r.left<mid-30).map(r=>r.right+8)),r=Math.min(innerWidth-10,...K.filter(r=>r.left>=mid-30).map(r=>r.left-8));
-  t.classList.add('ttop');t.style.cssText=`left:${Math.round(l)}px;right:${Math.round(innerWidth-r)}px;top:${Math.round(b.top+4)}px;height:${Math.round(b.height-8)}px`};
 /* "8 each" alone doesn't say each what: each leg for leg moves, each side for arms and trunk */
 function tDose(e){const side=/one-arm|dumbbell row|shoulder press|dead bug|bird dog|pallof|plank|rotation|chop|carry/i.test(e.name||'');
   return String(e.reps??'').replace(/\beach\b(?!\s+(?:leg|arm|side|way|position|area))/gi,side?'each side':'each leg')}
