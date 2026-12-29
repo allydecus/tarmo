@@ -4294,7 +4294,9 @@ function glUnit(n,load){const k=glKey(n),l=String(load||'');
   if(/back squat|front squat|deadlift/.test(k)&&!/romanian/.test(k)||/hip thrust|good morning/.test(k))return 'Total, with the bar';
   if(/goblet|kettlebell|sumo/.test(k))return 'One dumbbell';
   if(/romanian|split squat|step-up|lunge|farmer|row|box squat/.test(k))return 'Each dumbbell';
-  return /calf/.test(k)?'Added weight':'Weight used'}
+  return /calf/.test(k)?'Total weight held':'Weight used'}
+/* the same words after a weight, wherever it is listed */
+const glUW=u=>u==='Each dumbbell'?' '+tr('each dumbbell'):u==='Total, with the bar'?', '+tr('with the bar'):u==='Total weight held'||u==='Added weight'?' '+tr('in total'):u==='One dumbbell'?', '+tr('one dumbbell'):'';
 /* "6–10 each leg" → what to count, and the buttons to offer */
 function glDose(reps){const t=String(reps||''),side=/each side/.test(t)?'side':/\beach( leg)?\b/.test(t)&&!/position|area|way/.test(t)?'leg':'',core=t.replace(/\s*,?\s*each( leg| side)?\b/g,'').trim(),m=core.match(/^(\d+)(?:[–-](\d+))?(\s*s\b)?(?:$|,| )/);
   const other=!m||/\d\s*(m|cal|rounds|steps)\b/.test(core)||/then|rounds|wall ball/.test(core);
@@ -4325,9 +4327,9 @@ function glSetsTxt(L,u,kind){const same=a=>a.every(v=>v===a[0]),R=L.map(x=>x.r),
 let GLT=null;
 function openGym(id,o){o=o||{};const s=sessionById(id),r=reviewFor(id);if(!s)return closeSheet();
   if(!S.gl||S.gl.id!==id||o.fresh)S.gl={id,g:s.gym?clone(s.gym):null};
-  const G=S.gl;S.sheetKind='gym1';S.sheetCtx=id;
+  const G=S.gl;S.sheetKind='gym1';S.sheetCtx=id;G.pre=!s.gym&&!r&&s.date>today();
   if(!G.g&&!r&&!S.readonly)G.g=glNew(s);
-  if(G.g){if(G.open===undefined)G.open=glNext(G.g);glDraw(o.keep);glTimer();try{if(!G.wake)navigator.wakeLock?.request('screen').then(w=>{if(S.gl===G)G.wake=w;else w.release()}).catch(()=>{})}catch(e){}}
+  if(G.g){if(G.open===undefined)G.open=glNext(G.g);glDraw(o.keep);if(G.pre)return;glTimer();try{if(!G.wake)navigator.wakeLock?.request('screen').then(w=>{if(S.gl===G)G.wake=w;else w.release()}).catch(()=>{})}catch(e){}}
   else glEndDraw(o.keep)}
 const glNext=g=>{const i=g.ex.findIndex(e=>!e.skip&&e.s.some(x=>!x.t&&!x.x));return i<0?null:i};
 const glAct=e=>{const G=S.gl;if(G.set!=null&&e.s[G.set])return G.set;const i=e.s.findIndex(x=>!x.t&&!x.x);return i<0?null:i};
@@ -4346,31 +4348,32 @@ function glCard(e,i,g){const G=S.gl,open=G.open===i,n=e.s.filter(x=>x.t).length,
   if(!open)return `<section class="xc">${head}</section>`;
   const how=exInfo(e.n)?glB('how',`${tr('How to do it')}${GL_IC.go}`,'how',`data-i="${i}"`):'';
   if(e.skip)return `<section class="xc open">${head}${how}<div class="msg"><b>${tr('Skipped today')}</b><span>${tr('It won’t count as missed.')}</span>${glB('unskip',tr('Undo'),'line',`data-i="${i}"`)}</div></section>`;
-  const flag=G.g.edit?'':P.flag,last=`<p class="last">${P.sets?`${tr('Last time')}: ${glSetsTxt(P.sets,P.u,D.kind)}`:tr(e.u?'First time: start with a light weight':'First time')}</p>`;
+  const flag=G.g.edit?'':P.flag,last=`<p class="last">${P.sets?`${tr('Last time')}: ${glSetsTxt(P.sets,P.u,D.kind)}${P.u==='Added weight'||P.u==='Total weight held'?` (${tr('total weight held')})`:''}`:tr(e.u?'First time: start with a light weight':'First time')}</p>`;
   if(flag==='pain'&&!e.any&&!n)return `<section class="xc open">${head}${how}<div class="msg" role="alert"><b>${tr('You logged pain. Skip this today.')}</b><span>${tr('If the pain does not go away, see a doctor or physio.')}</span>${glB('skipx',tr('Skip exercise'),'solid',`data-i="${i}"`)}${glB('any',tr('Do it anyway'),'quiet',`data-i="${i}"`)}</div></section>`;
   const msg=flag&&!all?`<div class="msg" role="alert"><b>${tr('Go lighter or skip this today')}</b><span>${tr(flag==='pain'?(e.u?'You logged pain, so the weight is left blank.':'You logged pain last time.'):flag==='skipped'?(e.u?'You skipped this last time, so the weight is left blank.':'You skipped this last time.'):(e.u?'You logged a niggle, so the weight is left blank.':'You logged a niggle last time.'))}</span>${glB('skipx',tr('Skip exercise'),'line',`data-i="${i}"`)}</div>`:'';
-  const gh=k=>flag||!e.u||!P.sets||P.u!==e.u?null:(P.sets[Math.min(k,P.sets.length-1)]||{}).w,act=glAct(e),tick=D.kind==='tick';
-  const kg=(x,k)=>!e.u?'<span></span>':x.w!=null||gh(k)==null||(G.typ===k)?`<input class="box glw${x.w==null?' ph':''}" type="text" inputmode="decimal" maxlength="6" autocomplete="off" value="${x.w==null?'':glW(x.w)}" data-i="${i}" data-s="${k}" data-f="w${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr('weight in kg')}`)}">`:glB('ghost',glW(gh(k)),'box ph',`data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Last time')} ${gh(k)} kg. ${tr('Tap to use it')}`)}"`);
+  const gh=k=>flag||!e.u||!P.sets||P.u!==e.u&&!(P.u==='Added weight'&&e.u==='Total weight held')?null:(P.sets[Math.min(k,P.sets.length-1)]||{}).w,act=G.pre?null:glAct(e),tick=D.kind==='tick';
+  const kg=(x,k)=>!e.u?'<span></span>':x.w!=null||gh(k)==null||(G.typ===k)?`<input class="box glw${x.w==null?' ph':''}" type="text" inputmode="decimal" maxlength="6" autocomplete="off"${G.pre?' disabled':''} value="${x.w==null?'':glW(x.w)}" data-i="${i}" data-s="${k}" data-f="w${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr('weight in kg')}`)}">`:glB('ghost',glW(gh(k)),'box ph',`${G.pre?'disabled ':''}data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Last time')} ${gh(k)} kg. ${tr('Tap to use it')}`)}"`);
   const rows=e.s.map((x,k)=>{if(x.x)return `<div class="setr"><span class="no">${k+1}</span><span class="skp">${tr('Skipped')}</span>${glB('unset',tr('Undo'),'undo',`data-i="${i}" data-v="${k}"`)}</div>`;
-    const row=`<div class="setr"><span class="no">${k+1}</span>${kg(x,k)}${tick?`<span class="sztx">${esc(D.txt)}</span>`:G.oth===k&&act===k?`<input class="box glr" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${x.r??''}" data-i="${i}" data-s="${k}" data-f="r${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr(D.kind==='sec'?'seconds':'reps')}`)}">`:glB('row',x.r??'',`box${x.r==null?' ph':''}`,`data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${x.r==null?tr(D.kind==='sec'?'seconds, empty':'reps, empty'):x.r+' '+tr(D.kind==='sec'?'seconds':'reps')}`)}"`)}${glB('tick',GL_IC.tick,'tk'+(x.t?' on':''),`data-i="${i}" data-v="${k}" aria-pressed="${!!x.t}" aria-label="${esc(`${tr('Set')} ${k+1} ${tr('done')}`)}"`)}</div>`;
+    const row=`<div class="setr"><span class="no">${k+1}</span>${kg(x,k)}${tick?`<span class="sztx">${esc(D.txt)}</span>`:G.oth===k&&act===k?`<input class="box glr" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${x.r??''}" data-i="${i}" data-s="${k}" data-f="r${i}_${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${tr(D.kind==='sec'?'seconds':'reps')}`)}">`:glB('row',x.r??'',`box${x.r==null?' ph':''}`,`${G.pre?'disabled ':''}data-i="${i}" data-v="${k}" aria-label="${esc(`${tr('Set')} ${k+1}: ${x.r==null?tr(D.kind==='sec'?'seconds, empty':'reps, empty'):x.r+' '+tr(D.kind==='sec'?'seconds':'reps')}`)}"`)}${glB('tick',GL_IC.tick,'tk'+(x.t?' on':''),`${G.pre?'disabled ':''}data-i="${i}" data-v="${k}" aria-pressed="${!!x.t}" aria-label="${esc(`${tr('Set')} ${k+1} ${tr('done')}`)}"`)}</div>`;
     if(k!==act)return row;const wide=D.nums.length>5;
     return `<div class="now">${row}<div class="reps${wide?' wide':''}"><p class="glask">${glAsk(e,k,{g:gh(k)})}</p>${tick?'':`<div>${D.nums.map(v=>glB('rep',v,x.r===v?'on':'',`data-i="${i}" data-v="${v}" aria-pressed="${x.r===v}"`)).join('')}${glB('oth',tr('Other'),'oth',`data-i="${i}"`)}</div>`}</div></div>`}).join('');
   const sw=G.swap===i?`<div class="swp"><p>${tr('Swap for')}</p>${glSwaps(e).map(v=>glB('swapto',`${esc(v)}`,'line',`data-i="${i}" data-v="${esc(v)}"`)).join('')}${glB('swap',tr('Cancel'),'quiet',`data-i="${i}"`)}</div>`:'';
   const nx=e.s.findIndex((x,k)=>!x.t&&!x.x&&(act==null||k===act));
   return `<section class="xc open">${head}${how}${msg}${last}
-   <div class="sh"><span>${tr('Set')}</span><span>${e.u?`<b>kg</b><span class="u">${tr(e.u)}</span>`:''}</span><span>${tr(D.kind==='sec'?'Seconds':tick?'Target':'Reps')}</span><span>${tr('Done')}</span></div>${rows}${sw||`
+   <div class="sh"><span>${tr('Set')}</span><span>${e.u?`<b>kg</b><span class="u">${tr(e.u)}</span>`:''}</span><span>${tr(D.kind==='sec'?'Seconds':tick?'Target':'Reps')}</span><span>${tr('Done')}</span></div>${rows}${G.pre?'':sw||`
    <div class="acts">${e.s.length<10?glB('add',tr('+ Add set'),'q',`data-i="${i}"`):'<span></span>'}<div>${!all&&glSwaps(e).length?glB('swap',tr('Swap exercise'),'q',`data-i="${i}"`):''}${nx>=0?glB('skip',`${tr('Skip set')} ${nx+1}`,'q',`data-i="${i}" data-v="${nx}"`):''}</div></div>`}</section>`}
 function glSwaps(e){const k=glKey(e.n),g=GL_SWAP.find(L=>L.some(n=>glKey(n)===k))||GL_SWAP.find(L=>L.some(n=>k.includes(glKey(n))||glKey(n).includes(k)))||[],used=new Set(S.gl.g.ex.map(x=>glKey(x.n)));return [...new Set([...(e.alt||[]),...g])].filter(n=>!used.has(glKey(n))&&(!glLight()||!/back squat|front squat|trap-bar|nordic/i.test(n))).slice(0,5)}
 const glRestOn=()=>{try{return localStorage.getItem('tarmo-gymrest')!=='0'}catch(e){return true}};
 const glRestLeft=()=>{const g=S.gl&&S.gl.g;return g&&g.restEnd?Math.ceil((g.restEnd-Date.now())/1000):0};
 function glSlot(){const l=glRestLeft();return l>0?`<div class="slot"><span class="time">${tr('Rest')}<b id="glClock" aria-live="off">${fmtClock(l)}</b></span>${glB('plus','+30 s','k')}${glB('norest',tr('Skip rest'),'k')}${glB('restoff',tr('Turn off'),'k plain')}</div>`
   :`<div class="slot"><span class="lab">${tr('Rest timer after each set')}</span><span class="swl">${tr(glRestOn()?'On':'Off')}<button type="button" class="swt${glRestOn()?'':' off'}" role="switch" aria-checked="${glRestOn()}" data-act="gl" data-k="resttog" data-f="resttog" aria-label="${esc(tr('Rest timer after each set'))}"></button></span></div>`}
-function glFoot(g,c){const G=S.gl;if(G.ask)return `<div class="wbfoot gf"><p class="glsure" role="alert">${c.left} ${tr(c.left===1?'set left':'sets left')}. ${tr('Finish anyway?')}</p><div class="two">${glB('noask',tr('Keep going'),'line')}${glB('finish',tr('Finish'),'btn primary','data-v="1"')}</div></div>`;
+function glFoot(g,c){const G=S.gl;if(G.pre)return `<div class="wbfoot gf"><p class="glsure">${esc(glWhen())}.</p></div>`;if(G.ask)return `<div class="wbfoot gf"><p class="glsure" role="alert">${c.left} ${tr(c.left===1?'set left':'sets left')}. ${tr('Finish anyway?')}</p><div class="two">${glB('noask',tr('Keep going'),'line')}${glB('finish',tr('Finish'),'btn primary','data-v="1"')}</div></div>`;
   const any=c.done||g.ex.some(e=>e.skip);
   return `<div class="wbfoot gf">${g.edit?'':glSlot()}${any?glB('finish',tr(g.edit?'Save changes':'Finish'),'btn primary'):g.edit?'':glB('nod',tr('Done, no details'),'nod')}</div>`}
+const glWhen=()=>`${tr('You can log this on')} ${fmtDate((sessionById(S.gl.id)||{}).date,{weekday:'long',day:'numeric',month:'long'})}`;
 function glDraw(keep){const G=S.gl,g=G.g,s=sessionById(G.id);if(!s)return closeSheet();const c=glCount(g);
-  glShow(`${glBar(s)}<div class="gl"><div class="top1"><div><h1>${esc(String(shownTitle(s)).split(' · ')[0])}</h1><small>${g.edit?tr('Edit your log'):`${tr('About')} ${s.durationMin||40} min`}</small></div>${g.edit?'':`<button type="button" class="btn" data-act="gymCoach" data-id="${esc(G.id)}">${COACH_ICON} ${tr('Voice coach')}</button>`}</div>
-   ${under18()?`<p class="adult">${tr('Train with a qualified coach or instructor')}</p>`:''}${c.done||g.edit?'':`<p class="warm">${tr('Warm up first: 5 minutes easy, then a light set')}</p>`}
+  glShow(`${glBar(s)}<div class="gl"><div class="top1"><div><h1>${esc(String(shownTitle(s)).split(' · ')[0])}</h1><small>${g.edit?tr('Edit your log'):`${tr('About')} ${s.durationMin||40} min`}</small></div>${g.edit||G.pre?'':`<button type="button" class="btn" data-act="gymCoach" data-id="${esc(G.id)}">${COACH_ICON} ${tr('Voice coach')}</button>`}</div>
+   ${G.pre?`<p class="warm">${tr('This is what you’ll fill in on the day.')}</p>`:''}${under18()?`<p class="adult">${tr('Train with a qualified coach or instructor')}</p>`:''}${c.done||g.edit||G.pre?'':`<p class="warm">${tr('Warm up first: 5 minutes easy, then a light set')}</p>`}
    <div class="prog"><b>${c.done} ${tr('of')} ${c.total} ${tr(c.total===1?'set':'sets')}</b>${G.saved||s.gym?`<span>${GL_SM} ${tr('Saved')}</span>`:''}</div><div class="pbar"><i style="width:${c.total?c.done/c.total*100:0}%"></i></div>
    ${g.ex.map((e,i)=>glCard(e,i,g)).join('')}</div>${glFoot(g,c)}`,keep)}
 function glTimer(){clearInterval(GLT);GLT=null;if(!S.gl||!S.gl.g||!S.gl.g.restEnd)return;
@@ -4385,26 +4388,27 @@ const glNum=v=>{const t=String(v||'').trim().replace(',','.');if(!/^\d{1,3}(\.\d
 document.addEventListener('input',e=>{const t=e.target,c=t.classList;if(!c||!S.gl||!S.gl.g||!(c.contains('glw')||c.contains('glr')))return;const G=S.gl,x=G.g.ex[+t.dataset.i],k=+t.dataset.s;if(!x||!x.s[k])return;
   if(c.contains('glr')){const v=String(t.value).trim();x.s[k].r=/^\d{1,3}$/.test(v)&&+v>0?+v:null}
   else{const v=glNum(t.value),was=x.s[k].w;x.s[k].w=v;c.toggle('ph',v==null);
-    x.s.forEach((y,j)=>{if(j>k&&!y.t&&!y.x&&!y.own){y.w=v;const b=document.querySelector(`#sheetin .glw[data-i="${t.dataset.i}"][data-s="${j}"]`);if(b){b.value=v==null?'':glW(v);b.classList.toggle('ph',v==null)}}});x.s[k].own=v!=null&&k>0?1:0;
+    x.s[k].own=v!=null?1:0;
     const p=document.querySelector('#sheetin .glask'),a=glAct(x);if(p&&a!=null)p.textContent=glAsk(x,a,{g:null})}
   clearTimeout(G.tm);G.tm=setTimeout(glSave,300)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.gl&&S.gl.g&&S.gl.tm){clearTimeout(S.gl.tm);S.gl.tm=null;glSave()}});
 function glStop(){clearInterval(GLT);GLT=null;const G=S.gl;if(G&&G.wake)try{G.wake.release()}catch(e){}if(G){G.wake=null;if(G.tm){clearTimeout(G.tm);G.tm=null;if(G.g)glSave()}}}
 function glDo(el){const G=S.gl;if(!G)return;const g=G.g,k=el.dataset.k,i=+el.dataset.i,v=el.dataset.v,e=g&&g.ex[i],now=Date.now(),re=()=>{glSave();glDraw(true)};
+  if(G.pre&&k!=='open'&&k!=='how')return toast(glWhen());
   if(k!=='finish'&&k!=='noask')G.ask=false;
   if(k==='open'){G.open=G.open===i?null:i;G.set=G.oth=G.typ=null;G.swap=null;return glDraw(true)}
   if(k==='how'){S.exCache=S.exCache||{};S.exCache['gl']={id:'gl',type:'strength',title:tr('Strength'),exercises:g.ex.map(x=>({name:x.n,sets:x.s.length,reps:x.d,notes:''}))};S.gly=$('#sheetin').scrollTop;return openExercise('gl',i)}
   if(k==='any'){e.any=1;return re()}
   if(k==='skipx'){const f=glLast(e.n,G.id).flag;e.skip=f==='pain'?'pain':'niggle';G.open=glNext(g);G.set=null;return re()}
   if(k==='unskip'){delete e.skip;return re()}
-  if(k==='ghost'){const L=glLast(e.n,G.id,(sessionById(G.id)||{}).date).sets;e.s.forEach((x,j)=>{if(x.w==null&&!x.t)x.w=(L[Math.min(j,L.length-1)]||{}).w??null});return re()}
+  if(k==='ghost'){const L=glLast(e.n,G.id,(sessionById(G.id)||{}).date).sets;{const x=e.s[+v];if(x&&x.w==null&&!x.t){x.w=(L[Math.min(+v,L.length-1)]||{}).w??null;x.own=1}}return re()}
   if(k==='row'){G.set=+v;G.oth=null;return glDraw(true)}
   if(k==='rep'){const a=glAct(e);if(a==null)return;e.s[a].r=+v;G.oth=null;if(e.s[a].t)G.set=null;return re()}
   if(k==='oth'){G.oth=glAct(e);glDraw(true);const b=$('#sheetin .glr');if(b){b.focus({preventScroll:true});b.select()}return}
   if(k==='tick'){const x=e.s[+v],D=glDose(e.d);if(x.t){x.t=0;delete g.restEnd;G.set=null;return re()}
     if(D.kind!=='tick'&&x.r==null){G.set=+v;glDraw(true);return toast(tr(D.kind==='sec'?'Tap your seconds first':'Tap your reps first'))}
     if(e.u&&x.w==null){G.set=+v;glDraw(true);return toast(tr('Add your weight first. Type 0 if you used none.'))}
-    x.t=1;x.at=now;if(!g.start)g.start=now;if(!g.edit)g.last=now;G.set=G.oth=null;
+    x.t=1;x.at=now;/* a ticked set hands its weight to the sets after it in the same exercise, unless one was typed there */if(e.u&&x.w!=null)e.s.forEach((y,j)=>{if(j>+v&&!y.t&&!y.x&&!y.own)y.w=x.w});if(!g.start)g.start=now;if(!g.edit)g.last=now;G.set=G.oth=null;
     const left=glCount(g).left;if(!e.s.some(y=>!y.t&&!y.x))G.open=glNext(g);
     if(glRestOn()&&!g.edit&&left)g.restEnd=now+(e.rs||90)*1000;else delete g.restEnd;try{if(!window.__ac)beep&&(window.__ac=new (window.AudioContext||window.webkitAudioContext)())}catch(z){}re();glTimer();
     if(G.open!=null&&G.open!==i){const c=$$('#sheetin .xc')[G.open],b=$('#sheetin');if(c){const y=c.getBoundingClientRect().top-b.getBoundingClientRect().top;if(y<0||y>b.clientHeight*.6)b.scrollTop+=y-12}}return}
@@ -4447,7 +4451,7 @@ function glChange(e,P){const D=glDose(e.d),now=e.s.filter(x=>x.t),was=P.sets;if(
   if(D.kind==='tick'||now.length!==was.length&&D.kind!=='tick'){const d=now.length-was.length;return d?`${Math.abs(d)} ${tr(Math.abs(d)===1?'set':'sets')} ${tr(d>0?'more':'fewer')} ${tr('than last time')}`:tr('Same as last time')}
   const d=sum(now)-sum(was);return d?`${Math.abs(d)} ${tr(D.kind==='sec'?(Math.abs(d)===1?'second':'seconds'):Math.abs(d)===1?'rep':'reps')} ${tr(d>0?'more':D.kind==='sec'?'less':'fewer')} ${tr('than last time')}`:tr('Same as last time')}
 function glListHTML(r,tap){return `<div class="list">${r.gymLog.ex.map(e=>{const L=e.s.filter(x=>x.t),D=glDose(e.d),W=[...new Set(L.map(x=>x.w).filter(x=>x!=null))],hurt=glHurt(r,e.n);
-  const b=`<span><b>${esc(e.n)}</b>${e.skip&&!L.length?`<small>${tr(e.skip==='pain'?'Skipped because of pain':'Skipped because of a niggle')}</small>`:!L.length?`<small>${tr('Not done')}</small>`:`<small>${e.u&&W.length?`${W.map(glW).join(', ')} kg${e.u==='Each dumbbell'?' '+tr('each dumbbell'):e.u==='Total, with the bar'?', '+tr('with the bar'):''}`:tr('No weight')}</small><small>${D.kind==='tick'?`${L.length} ${tr(L.length===1?'set':'sets')}`:`${tr(D.kind==='sec'?'Seconds':'Reps')} ${L.map(x=>x.r).join(', ')}${D.side?' '+tr('each '+D.side):''}`}</small>${tap?`<small class="c">${glChange(e,glLast(e.n,r.id,r.date))}</small>`:''}`}</span>`;
+  const b=`<span><b>${esc(e.n)}</b>${e.skip&&!L.length?`<small>${tr(e.skip==='pain'?'Skipped because of pain':'Skipped because of a niggle')}</small>`:!L.length?`<small>${tr('Not done')}</small>`:`<small>${e.u&&W.length?`${W.map(glW).join(', ')} kg${glUW(e.u)}`:tr('No weight')}</small><small>${D.kind==='tick'?`${L.length} ${tr(L.length===1?'set':'sets')}`:`${tr(D.kind==='sec'?'Seconds':'Reps')} ${L.map(x=>x.r).join(', ')}${D.side?' '+tr('each '+D.side):''}`}</small>${tap?`<small class="c">${glChange(e,glLast(e.n,r.id,r.date))}</small>`:''}`}</span>`;
   return tap&&L.length?`<button type="button" class="li" data-act="gl" data-k="prog" data-v="${esc(e.n)}">${b}${GL_IC.go}</button>`:`<div class="li">${b}</div>`}).join('')}</div>`}
 function glEndDraw(keep){const G=S.gl,s=sessionById(G.id),r=reviewFor(G.id)||G.r;if(!s||!r&&!G.quick)return closeSheet();S.sheetKind='gym1';S.sheetCtx=G.id;
   const nm=esc(String(shownTitle(s)).split(' · ')[0]);
@@ -6206,7 +6210,7 @@ function homeStrip(){const t=today(),m=mondayOf(t),sel=S.homeDay||t;
     return `<button type="button" data-act="homeDay" data-d="${d}" aria-pressed="${d===sel}" ${d===t?'aria-current="date"':''} aria-label="${esc(`${fmtDate(d,{weekday:'long',day:'numeric',month:'long'})}: ${ss.map(x=>[x.title,markTxt(x)].filter(Boolean).join(', ')).join('. ')||tr(c?'Done':'Rest')}`)}"><small>${tr(DOWS[i])}</small><b>${pd(d).getDate()}</b><span class="wtk">${markIc(dayMark(d),1)}${c?`<u class="${c}"></u>`:''}</span></button>`}).join('')}</div>`}
 function homeDayHTML(d){const t=today(),ss=sessionsOn(d).filter(x=>x.type!=='rest'),kick=esc(fmtDate(d,{weekday:'long',day:'numeric',month:'long'})),runs=S.reviews.filter(r=>r.date===d&&!ss.some(x=>x.id===r.sessionId)&&(r.completion?doneish(r.completion):true)&&(r.distanceKm||r.durationSec));
   return `<div class="stack scard">${ss.map(x=>{const rv=reviewFor(x.id);return `${heroHTML(x,{kick:`${kick}${markLine(x)}`})}
-    <div class="tbtns">${rv?`<button class="btn primary" data-act="${x.type==='ride'||isRun(x.type)&&rv.distanceKm?'hist':'review'}" data-id="${esc(x.type==='ride'||isRun(x.type)&&rv.distanceKm?rv.id:x.id)}">${tr(x.type==='ride'||isRun(x.type)&&rv.distanceKm?'See how it went':'See your log')}</button>`:d<t&&!S.readonly?`<button class="btn primary" data-act="review" data-id="${esc(x.id)}">${tr('I did it: log it')}</button>`:''}<button class="btn" data-act="detail" data-id="${esc(x.id)}">${tr('Session details')}</button></div>`}).join('')}
+    <div class="tbtns">${rv?`<button class="btn primary" data-act="${x.type==='ride'||isRun(x.type)&&rv.distanceKm?'hist':'review'}" data-id="${esc(x.type==='ride'||isRun(x.type)&&rv.distanceKm?rv.id:x.id)}">${tr(x.type==='ride'||isRun(x.type)&&rv.distanceKm?'See how it went':'See your log')}</button>`:d<t&&!S.readonly?`<button class="btn primary" data-act="review" data-id="${esc(x.id)}">${tr('I did it: log it')}</button>`:''}${!rv&&d>t&&gymOK(x)&&!S.readonly?`<button class="btn" data-act="review" data-id="${esc(x.id)}">${tr('See the log')}</button>`:''}<button class="btn" data-act="detail" data-id="${esc(x.id)}">${tr('Session details')}</button></div>`}).join('')}
     ${runs.map(r=>`<button class="more1" data-act="hist" data-id="${esc(r.id)}"><span>${esc(r.title||tr('Ride'))}${r.distanceKm?` · ${fmtKm(r.distanceKm)} km`:''}</span><span class="mut">›</span></button>`).join('')}
     ${!ss.length&&!runs.length?`<div class="panel stack"><p class="lbl">${kick}</p><h2 class="h17w" style="font-size:22px">${tr('Rest day')}</h2><p class="mut">${tr('Rest is when your body gets stronger.')}</p>${S.readonly?'':`<button class="btn sm" style="align-self:flex-start" data-act="addRun" data-d="${d}">${tr('Add a session')}</button>`}</div>`:''}
     <button class="btn ghost" data-act="homeDay" data-d="${t}">← ${tr('Back to today')}</button></div>`}
@@ -11417,7 +11421,7 @@ function vToday(){
       ${ci.decision&&ci.decision!=='rest'?`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">Log the session</button>${isRun(s.type)||(s.exercises||[]).length?`<div class="tbtns">${isRun(s.type)?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:(s.exercises||[]).length?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:''}</div>`:''}</div>`:''}`;
   }else{
     action=`<div class="stack" style="gap:10px"><button class="btn primary block" data-act="checkin" data-id="${esc(s.id)}">Check in before you start</button>
-      <div class="tbtns">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:''}<button class="btn" data-act="review" data-id="${esc(s.id)}" aria-label="${tr('Log without checking in')}">${tr('Log now')}</button></div></div>`;
+      <div class="tbtns">${isRun(s.type)&&s.date===t?`<button class="btn" data-act="coach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:''}${(s.exercises||[]).length&&s.date===t?`<button class="btn" data-act="gymCoach" data-id="${esc(s.id)}" aria-label="${tr('Voice coach')}">${COACH_ICON} ${tr('Voice coach')}</button>`:''}<button class="btn" data-act="review" data-id="${esc(s.id)}" aria-label="${tr(gymOK(s)&&s.date>t?'See the log':'Log without checking in')}">${tr(gymOK(s)&&s.date>t?'See the log':'Log now')}</button></div></div>`;
   }
   const more=sessionRowsHTML(s);
   return `<div class="stack ${S.briefId?'':'scard'}">
@@ -11956,8 +11960,8 @@ const garminNote=(t='Charts may include data from Garmin devices.')=>`<p class="
 function feedHTML(rows){
   const pbs=pbHolders(), TI={run:'<circle cx="12.5" cy="3.5" r="1.700"/><path d="M4 11l3-4 4 .5 1.500 4-3 2.500 1 4M11 7.500l3 2.500h3M7.500 13L6 16H2.500"/>',gym:'<path d="M2 10h16M5 5.500v9M8 7v6M12 7v6M15 5.500v9"/>',drills:'<path d="M3 16l3-9 3 9 3-9 3 9 2-6"/>',ride:'<circle cx="5" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><path d="M5 13l3-6h5l2 6M8 7L11 13H5"/>'}, lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='';
   const out=show.map(r=>{
-    const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);
-      return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}</span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</p>`})()):'';
+    const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, gy=mr.filter(x=>x.type!=='ride'&&!isRun(x.type||'run')&&x.type!=='rest'&&x.completion!=='rest').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);
+      return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">${n||!gy?`${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}`:`${gy} ${tr(gy===1?'gym session':'gym sessions')}`}</span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</p>`})()):'';
     const run=isRun(r.type||'run'), c=sessionColour(r), np=(pbs[r.id]||[]).length;
     const st=r.type==='ride'?[[r.distanceKm?fmtKm(Math.round(r.distanceKm*10)/10):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[(r.avgW||r.wAvgW)?(r.avgW||r.wAvgW):r.distanceKm&&r.durationSec?Math.round(r.distanceKm/(r.durationSec/3600)*10)/10:'',r.avgW?tr('W average'):r.wAvgW?tr('W weighted'):'km/h']]
       :run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[runNums(r).sec?fmtClock(runNums(r).sec):'',''],[runNums(r).pace?fmtClock(runNums(r).pace):'','/km']]
@@ -12984,7 +12988,7 @@ const MEALS={
   M('s-nuts','Nuts and an apple',[['Mixed nuts','30 g handful',3,6],['Apple','1 medium',15,0]],['nuts'],['nuts','apple'],'Lighter snack for low days.',null),
   M('s-malt','Malt loaf',[['Malt loaf','2 slices',40,3]],['gluten'],['bread'],'High carbohydrate, low fat; good on high days.',null)]
 };
-const SLOT_KIND={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',pre:'pre',post:'post',snack:'snack'};
+const SLOT_KIND={breakfast:'breakfast',lunch:'lunch',dinner:'dinner',pre:'pre',post:'post',snack:'snack',extra:'pre',extra2:"pre",extra3:"pre"};
 const words=t=>(t||'').toLowerCase().split(/[,;\n]+/).map(x=>x.trim()).filter(x=>x.length>=3);
 function mealOptions(kind){
   const P=NP(), R=P.restrict||[];
@@ -13015,6 +13019,12 @@ function slotsFor(date,training){
   if(P.trainingTime==='lunchtime')return [['breakfast','Breakfast',P.breakfastTime],['pre','Mid-morning snack','1–2 h before training'],['post','Straight after','If lunch is more than an hour away',true],['lunch','Lunch · recovery','After your session'],['snack','Snack','Afternoon',true],['dinner','Dinner',P.dinnerTime]];
   return [['breakfast','Breakfast',P.breakfastTime],['lunch','Lunch',P.lunchTime],['pre','Afternoon snack','1–2 h before training'],['post','Straight after','If dinner is more than 1–2 h away',true],['dinner','Dinner · recovery',P.dinnerTime],['snack','Evening snack','Optional',true]];
 }
+/* "60 g dry, medium bowl" at a different size: the amounts change and the household word goes */
+function portionAt(txt,f){if(!f||f===1)return txt;const nice=v=>{const q=Math.round(v*4)/4,w=Math.floor(q),r=q-w;return (w||!r?String(w):'')+({.25:'¼',.5:'½',.75:'¾'}[r]||'')};let t=String(txt).replace(/ · (small|medium|large) (bowl|serving)/,'');
+  if(/^(handful|1 portion)/.test(t)&&f<1)return t;t=t.replace(/½/g,'0.5').replace(/¼/g,'0.25').replace(/¾/g,'0.75');
+  return t.replace(/(\d+(?:\.\d+)?)(–(\d+))?(\s*)(g|ml)?\b/g,(m,a,x,b,sp,u)=>{const g=v=>u?String(Math.max(5,Math.round(v*f/(u==='ml'?10:5))*(u==='ml'?10:5))):nice(+v*f);return g(a)+(b?'–'+g(b):'')+sp+(u||'')})}
+/* the same rounded figures the table shows, so the rows always add up to the day */
+const atSize=(m,f,k)=>m.items.reduce((a,i)=>a+Math.round(i[k]*f),0);
 function dayPlan(date){
   const day=classifyDay(date), nd=S.nutrition[date]||{}, t=targets(day.cls);
   const training=day.ses.length>0;
@@ -13024,11 +13034,22 @@ function dayPlan(date){
     if(!opt&&opts.length)opt=opts[hashStr(date+key)%Math.min(3,opts.length)];
     return {key,label,time,optional:!!optional,opt,opts,boost:false,status:nd.status?.[key]||null};
   });
-  const total=()=>slots.reduce((a,s)=>a+(s.opt?mealCarb(s.opt)+(s.boost?s.opt.boost[2]:0):0),0);
-  const goal=t.carb[0]+(day.cls==='low'?0:0.3)*(t.carb[1]-t.carb[0]);
-  for(const k of ['breakfast','dinner','lunch']){if(total()>=goal)break;const s=slots.find(x=>x.key===k);if(s&&s.opt&&s.opt.boost)s.boost=true}
-  const carb=total(), pro=slots.reduce((a,s)=>a+(s.opt?mealPro(s.opt)+(s.boost?s.opt.boost[3]:0):0),0);
-  return {day,t,slots,carb,pro,nd};
+  /* the example day has to land inside the target. Portions go up or down and optional snacks drop out until it does; the closest to normal portions wins */
+  const [lo,hi]=t.carb,aim=lo+(day.cls==='low'?.4:.5)*(hi-lo),[pl,ph]=t.pro,FS=[.5,.75,1,1.25,1.5,2,2.5,3],main=slots.filter(s=>s.opt&&!s.optional),opti=slots.filter(s=>s.opt&&s.optional);
+  const kept=k=>!!(nd.picks&&nd.picks[k]||nd.status&&nd.status[k]);let best=null;
+  const C=main.map(s=>FS.map(f=>atSize(s.opt,f,2))),R=main.map(s=>FS.map(f=>atSize(s.opt,f,3)));
+  const walk=(i,c,p,f)=>{if(i<main.length){for(let q=0;q<FS.length;q++)walk(i+1,c+C[i][q],p+R[i][q],[...f,FS[q]]);return}
+    for(let m=0;m<1<<opti.length;m++){let cc=c,pp=p,drop=0;opti.forEach((s,k)=>{if(m>>k&1){cc+=mealCarb(s.opt);pp+=mealPro(s.opt)}else drop+=kept(s.key)?9:s.key==='pre'?1.2:.8});
+      const cost=(cc<lo||cc>hi?1000+Math.abs(cc-aim):Math.abs(cc-aim)/(hi-lo)*2)+(pp<pl?40+(pl-pp):pp>ph?(pp-ph)*.15:0)+f.reduce((a,x)=>a+Math.abs(Math.log2(x))*3,0)+(Math.max(...f)/Math.min(...f)-1)+drop;
+      if(!best||cost<best.cost)best={cost,f,m,short:cc<lo}}};
+  if(main.length)walk(0,0,0,[]);
+  /* big athletes with few foods to choose from: one more snack fills the gap */
+  for(let e=1;e<=3&&best&&best.cost>=1000&&best.short;e++){const opts=mealOptions('pre'),top=[...opts].sort((a,b)=>mealCarb(b)-mealCarb(a)),k='extra'+(e>1?e:''),o=opts.find(m=>m.id===nd.picks?.[k])||top[(e-1)%top.length];if(!o)break;
+    const x={key:k,label:e>1?'Another snack':'Extra snack',time:'Any time',optional:false,opt:o,opts,status:nd.status?.[k]||null};slots.push(x);main.push(x);C.push(FS.map(f=>atSize(o,f,2)));R.push(FS.map(f=>atSize(o,f,3)));best=null;walk(0,0,0,[])}
+  if(best){main.forEach((s,i)=>{s.f=best.f[i]});opti.forEach((s,k)=>{s.f=1;if(!(best.m>>k&1))s.off=true})}
+  const live=slots.filter(s=>!s.off);
+  const carb=Math.round(live.reduce((a,s)=>a+(s.opt?atSize(s.opt,s.f||1,2):0),0)),pro=Math.round(live.reduce((a,s)=>a+(s.opt?atSize(s.opt,s.f||1,3):0),0));
+  return {day,t,slots:live,carb,pro,nd};
 }
 /* How a planned session usually turns out for you: actual minutes ÷ planned minutes over the last six weeks, per session type */
 function fuelLearn(){
@@ -13153,10 +13174,9 @@ function vFuel(){
      <div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${esc(s.label)}${s.optional?' · optional':''}</p><span class="small mut mono">${esc(s.time||'')}</span></div>
      <h3 style="font-size:20px">${esc(s.opt.name)}</h3>
      <div class="scroll"><table class="t"><thead><tr><th>Food</th><th>Portion</th><th style="text-align:right">Carbs</th><th style="text-align:right">Protein</th></tr></thead><tbody>
-      ${s.opt.items.map(i=>`<tr><td>${esc(i[0])}</td><td>${esc(i[1])}</td><td class="n" style="text-align:right">${i[2]} g</td><td class="n" style="text-align:right">${i[3]} g</td></tr>`).join('')}
-      ${s.boost?`<tr><td><span class="acc">+ ${esc(s.opt.boost[0])}</span></td><td>${esc(s.opt.boost[1])}</td><td class="n" style="text-align:right">${s.opt.boost[2]} g</td><td class="n" style="text-align:right">${s.opt.boost[3]} g</td></tr>`:''}
+      ${s.opt.items.map(i=>`<tr><td>${esc(i[0])}</td><td>${esc(portionAt(i[1],s.f))}</td><td class="n" style="text-align:right">${Math.round(i[2]*(s.f||1))} g</td><td class="n" style="text-align:right">${Math.round(i[3]*(s.f||1))} g</td></tr>`).join('')}
      </tbody></table></div>
-     <p class="small mut">${esc(s.opt.why)}${s.boost?' Extra added for today’s workload.':''}</p>
+     <p class="small mut">${esc(s.opt.why)}${s.f>1?` ${tr('A bigger portion than usual, to match your training and body weight.')}`:s.f<1?` ${tr('A smaller portion than usual, to match your training and body weight.')}`:''}</p>
      <div class="row" style="gap:6px">${s.opts.length>1?`<button class="btn sm ghost" data-act="mealSwap" data-k="${s.key}">Swap (${s.opts.length} options)</button>`:''}${statusBtns(s)}</div>
      ${s.status?.state==='replaced'||s.status?.note?`<div class="row" style="gap:6px"><label class="sr" for="mn_${s.key}">Note</label><input id="mn_${s.key}" data-mealnote="${s.key}" value="${esc(s.status?.note||'')}" placeholder="What did you have instead?" style="flex:1;min-width:0"><button class="btn sm" data-act="mealNote" data-k="${s.key}">Save note</button></div>`:''}
     </div>`;
@@ -13869,6 +13889,7 @@ function chartSVG(sp,W){
 
 /* ================= sheet / confirm / toast ================= */
 let lastFocus=null;
+{const H=document.documentElement.classList;H.add('tch');addEventListener('pointerdown',()=>H.add('tch'),true);addEventListener('keydown',e=>{if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' ','Escape'].includes(e.key)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||'')||e.key==='Tab')H.remove('tch')},true)}
 function showSheet(html,keepScroll){
   const sh=$('#sheet'),inn=$('#sheetin'); const y=inn.scrollTop;
   if(sh.hidden)lastFocus=document.activeElement;

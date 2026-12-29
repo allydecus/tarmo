@@ -825,6 +825,8 @@ table.t tr.main th,table.t tr.main td:first-child,.stt th.main{color:var(--fg)!i
 :root{--form:#FF7AC8}
 :root[data-theme="light"]{--mut:#5C5F64;--chrome:#5E6670;--warn:#9A4A00;--form:#B8329A;--acc:#C40500}
 :focus-visible{outline:2px solid var(--fg)!important;outline-offset:2px}
+/* the ring is for keyboards: a page opened by touch or mouse doesn't show it */
+html.tch :is(button,a,summary,[role=button],[tabindex]):focus-visible{outline:none!important}
 .wk rect:focus-visible{outline:none;stroke:var(--fg);stroke-width:2;vector-effect:non-scaling-stroke}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .aib{overflow-wrap:anywhere;word-break:break-word}.aimsg{min-width:0}.aiform,.aiform textarea{min-width:0}.aimsg .aiact{min-width:0;max-width:100%}
@@ -1784,7 +1786,7 @@ details.kfold.kc:not(#_){border:1px solid var(--line)!important;border-radius:18
 .gl .ask .nums button{flex:1;min-width:44px;height:48px;padding:0;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--fg) 55%,transparent);background:var(--card);color:var(--fg);font:700 18px var(--body)}
 .gl .ask .nums button.oth{flex:1.5;font-size:15px}
 .gl .xc .acts{min-height:48px}
-.gl .box.ph{background:var(--bg)}
+.gl .box.ph{background:var(--bg)}.gl .setr button[disabled],.gl .setr input[disabled]{opacity:.55;pointer-events:none}
 .gl .tk{color:color-mix(in srgb,var(--fg) 56%,transparent)}
 .gl .tk.on{color:var(--bg)}
 .gl .warm{font:600 15px/1.35 var(--body);border-top:1px solid var(--line);padding-top:10px}
