@@ -4109,18 +4109,22 @@ function weekChart(o){const X=o.days,mx=Math.max(1,...X.map(x=>x.k==='done'?x.v|
 function weekTotal(o){const T=o.ride?`${wrHM(o.sec/60)}${o.plan?` ${tr('of')} ${wrHM(o.plan)}`:''}`:`${fmtKm(r1k(o.km))}${o.plan?` ${tr('of')} ${fmtKm(r1k(o.plan))}`:''} km`,s=o.n?`${o.k} ${tr('of')} ${o.n} ${tr(o.n===1?'session':'sessions')}`:`${o.k} ${tr(o.k===1?'session':'sessions')}`;return `${o.sec||o.km||o.plan?T+', ':''}${s}${o.n&&o.part.length?`, ${o.part.length} ${tr('partly done')}`:''}${o.n&&o.extra.length?`, ${o.extra.length} extra`:''}`}
 function weekNext(o){const L=o.next;if(!L.length)return '';const V=L.filter(wrIs),sum=V.reduce((x,s)=>x+(o.ride?+s.durationMin||0:+s.distanceKm||0),0),hd=V.filter(s=>wrEff(s)==='dh').length,it=LANG==='it',nm=o.ride?(it?['uscita','uscite']:['ride','rides']):(it?['corsa','corse']:['run','runs']);
   const h=V.length?`${o.ride?wrHM(sum):`${fmtKm(Math.round(sum))} <small>km</small>`}, ${hd?(it?`${numW(hd)} ${hd===1?nm[0]+' dura':nm[1]+' dure'}`:`${numW(hd)} hard ${hd===1?nm[0]:nm[1]}`):(it?'tutto facile':'all easy')}`:`${cap1(numW(L.length))} ${tr(L.length===1?'session':'sessions')}`;
-  return `<section class="wrs"><p class="mut">${tr(o.na===mondayOf(o.t)?'This week':o.na>o.t?'Next week':'The week after')}</p><h2>${h}</h2><div class="wrnx">${L.map((s,i)=>`<div><span class="mut">${i&&L[i-1].date===s.date?'':esc(fmtDate(s.date,{weekday:'short'}))}</span><span><i class="${wrEff(s)}" style="background:${WR_C[wrEff(s)]}"></i>${esc(String(shownTitle(s)).split(' · ')[0])}</span><span>${wrIs(s)&&!o.ride&&+s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?wrHM(s.durationMin):''}</span></div>`).join('')}</div></section>`}
+  return cfRow('wrNext',tr(o.na===mondayOf(o.t)?'This week':o.na>o.t?'Next week':'The week after'),h.replace(/<[^>]+>/g,''),'',`<div class="wrnx">${L.map((s,i)=>`<div><span class="mut">${i&&L[i-1].date===s.date?'':esc(fmtDate(s.date,{weekday:'short'}))}</span><span><i class="${wrEff(s)}" style="background:${WR_C[wrEff(s)]}"></i>${esc(String(shownTitle(s)).split(' · ')[0])}</span><span>${wrIs(s)&&!o.ride&&+s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?wrHM(s.durationMin):''}</span></div>`).join('')}</div>`)}
 /* new paces are only ever offered here, or on Today after a fitness test, and never changed without a yes */
 const paceSay=c=>{const q=(planMeta().paces||{}).thr;if(!q||!paceSec(q[0]))return '';const now=(paceSec(q[0])+(paceSec(q[1])||paceSec(q[0])))/2;return `${tr('Your recent runs suggest')} ${fmtClock(Math.round(now*(1-c.pct/100)))}/km. ${tr('Update your plan?')}`};
 const paceBtns=c=>`<div class="row" style="gap:8px;margin-top:12px"><button class="btn primary sm" ${c.kind==='test'?`data-act="prNew" data-km="${c.km}" data-t="${c.time}"`:`data-act="paceShift" data-f="${-c.pct}" data-w="${currentWeek()}"`}>${tr('Update')}</button><button class="btn sm" data-act="paceShift" data-f="0" data-w="${currentWeek()}">${tr('Not now')}</button></div>`;
 function weekPace(o){if(o.ride||o.mode!=='week'||o.b<addDays(o.t,-8)||typeof paceReview!=='function')return '';let c=null;try{c=paceReview()}catch(e){}const s=c&&paceSay(c);return s?`<section class="wrs"><p class="mut">${tr('Threshold pace')}</p><p>${s}</p>${paceBtns(c)}</section>`:''}
-function weekOverviewHTML(o0){const o=weekFacts(o0.a),N=weekNum(o),B=weekBest(o),X=weekFix(o),wkN=weekOfDate(o.a),wn=wkN?cnWeek(wkN):[],logo=document.querySelector('header.top .brand');if(wn.length)setTimeout(()=>cnRead(wn),800);setTimeout(weekFit,0);
+function weekOverviewHTML(o0){const o=weekFacts(o0.a),N=weekNum(o),B=weekBest(o),X=weekFix(o),wkN=weekOfDate(o.a),wn=wkN?cnWeek(wkN):[];if(wn.length)setTimeout(()=>cnRead(wn),800);setTimeout(weekFit,0);
   const sec=(k,h,b)=>`<section class="wrs"><p class="mut">${tr(k)}</p><h2>${h}</h2><p>${b}</p></section>`;
-  return `<div class="wr"><div class="wrc${weekGood(o)?'':' q'}"><div class="wrt"><span class="wrl" aria-hidden="true">${logo?logo.innerHTML:''}</span><span>${wkDates([o.a,o.b])}</span></div><h1>${esc(weekHead(o))}</h1><div class="wrb"><div>${N[2]?`<p>${N[1]}</p><p class="wrx day">${N[0]}</p>`:`<p class="wrx">${N[0]}</p><p>${N[1]}</p>`}</div>${weekMark(o)}</div></div>
+  const wk=o.mode==='week'||o.mode==='none'&&o.n>0,q=(k,h,b)=>`<div class="cfg"><span class="cft"><b>${tr(k)}</b><small>${h}${/[.!?]$/.test(h)?'':'.'} ${b}</small></span></div>`,ex=[o.n&&o.part.length?`${o.part.length} ${tr('partly done')}`:'',o.n&&o.extra.length?`${o.extra.length} extra`:''].filter(Boolean).join(', ');
+  const big=o.mode==='week'?wkHeadline(o):'';
+  return `<div class="wr"><div class="wrc"><p class="mut">${wkDates([o.a,o.b])}</p>${big?`<h1>${big}</h1><p class="wrw">${esc(weekHead(o))}${ex?`, ${ex}`:''}</p>`:`<h1 class="wrw">${esc(weekHead(o))}</h1>${N[0]?`<p class="wrx">${N[2]?`${N[1]}: ${N[0]}`:`${N[0]} ${N[1]}`}</p>`:''}`}</div>
+   ${wk?`<section class="wrs">${weekChart(o)}${o.days.some(x=>x.k==='miss')?`<p class="hint">${tr('Dashed means missed.')}</p>`:''}</section>`:''}
    ${wn.length?`<section class="wrs">${cnBlockHTML(wn,true)}</section>`:''}
-   ${B?sec('Best moment',B[0],B[1]):''}
-   ${o.mode==='week'||o.mode==='none'&&o.n?`<section class="wrs"><p class="mut">${tr(o.ride?'Your 7 days in hours and minutes. Tap a day to open it.':'Your 7 days in km. Tap a day to open it.')}</p>${weekChart(o)}<p class="wrt2">${weekTotal(o)}</p></section>`:''}
-   ${X?sec(X[2]?'What to do next':'One thing to work on',X[0],X[1]):''}${weekPace(o)}${['ill','back','off','hurt'].includes(o.mode)?'':weekNext(o)}${weekFeelHTML(o)}${(a=>S.reviews.some(r=>r.date>=a&&r.date<o.a)||allSessions().some(s=>s.type!=='rest'&&s.date>=a&&s.date<o.a)?`<div class="wrlast">${ltRow(`${tr('Week before')}: ${wkDates([a,addDays(a,6)])}`,'',`data-act="weekOv" data-m="${a}"`)}</div>`:'')(addDays(o.a,-7))}</div>`}
+   <div class="cfl wrl2">${B?q('Best moment',B[0],B[1]):''}${X?q(X[2]?'What to do next':'One thing to work on',X[0],X[1]):''}${['ill','back','off','hurt'].includes(o.mode)?'':weekNext(o)}${(a=>S.reviews.some(r=>r.date>=a&&r.date<o.a)||allSessions().some(s=>s.type!=='rest'&&s.date>=a&&s.date<o.a)?cfGo(`data-act="weekOv" data-m="${a}"`,`${tr('Week before')}: ${wkDates([a,addDays(a,6)])}`,''):'')(addDays(o.a,-7))}</div>
+   ${weekPace(o)}${weekFeelHTML(o)}</div>`}
+/* the headline: distance or time done, out of what was planned */
+function wkHeadline(o){const so=o.over?'':' '+tr('so far');if(o.ride?o.sec:o.km)return o.ride?`${wrHM(o.sec/60)}${o.plan?` ${tr('of')} ${wrHM(o.plan)}`:''}${so}`:`${fmtKm(r1k(o.km))}${o.plan?` ${tr('of')} ${fmtKm(r1k(o.plan))}`:''} km${so}`;return o.gmin?`${wrHM(o.gmin)} ${tr('in the gym')}${so}`:''}
 /* the longest word always fits, whatever the phone */
 function weekFit(){const h=document.querySelector('.wrc h1');if(!h)return;h.style.removeProperty('--wf');let f=parseFloat(getComputedStyle(h).fontSize),i=0;while(h.scrollWidth>h.clientWidth+1&&f>30&&i++<60){f-=2;h.style.setProperty('--wf',f+'px')}}
 addEventListener('resize',()=>weekFit());
@@ -6042,12 +6046,16 @@ function vGuide(){
   const item=(k,t,h)=>`<details class="gitem" id="g-${k}" ${open===k||(S.gOpen||{})['g-'+k]?'open':''}><summary>${t}</summary><div class="small">${h}</div></details>`;
   const sec=([id,l])=>{const items=id==='plan'?GUIDE_PLAN.map(([k,t,h])=>item(k,esc(tr(t)),typeof h==='function'?h():`<p>${esc(tr(h))}</p>`)):Object.keys(GUIDE_T).filter(g=>G[g]&&G[g].sec===id).map(g=>{const P=Object.values(G[g].parts);
       return item(g,esc(tr(GUIDE_T[g])),P.map(([t,h])=>P.length>1?`<p class="lbl" style="margin:12px 0 4px">${t}</p>${h}`:h).join(''))});
-    return items.length?`<div class="section"><div class="hd"><h3>${tr(l)}</h3></div><div class="glist">${items.join('')}</div></div>`:''};
+    const nm=(id==='plan'?GUIDE_PLAN.map(x=>x[1]):Object.keys(GUIDE_T).filter(g=>G[g]&&G[g].sec===id).map(g=>GUIDE_T[g])).map(x=>tr(x).split(':')[0]);if(open&&items.some(x=>x.includes(`id="g-${open}"`)))S.open['gs_'+id]=true;
+    return items.length?cfRow('gs_'+id,tr(l),nm.slice(0,3).join(', ')+(nm.length>3?` ${tr('and')} ${nm.length-3} ${tr('more')}`:''),'',`<div class="glist">${items.join('')}</div>`):''};
   if(open)setTimeout(()=>{const e=document.getElementById('g-'+open);if(e){jumpTo(e);S.guideOpen=''}},60);
   return `<div class="stack" style="max-width:720px"><button type="button" class="btn sm ghost" data-back data-act="profGo" data-r="profile" data-h="" style="align-self:flex-start">← ${tr('You')}</button>
-   <h1 class="h1">${tr('Guide')}</h1><p class="small mut">${tr('What each chart, number and setting means. Charts link here with')} <span class="ginfo ginl" aria-hidden="true"><span>i</span></span></p>
-   ${GUIDE_SECS.map(sec).join('')}
-   <div class="section"><div class="hd"><h3>${tr('How Tarmo works')}</h3></div><div class="panel stack small"><p>${tr('How plans, power targets, check-ins and load are worked out, with the research behind them.')}</p><button class="btn" data-act="methods" style="align-self:flex-start">${tr('Read how Tarmo works')}</button></div></div></div>`}
+   <h1 class="h1">${tr('Guide')}</h1>
+   <label class="ffi gsr"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><input id="gq" type="search" autocomplete="off" placeholder="${esc(tr('Search, e.g. '+(isTarmo()?'rest':'key session')))}" aria-label="${esc(tr('Search the guide'))}"></label>
+   <p class="mut" id="gnone" role="status" hidden>${tr('Nothing found. Try one word, such as recovery.')}</p>
+   <div class="cfl" id="gsecs">${GUIDE_SECS.map(sec).join('')}${cfGo('data-act="methods"',tr('How Tarmo works'),tr(isTarmo()?'How plans, targets and load are worked out':'How plans, paces and load are worked out'))}</div>
+   <div id="gstart"><h3 class="sect sx2">${tr('Start here')}</h3><div class="cfl">${['g_colours','g_key','pmc'].filter(k=>k==='pmc'?G.pmc:GUIDE_PLAN.some(x=>x[0]===k)).map(k=>cfGo(`data-act="guideGo" data-g="${k}"`,esc(tr(k==='pmc'?GUIDE_T.pmc:GUIDE_PLAN.find(x=>x[0]===k)[1])),'')).join('')}</div></div></div>`}
+document.addEventListener('input',e=>{if(e.target.id!=='gq')return;const q=e.target.value.trim().toLowerCase(),W=q.split(/\s+/).filter(Boolean);let n=0;document.querySelectorAll('#gsecs>.cf').forEach(d=>{let m=0;d.querySelectorAll('.gitem').forEach(x=>{const s=x.textContent.toLowerCase(),y=W.every(w=>s.includes(w));x.hidden=!y;if(y)m++});d.hidden=!!q&&!m;d.open=!!q&&m>0;if(q)n+=m});const a=$('#gnone'),b=$('#gstart'),c=document.querySelector('#gsecs>.cfg');if(a)a.hidden=!q||n>0;if(b)b.hidden=!!q;if(c)c.hidden=!!q});
 /* ================= cycle: an optional log of periods, flow and symptoms. It stays in your own account: it isn't in shared links (unless ticked for a coach) or sent to Ask Tarmo ================= */
 const cyc=()=>{const C=(S.profile&&S.profile.cycle)||{};return Object.assign({on:false,starts:[],ends:{},days:{},type:'regular',adjust:'ask',rem:{due:true,end:true,plan:true},baseLen:28,basePer:5},C,{rem:Object.assign({due:true,end:true,plan:true},C.rem||{})})};
 const CYC_TYPES=[['regular','Regular'],['irregular','Irregular'],['hc','Hormonal contraception'],['peri','Perimenopause'],['none','No periods']];
@@ -7994,8 +8002,12 @@ function syncTroubleHTML(){
 function syncHowHTML(){return syncTroubleHTML()}
 function devStepsHTML(d){
   if(d.k==='other')return `<div class="devnote">${tr(d.note)}</div><button class="btn primary block" data-act="goSet" data-v="imp">${tr('Go to Import')}</button>`;
-  const st=[[tr('Make a free account at intervals.icu'),''],[d.step,d.sub?tr(d.sub):''],...(S.icuApp?[[tr('Come back here and tap Connect intervals.icu'),'']]:[[tr('In intervals.icu: Settings → Developer Settings → copy your API key'),''],[tr('Paste it here'),'']])];
-  return `${d.note?`<div class="devnote">${tr(d.note)}</div>`:''}<ol class="devsteps">${st.map(([a,b])=>`<li><span>${a}${b?`<small>${esc(b)}</small>`:''}</span></li>`).join('')}</ol>`}
+  const go=(u,l)=>`<a class="btn sgo" href="${u}" target="_blank" rel="noopener">${tr(l)}<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12"/></svg></a>`,
+   pic=(top,b)=>`<div class="spic" aria-hidden="true"><div class="spt"><i></i><i></i><i></i><span>${top}</span></div><div class="spb">${b}</div></div>`,line=(l,r,on)=>`<div class="spl${on?' on':''}"><span>${l}</span>${r}</div>`,btn=(x,on)=>`<b class="spn${on?' on':''}">${x}</b>`,box='<b class="spk">✓</b>',N=esc(d.n==='Huawei'?'HUAWEI':d.n),stp=(h,s,pc,a)=>`<li><div class="sth"><b>${h}</b>${s?`<p>${s}</p>`:''}</div>${pc}${a||''}</li>`;
+  return `${d.note?`<div class="devnote">${tr(d.note)}</div>`:''}<p class="mut">${tr('Each button opens intervals.icu in a new tab. Come back here after each step.')}</p><ol class="devsteps vis">${[
+   stp(tr('Make a free account'),tr('Already have one? Log in instead.'),pic('intervals.icu/signup',line(tr('Email'),'')+line(tr('Password'),'')+btn(tr('Sign up'),1)),`<div class="row">${go('https://intervals.icu/signup','Sign up')}${go('https://intervals.icu/login','Log in')}</div>`),
+   stp(`${tr('Link your')} ${N}`,`${tr('In Settings, open Connections and find')} ${N}. ${tr('Tap Connect, then say yes.')}${d.sub?' '+tr(d.sub):''}`,pic(tr('Settings')+' › Connections',line(N,btn('Connect',1),1)+(d.push?line('Upload planned workouts',box):'')),go('https://intervals.icu/settings','Open Settings')),
+   ...(S.icuApp?[stp(tr('Come back here and tap Connect intervals.icu'),'','' )]:[stp(tr('Copy your API key'),`${tr('It’s at the bottom of the same Settings page, under Developer Settings. Tap (view) next to API Key. If there isn’t one, tap Generate.')} <b>${tr('It’s like a password, so don’t send it to anyone.')}</b>`,pic(tr('Settings')+' › Developer Settings',line('API Key','<u>(view)</u>',1)),go('https://intervals.icu/settings','Open Settings')),stp(tr('Paste it in the box below'),tr('Then tap Connect and sync.'),'')])].join('')}</ol>`}
 const icuTicks=()=>`${healthOn()?`<label class="check"><input type="checkbox" id="icu_w" ${S.sync&&Object.keys(S.sync.wellness||{}).length?'checked':''}> ${tr('Read my sleep, HRV and resting heart rate')}</label>`:''}<label class="check"><input type="checkbox" id="icu_c" ${S.sync&&S.sync.push?.auto!==false&&S.sync.push?.at?'checked':''}> ${tr('Send my planned sessions to my calendar')}</label>`;
 const icuMsgHTML=()=>S.icuMsg?`<p class="${S.icuMsg.bad?'err':'okt'}" role="status">${esc(S.icuMsg.m)}</p>`:'';
 function syncSettingsHTML(){
@@ -8858,7 +8870,7 @@ const TILEG=[['Easy days','Most of your week',['easy','long']],['Hard days','One
 function addRunTilesHTML_P(date){
   const d=date||today(),b=bestTile(d),T=(k,tag)=>tileX(TILEX[k][0],LIB[k].label,TILEX[k][1],TILEX[k][2],`data-act="libTile" data-k="${k}" data-d="${esc(date||'')}"`,tag),day=d===today()?tr('Best for today'):`${tr('Best for')} ${fmtDate(d,{weekday:'long'})}`;
   const rest=Object.keys(LIB).filter(k=>!TILEG.some(g=>g[2].includes(k))&&TILEX[k]);
-  return T(b,day)+TILEG.map(([h,sub,ks])=>{const L=ks.concat(h==='Support work'?rest:[]).filter(k=>LIB[k]&&TILEX[k]&&k!==b);return L.length?`<h3 class="sect sx2">${tr(h)}</h3><div class="txs">${L.map(k=>T(k)).join('')}</div>`:''}).join('');
+  return T(b,day)+TILEG.map(([h,sub,ks])=>{const L=ks.concat(h==='Support work'?rest:[]).filter(k=>LIB[k]&&TILEX[k]&&k!==b);return L.length?`<h3 class="sect sx2">${tr(h)}</h3><div class="txs txl">${L.map(k=>T(k)).join('')}</div>`:''}).join('');
 }
 /* the kind of week the session is being added to: 'recovery' (recovery or deload), 'taper', 'race' or '' for a normal week */
 function libWeek(d){try{const w=hasPlan()?weekOfDate(d||S.lib?.date||today()):null;if(!w)return '';const ph=String(S.weeks[w].phase||''),ld=wkLoad(w);
@@ -8882,6 +8894,7 @@ function libSuggest(d){
 /* the session being swapped, while choosing what to swap it for */
 const swapOf=()=>S.swapId&&S.lib?allSessions().find(x=>x.id===S.swapId&&x.date===S.lib.date)||null:null;
 const addHead=()=>swapOf()?`<h2 class="libh">${tr('Swap your session')}</h2><p class="small mut" style="margin:2px 0 14px">${tr('Choose what to do instead of')} ${esc(String(swapOf().title).split(' · ')[0])}</p>`:`<h2 class="libh">${tr('Add a session')}</h2>`;
+const logRow=d=>d===today()&&!swapOf()?cfGo('data-act="logExtra"',tr('Log one you’ve done'),''):'';
 function openAddRun_P(date){
   if(medHold())return;
   LEVEL=Math.max(1,Math.min(5,+planMeta().level||3));
@@ -8894,13 +8907,13 @@ function openAddRun_P(date){
    <section class="kc addday"><div class="kch"><h3>${tr('Which day?')}</h3><label class="addcal"><span>${tr('Another day')}</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.500 6l4.500 4.500L12.500 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><input type="date" id="addCal" min="${t}" value="${d}" aria-label="${tr('Another day')}"></label></div>
     <div class="kdays" role="group" aria-label="${tr('Which day?')}">${Array.from({length:7},(_,i)=>addDays(a,i)).map(x=>`<button type="button" data-act="addRun" data-d="${x}" aria-pressed="${x===d}" aria-label="${esc(fmtDate(x,{weekday:'long',day:'numeric',month:'long'}))}">${tr(DOWS[dowIdx(x)])}<b>${pd(x).getDate()}</b></button>`).join('')}</div>
     ${P&&(d<P[0]||d>P[1])?`<p class="m">${d<P[0]?`${tr('Your plan starts on')} ${esc(fmtDate(P[0],{weekday:'long',day:'numeric',month:'long'}))}. ${tr('This goes on before it.')}`:`${tr('Your plan ends on')} ${esc(fmtDate(P[1],{weekday:'long',day:'numeric',month:'long'}))}. ${tr('This goes on after it.')}`}</p>`:line?`<p class="m">${esc(line)}</p>`:''}
-    ${d===t?`<p class="m">${tr('Already done it?')} <button type="button" class="linkbtn" data-act="logExtra">${tr('Log it instead')}</button></p>`:''}</section>
-   ${mySessionsHTML(d)}
+    </section>
    ${addRunTilesHTML(d)}
-   <details class="libdesc"><summary><span>${tr('Describe your own')}<small class="mut">${esc(tr('e.g. 6 × 800 m, 90 s jog'))}</small></span></summary>
+   <h3 class="sect sx2">${tr('Your own')}</h3><div class="cfl own">${mySessionsHTML(d)}
+   <details class="libdesc cf" data-k="libdesc" ${S.open.libdesc?'open':''}><summary><span class="cft"><b>${tr('Describe your own')}</b><small>${esc(tr('e.g. 6 × 800 m, 90 s jog'))}</small></span></summary>
    <form id="briefForm" class="stack" novalidate style="margin-top:10px"><div class="fld"><label for="br_q">${tr('Describe a workout')}</label><textarea id="br_q" name="q" rows="2" placeholder="${esc(tr('e.g. 6 × 800 m at 5K pace with 90 s jog'))}" autocomplete="off"></textarea></div>
     <div class="chips">${BRIEF_EX.filter(e=>e.length<34).slice(0,4).map(e=>`<button type="button" class="chipc" data-act="briefEx" data-q="${esc(e)}">${esc(e)}</button>`).join('')}</div>
-    <div id="briefPrev"></div><button class="btn primary" type="submit" style="align-self:flex-start">${tr('Use this workout')}</button></form></details>`);
+    <div id="briefPrev"></div><button class="btn primary" type="submit" style="align-self:flex-start">${tr('Use this workout')}</button></form></details>${logRow(d)}</div>`);
 }
 /* every session needs an easier option, because the check-in offers one */
 function altFor(x){const k=sessionKind(x),km=+x.distanceKm||0,ez=Math.max(3,Math.round(km*0.8));
@@ -9164,20 +9177,32 @@ function wbBlockHTML_P(b,i){
   return `<div class="wbblk wbone" data-wbrow="${i}"><div class="wbhd">${grip}<b>${tr(WB_T[b.t])}</b>${cnt?`${stepper('n',1,b.t==='hills'?30:12,b.t==='hills'?'Number of hills':'Number of strides')}<span class="mut small">${tr('times')}</span>`:''}${del}</div><div class="wbrow">${row}</div></div>`;
 }
 /* the summary line uses the finished session's own numbers, so it matches what goes in the plan */
-function wbSumTxt_P(){const W=S.wb;if(!W.blocks.length)return tr('Tap a block to add it, or drag it into place.');let R=null;try{R=wbSession()}catch(e){}
+function wbSumTxt_P(){const W=S.wb;if(!W.blocks.length)return tr('Add a part to start.');let R=null;try{R=wbSession()}catch(e){}
   if(R&&R.x)return `${fmtDurMin((R.x.durationMin||0)*60)} · ${tr('about')} ${fmtKm(R.x.distanceKm)} km${R.x.type==='quality'?' · '+tr('Key session'):''}`;const T=wbTotals(W.blocks);return `${fmtDurMin(T.sec)} · ${tr('about')} ${fmtKm(T.km)} km`}
+/* one line for each part: what it is, how long and how hard */
+function wbLine(b){const T=isTarmo(),u=x=>x==='s'?'s':x,zn=z=>z==='W'?`${b.w||'?'} W`:tr(TZ[z].n).toLowerCase(),pn=k=>!k?tr('by feel'):k==='custom'?`${b.c||'?'} /km`:wbHrz(k)?`${tr('HR zone')} ${wbHrz(k)}`:((wbPaceOpts().find(x=>x[0]===k)||[,''])[1].split(' · ')[0]||'').replace(/^[A-Z](?![A-Z])/,c=>c.toLowerCase()),n=(k,w)=>`${b.n} ${tr(+b.n===1?w.slice(0,-1):w)}`;
+  if(b.t==='reps')return [n('n','reps'),T?`${b.v} ${b.u} ${zn(b.z)}, ${b.rv} ${b.ru} ${zn(b.rz)}`:`${b.v} ${b.u}, ${pn(b.p)}. ${b.rv} ${b.ru} ${tr(b.rk).toLowerCase()}`];
+  if(b.t==='hills')return [n('n',T?'climbs':'hills'),T?`${b.v} min ${zn(b.z)}, ${b.rv} min ${tr('easy down')}`:`${b.v} s ${tr('uphill, then run or jog down')}`];
+  if(b.t==='strides')return [n('n','strides'),`${b.v} s, ${tr('fast and relaxed, walk back')}`];
+  if(b.t==='cadence')return [`${tr('Cadence')}, ${b.n} × ${b.v} min`,b.cad];if(b.t==='sprints')return [n('n','sprints'),`${b.v} s ${tr('flat out')}, ${b.rv} min ${tr('easy')}`];
+  if(b.t==='drills')return T?[n('n','drills'),`${b.v} s, ${tr(b.d||'').toLowerCase()}`]:[tr('Drills'),`${b.v} min ${tr('of running drills')}`];
+  return [tr(WB_T[b.t]),T?`${b.v} min, ${zn(b.z)}`:`${b.v} ${b.u}, ${pn(b.p)}`]}
+const wbShut=()=>{for(const k in S.open)if(/^wb\d+$/.test(k)||k==='wbAdd')delete S.open[k]};
+function wbRowHTML(b,i){const [l,s]=wbLine(b),h=wbBlockHTML(b,i),g=(h.match(/<button type="button" class="wbgrip"[\s\S]*?<\/button>/)||[''])[0],k='wb'+i;
+  return `<details class="cf wbpt" data-k="${k}" data-wbrow="${i}" ${S.open[k]?'open':''}><summary>${g}<span class="cft"><b data-cfb="${k}">${esc(l)}</b><small data-cfs="${k}">${esc(s)}</small></span></summary><div class="cfb">${h.replace(g,'').replace(/ data-wbrow="\d+"/g,'').replace(/(<button type="button" class="wbdel"[^>]*>)×</,`$1${tr('Remove')}<`)}</div></details>`}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.wbpt .wbgrip'))e.preventDefault()});
 function wbBodyHTML(){const W=S.wb;
-  return `<p class="small mut wbsum">${wbSumTxt()}</p><div class="chartx wbshx" data-title="${esc(tr('Ride shape'))}"><p class="lbl cxcap">${tr('Ride shape')}</p>${wbShapeHTML(W.blocks)}</div>
-   <p class="lbl wbpl">${tr('Add a block')}</p><div class="wbpal">${Object.keys(WB_T).map(t=>`<button type="button" class="wbchip" data-wbadd="${t}">+ ${tr(WB_T[t])}</button>`).join('')}</div>
-   <div class="wblist" id="wbList">${W.blocks.map(wbBlockHTML).join('')||`<div class="wbdrop">${tr('Drop a block here')}</div>`}</div>`}
+  return `<p class="mut wbsum">${wbSumTxt()}</p><div class="chartx wbshx" data-title="${esc(tr('Ride shape'))}">${wbShapeHTML(W.blocks)}</div>
+   <div class="cfl"><div class="wblist" id="wbList">${W.blocks.map(wbRowHTML).join('')||`<div class="wbdrop">${tr('Drop a part here')}</div>`}</div>
+   <details class="cf" data-k="wbAdd" ${S.open.wbAdd||!W.blocks.length?'open':''}><summary><span class="cft"><b class="wbab">+ ${tr('Add a part')}</b></span></summary><div class="cfb"><div class="wbpal">${Object.keys(WB_T).map(t=>`<button type="button" class="wbchip" data-wbadd="${t}">${tr(WB_T[t])}</button>`).join('')}</div></div></details></div>`}
 const fmtDurMin=s=>{const m=Math.round(s/60);return m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`};
 /* a name typed for a session that isn't saved yet is kept until it is saved or added */
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='wb_name'&&!(S.wb&&S.wb.id))S.wbKeep=e.target.value});
 function openWB_P(date,saved,o){
   if(medHold())return;if(!saved&&S.wbKeep&&!(o&&o.coach))saved={name:S.wbKeep,id:null,blocks:S.wb&&!S.wb.id&&S.wb.blocks||wbFirst()};
   o=o||{};S.wb={date:date||S.lib?.date||today(),picked:!o.coach&&!!date&&date>=today()&&o.from!=='plan',name:saved?.name||'',id:saved?.id||null,coach:!!o.coach,blocks:saved?clone(saved.blocks):wbFirst()};
-  S.sheetKind='wb';S.wbPlan=false;
-  showSheet('<div class="bar">'+`${o.from==='plan'?`<button class="btn sm ghost" data-act="close">← ${esc(pageName())}</button>`:`<button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':o.from==='mine'?'data-act="mySess"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr('Back')}</button><button class="btn sm ghost" data-act="close">${tr('Close')}</button>`}</div>
+  S.sheetKind='wb';S.wbPlan=false;wbShut();
+  showSheet('<div class="bar">'+`${o.from==='plan'?`<button class="btn sm ghost" data-act="close">← ${esc(pageName())}</button>`:`<button class="btn sm ghost" ${o.coach?'data-act="coWBBack"':o.from==='mine'?'data-act="mySess"':`data-act="addRun" data-d="${esc(S.wb.date)}"`}>← ${tr(o.coach?'Back':o.from==='mine'?'My sessions':swapOf()?'Swap your session':'Add a session')}</button>`}</div>
    <h2 class="libh">${tr('Build a session')}</h2><div id="wbBody">${wbBodyHTML()}</div>
    <div class="fld" style="margin-top:12px"><label for="wb_name">${tr('Name')}</label><input id="wb_name" maxlength="40" value="${esc(S.wb.name)}" placeholder="${esc(tr('e.g. Tuesday 3 × 5 min'))}"></div>
    <p class="err" id="wbErr" hidden></p>
@@ -9187,7 +9212,7 @@ const wbFirst=()=>[wbNew('wu'),wbNew('reps'),wbNew('cd')];
 /* which of Plan's three buttons is lit: + Build while that page is open */
 function segPaint(){document.querySelectorAll('.calseg button').forEach(b=>{const v=b.dataset.v,on=S.wbPlan&&S.sheetKind==='wb'?!v:v&&(v==='cal')===(S.planView==='cal');b.classList.toggle('on',!!on);if(v)b.setAttribute('aria-selected',!!on)})}
 function wbRefresh(){const b=$('#wbBody');if(b){const y=$('#sheetin')?.scrollTop;b.innerHTML=wbBodyHTML();if($('#sheetin')&&y!=null)$('#sheetin').scrollTop=y}}
-function wbAddAt(t,at){const B=S.wb.blocks;if(B.length>=20)return;const nb=wbNew(t);let i=at;if(i==null){i=B.length;if(t!=='cd'){const c=B.findIndex(x=>x.t==='cd');if(c>=0)i=c}if(t==='wu')i=0}B.splice(i,0,nb);wbRefresh()}
+function wbAddAt(t,at){const B=S.wb.blocks;if(B.length>=20)return;const nb=wbNew(t);let i=at;if(i==null){i=B.length;if(t!=='cd'){const c=B.findIndex(x=>x.t==='cd');if(c>=0)i=c}if(t==='wu')i=0}B.splice(i,0,nb);wbShut();S.open['wb'+i]=true;wbRefresh();const r=document.querySelector(`#wbList [data-wbrow="${i}"]`);if(r)r.scrollIntoView({block:'nearest'})}
 /* the finished session in Tarmo's own format */
 function wbSession_P(){
   const B=S.wb.blocks, P=libPaces(), fc=v=>v?fmtClock(Math.round(v)):'', P2=p=>p?{paceMin:fc(p[0]),paceMax:fc(p[1])}:{paceMin:'',paceMax:''}, ez=P.easy, dp=ez?avg(ez):360;
@@ -9221,12 +9246,12 @@ function openMySessions(){const L=S.profile?.mySessions||[],d=S.mineDate||today(
    ${L.length?`<div class="minelist">${L.map(m=>`<div class="minerow"><button type="button" class="minego" data-act="mineUse" data-id="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(wbBlocksTxt(m.blocks))}</small></button><button type="button" class="wbdel" data-act="wbForget" data-id="${esc(m.id)}" aria-label="${tr('Remove')} ${esc(m.name)}">×</button></div>`).join('')}</div>`:`<p class="small mut" style="margin-top:12px">${tr('Nothing saved yet. Sessions you build and save appear here.')}</p>`}`)}
 const wbBlocksTxt=B=>{try{const W=S.wb;S.wb={date:today(),name:'',id:null,blocks:clone(B||[])};const t=wbSumTxt();S.wb=W;return t}catch(e){return ''}};
 function mySessionsHTML_P(d){const L=S.profile?.mySessions||[];
-  return `<div class="wbmine"><button class="wbbig" type="button" data-act="wbOpen" data-d="${esc(d)}"><span class="wbic" aria-hidden="true">+</span><span><b>${tr('Build your own')}</b><small>${tr('Warm-up, reps, recoveries and cool-down')}</small></span><span class="chev" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></span></button>
+  return `<div class="wbmine">${cfGo(`data-act="wbOpen" data-d="${esc(d)}"`,tr('Build your own'),tr('Warm-up, reps, recoveries and cool-down'),'wbbig')}
    ${L.length?`<p class="lbl" style="margin-top:12px">${tr('My rides')}</p><div class="chips">${L.map(m=>`<span class="wbmrow"><button type="button" class="chipc" data-act="wbMine" data-id="${esc(m.id)}">${esc(m.name)}</button><button type="button" class="wbdel" data-act="wbForget" data-id="${esc(m.id)}" aria-label="${tr('Remove')} ${esc(m.name)}">×</button></span>`).join('')}</div>`:''}</div>`}
 /* typing in a block */
 document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.wb;if(!k||!S.wb)return;const [i,f]=k.split(':'),b=S.wb.blocks[+i];if(!b)return;
   b[f]=t.type==='number'?Math.max(+t.min||0,Math.min(+t.max||999,+t.value||0)):t.value;
-  if(t.tagName==='SELECT')wbRefresh();else{const s=$('.wbsum'),sh=$('.wbshape');if(s)s.textContent=wbSumTxt();if(sh)sh.outerHTML=wbShapeHTML(S.wb.blocks)}});
+  if(t.tagName==='SELECT')wbRefresh();else{const s=$('.wbsum'),sh=$('.wbshape');if(s)s.textContent=wbSumTxt();if(sh)sh.outerHTML=wbShapeHTML(S.wb.blocks);const L=wbLine(b),c=document.querySelector(`[data-cfs="wb${i}"]`),h=document.querySelector(`[data-cfb="wb${i}"]`);if(c)c.textContent=L[1];if(h)h.textContent=L[0]}});
 /* dragging: a handle moves a block, a block button can be dropped where you want it; a tap on a block button adds it */
 (()=>{let D=null;
   const rows=()=>[...document.querySelectorAll('#wbList [data-wbrow]')];
@@ -9240,10 +9265,10 @@ document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset
   const end=()=>{if(!D)return;const d=D;D=null;document.body.classList.remove('wbdragging');document.querySelectorAll('.wbins').forEach(x=>x.remove());
     if(!d.moved){if(d.add)wbAddAt(d.add);return}
     const B=S.wb.blocks;if(d.add){wbAddAt(d.add,d.at);return}
-    if(d.from!=null&&d.at!=null){const [b]=B.splice(d.from,1);B.splice(d.at>d.from?d.at-1:d.at,0,b)}wbRefresh()};
+    if(d.from!=null&&d.at!=null){const [b]=B.splice(d.from,1);B.splice(d.at>d.from?d.at-1:d.at,0,b)}wbShut();wbRefresh()};
   document.addEventListener('pointerup',end);document.addEventListener('pointercancel',()=>{if(D){D.moved=false;D.add=null;end()}});
   document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.wbgrip');if(!g||!S.wb||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
-    const i=+g.dataset.wbi,j=i+(e.key==='ArrowUp'?-1:1),B=S.wb.blocks;if(j<0||j>=B.length)return;[B[i],B[j]]=[B[j],B[i]];wbRefresh();document.querySelector(`.wbgrip[data-wbi="${j}"]`)?.focus()});
+    const i=+g.dataset.wbi,j=i+(e.key==='ArrowUp'?-1:1),B=S.wb.blocks;if(j<0||j>=B.length)return;[B[i],B[j]]=[B[j],B[i]];wbShut();wbRefresh();document.querySelector(`.wbgrip[data-wbi="${j}"]`)?.focus()});
 })();
 function openLibPick(i){
   const L=S.lib, t=LIB[L.tile], it=t.items[+i]; L.item=+i; L.custom=false;
@@ -12733,18 +12758,25 @@ function pbHolders(){
 const isGarmin=r=>/garmin/i.test(r&&r.device||'');
 const anyGarmin=()=>S.reviews.some(isGarmin);
 const garminNote=(t='Charts may include data from Garmin devices.')=>`<p class="small mut garmin">${tr(t)}</p>`;
+/* the shape of what was done, the same one as on Add a session. A run with a map shows its map */
+function actShape(r){const s=r.sessionId&&sessionById(r.sessionId),x=s||revSess(r)||r,t=String(r.title||'').toLowerCase(),R=(k,o)=>o&&o[k]?shapeBars(o[k][o===TILEX?2:3]):'';
+  if(r.type==='ride'&&typeof RTX!=='undefined'){const k=/spin.?up|cadence ladder|pedal|single.leg/.test(t)?'drills':s&&s.kind||'';return R({tempo:'tempo',sweetspot:'tempo',threshold:'threshold',vo2long:'vo2',vo2short:'vo2',anaerobic:'anaerobic',sprints:'anaerobic',hills:'torque',torque:'torque',event:'racing',racing:'racing',test:'test',cadence:'pedal',drills:'pedal'}[k]||(x.long||/long/.test(t)?'long':'endurance'),RTX)}
+  const k=/parkrun|race|time trial|marathon|\btest\b/.test(t)&&isRun(r.type||'run')?'race':sessionKind(x),m={threshold:/progress|fast.finish/.test(t)?'progression':'tempo',intervals:/200|sprint|speed|stride/.test(t)?'speed':'intervals',cross:''}[k];
+  if(k==='cross')return shapeBars(footKey(x,'cross'));return R(m||k,TILEX)||R('easy',TILEX)}
 function feedHTML(rows){
   const pbs=pbHolders(), TI={run:'<circle cx="12.5" cy="3.5" r="1.700"/><path d="M4 11l3-4 4 .5 1.500 4-3 2.500 1 4M11 7.500l3 2.500h3M7.500 13L6 16H2.500"/>',gym:'<path d="M2 10h16M5 5.500v9M8 7v6M12 7v6M15 5.500v9"/>',drills:'<path d="M3 16l3-9 3 9 3-9 3 9 2-6"/>',ride:'<circle cx="5" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><path d="M5 13l3-6h5l2 6M8 7L11 13H5"/>'}, lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='';
   const out=show.map(r=>{
     const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);const gy=mr.filter(x=>!isRun(x.type||'run')&&x.type!=='rest'&&x.completion!=='rest').length;
       return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">${[n||!gy?`${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}`:'',gy&&!n?`${gy} ${tr(gy===1?'gym session':'gym sessions')}`:''].filter(Boolean).join(' · ')}</span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</p>`})()):'';
-    const run=isRun(r.type||'run'), c=sessionColour(r), np=(pbs[r.id]||[]).length;
+    const run=isRun(r.type||'run'), np=(pbs[r.id]||[]).length;
     const st=r.type==='ride'?[[r.distanceKm?fmtKm(Math.round(r.distanceKm*10)/10):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[(r.avgW||r.wAvgW)?(r.avgW||r.wAvgW):r.distanceKm&&r.durationSec?Math.round(r.distanceKm/(r.durationSec/3600)*10)/10:'',r.avgW?tr('W average'):r.wAvgW?tr('W weighted'):'km/h']]
       :run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[runNums(r).sec?fmtClock(runNums(r).sec):'',''],[runNums(r).pace?fmtClock(runNums(r).pace):'','/km']]
       :[[r.durationSec?Math.round(r.durationSec/60):'',tr('min')],[r.rpe?`${tr('Effort')} ${r.rpe}`:'',tr('of 10')]];
-    return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="athumb">${r.route?mapSVG(r.route,{w:160,h:160}):`<svg class="thi" viewBox="0 0 20 20" aria-hidden="true">${TI[r.type==='ride'?'ride':run?'run':/drill/i.test(r.type+' '+r.title)?'drills':'gym']}</svg>`}</span>
-      <span class="atx"><b><i class="pdot ${dotCls(revSess(r))||'dg'}" aria-hidden="true"></i>${esc(String(r.title||TYPE_LABEL[r.type]||'Session').split(' · ')[0])}${np?`<span class="kpill g">${np} PB${np>1?'s':''}</span>`:''}</b><small>${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${isGarmin(r)?` · <span data-notr>${esc(r.device)}</span>`:''}</small>
-      <span class="anums">${st.filter(x=>x[0]!=='').map(([v,u])=>`<span>${esc(String(v))}${u?`<small>${u}</small>`:''}</span>`).join('')}</span>${(()=>{const ps=r.sessionId?sessionById(r.sessionId):null,pm=ps?markOf(r.completion?revStatus(r,ps):'done'):'';const mv=ps&&r.date!==ps.date?` · ${tr('planned for')} ${tr(DOWS[dowIdx(ps.date)])}`:'';return ps?`<small class="aplan">${markIc(pm)}<span>${pm==='part'?partOf(ps,r)||tr('Partly done'):ps.title===r.title?tr('On plan'):esc(ps.title)}${mv}</span></small>`:run&&hasPlan()&&r.date>=(S.profile?.startDate||'9')&&r.date<=planEnd()?`<small class="aplan mut">${tr(r.type==='ride'?'Extra ride':'Extra')}${!r.avgHr&&!r.an?.hr?` · ${tr('no heart rate')}`:''}</small>`:''})()}</span><i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></button>`}).join('');
+    const ps=r.sessionId?sessionById(r.sessionId):null,pm=ps?markOf(r.completion?revStatus(r,ps):'done'):'',mv=ps&&r.date!==ps.date?`${tr('planned for')} ${tr(DOWS[dowIdx(ps.date)])}`:'',nt=[pm==='part'?partOf(ps,r)||tr('Partly done'):'',mv].filter(Boolean).join(', ');
+    return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="ad">${esc(fmtDate(r.date,{weekday:'short'}))}<b>${pd(r.date).getDate()}</b></span>
+      <span class="atx"><b>${esc(String(r.title||TYPE_LABEL[r.type]||'Session').split(' · ')[0])}${np?`<span class="kpill g">${np>1?np+' ':''}PB${np>1?'s':''}</span>`:''}</b>
+      <span class="anums">${st.filter(x=>x[0]!=='').map(([v,u])=>`<span>${esc(String(v))}${u?`<small>${u}</small>`:''}</span>`).join('')}</span>${nt?`<small class="aplan">${pm==='part'?markIc(pm):''}<span>${esc(nt)}</span></small>`:''}${isGarmin(r)?`<small class="aplan"><span data-notr>${esc(r.device)}</span></small>`:''}</span>
+      <span class="athumb${r.route?' map':''}" style="--sb:${sessionColour(revSess(r))}">${r.route?mapSVG(r.route,{w:160,h:160}):actShape(r)}</span><i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></button>`}).join('');
   return `<div class="afeed">${out}</div>${rows.length>lim?`<button class="btn block" data-act="histMore">Show more (${rows.length-lim} older)</button>`:''}`;
 }
 function vHistory(){
@@ -14080,7 +14112,7 @@ async function fdDo(d,L,msg){const was=fdItems(d).slice(),ok=fdSave(d,L);fdDraw(
 const FD_FIND='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L20.5 20.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const fdB=(k,l,c,d)=>`<button type="button" class="${c||''}" data-act="fd" data-k="${k}"${d?' '+d:''}>${l}</button>`;
 const fdBack=l=>`<div class="bar">${fdB('back','← '+tr(l),'btn sm ghost')}</div>`;
-const fdWhere=()=>`<details class="fdw"><summary>${tr('Where the figures come from')}</summary><p>${tr('McCance and Widdowson’s Composition of Foods Integrated Dataset 2021, © Crown copyright. Contains public sector information licensed under the Open Government Licence v3.0.')}</p><p>${tr('Plate, bowl and glass sizes are our own estimates. Weigh your food if you want a closer figure. Carbs can be a little higher here than on a packet, because they’re measured in a different way.')}</p><p><b>${tr('Worried about food or eating? Talk to your GP.')}</b></p></details>`;
+const fdWhere=()=>cfRow('fdWhere',tr('Where the figures come from'),'','',`<p>${tr('McCance and Widdowson’s Composition of Foods Integrated Dataset 2021, © Crown copyright. Contains public sector information licensed under the Open Government Licence v3.0.')}</p><p>${tr('Plate, bowl and glass sizes are our own estimates. Weigh your food if you want a closer figure. Carbs can be a little higher here than on a packet, because they’re measured in a different way.')}</p><p><b>${tr('Worried about food or eating? Talk to your GP.')}</b></p>`);
 function openFood(d,back){if(!FOOD_LIVE||under18()){location.hash='#fuel';return}S.fd={d:d||S.fuelDate||today(),pg:!ageKnown()?'age':!healthOn()?'no':fdOn()?'day':'ask',y:{}};if(S.fd.pg==='day')fdLoad().then(ok=>{if(S.fd)S.fd.bad=!ok;if(S.sheetKind==='food'&&['add','amt'].includes((S.fd||{}).pg))fdDraw(true)});fdDraw()}
 function fdDraw(keep){const G=S.fd;if(!G)return;S.sheetKind='food';S.sheetCtx=null;const a=document.activeElement,foc=keep&&a&&a.id&&a.closest('#sheet')?[a.id,a.selectionStart]:null;
   showSheet({day:fdDay,meal:fdMeal,add:fdAdd,amt:fdAmount,own:fdOwnPg,no:fdNo,ask:fdAskPg,age:fdAgePg}[G.pg](G),keep);if(foc){const e=document.getElementById(foc[0]);if(e){e.focus({preventScroll:true});try{e.setSelectionRange(foc[1],foc[1])}catch(z){}}}}
@@ -14096,12 +14128,13 @@ function fdDay(G){const d=G.d,L=fdItems(d),s=fdSum(L),day=classifyDay(d),t=hasKg
   const mx=Math.max(40,...L.map(x=>fdVal(x,'c')||0));
   return `${fdBack('Fuelling')}<div class="fd"><h1>${tr('Your day')}</h1>
    <div class="fdd">${fdB('prev',GL_IC.go,'rv',`aria-label="${esc(tr('Previous day'))}"`)}<p><b>${esc(fmtDate(d,{weekday:'long',day:'numeric',month:'long'}))}</b><span>${tr(CLS[day.cls].label+' day')}${ms?`, ${esc(kindLabel(ms).toLowerCase())}${ms.durationMin?`, ${ms.durationMin<120?ms.durationMin+" min":Math.floor(ms.durationMin/60)+" h"+(ms.durationMin%60?" "+ms.durationMin%60+" min":"")}`:''}`:`, ${tr('rest')}`}</span></p>${fdB('next',GL_IC.go,'',`aria-label="${esc(tr('Next day'))}"${d>=today()?' disabled':''}`)}</div>
-   ${L.length?`<section class="fte">${fdBar('Carbs',s.c,s.un.c.length,t.carb)}${fdBar('Protein',s.p,s.un.p.length,t.pro,1)}${fdBar('Fat',s.f,s.un.f.length,null,1)}${s.un.c.length?`<p>${tr('Carbs not known, so not in your total')}: ${esc(fdList(s.un.c))}.</p>`:''}${s.un.p.length&&s.un.p.join()!==s.un.c.join()?`<p>${tr('Protein not known, so not in your total')}: ${esc(fdList(s.un.p))}.</p>`:''}${s.un.f.length&&s.un.f.join()!==s.un.c.join()?`<p>${tr('Fat not known, so not in your total')}: ${esc(fdList(s.un.f))}.</p>`:''}</section>
-   <div class="fsl">${hk?'':`<span>${s.un.k.length?tr('At least')+' ':''}<b>${s.k.toLocaleString('en-GB')}</b> kcal</span>`}<span>${tr('Drinks')} <b>${fmtKm(Math.round(s.ml/100)/10)} L</b></span>${fdB('kcal',tr(hk?'Show calories':'Hide calories'),'',`aria-pressed="${hk}"`)}</div>`
+   ${L.length?`<section class="fte">${fdBar('Carbs',s.c,s.un.c.length,t.carb)}${fdBar('Protein',s.p,s.un.p.length,t.pro,1)}${s.un.c.length?`<p>${tr('Carbs not known, so not in your total')}: ${esc(fdList(s.un.c))}.</p>`:''}${s.un.p.length&&s.un.p.join()!==s.un.c.join()?`<p>${tr('Protein not known, so not in your total')}: ${esc(fdList(s.un.p))}.</p>`:''}${s.un.f.length&&s.un.f.join()!==s.un.c.join()?`<p>${tr('Fat not known, so not in your total')}: ${esc(fdList(s.un.f))}.</p>`:''}</section>`
    :`<section class="fte"><h3>${tr('Nothing added yet')}</h3>${!t.carb?'':`<div class="t2"><span>${tr('Carbs target')}<b>${t.carb.join('–')}<i>g</i></b></span><span>${tr('Protein target')}<b>${t.pro.join('–')}<i>g</i></b></span></div>`}</section>`}
    ${hasKg()?'':`<p class="fmut">${tr('Add your weight on the Fuelling page to see your targets.')}</p>`}
    ${oldT?`<p class="fold">${tr('You typed this in earlier')}: ${oldT}.</p>`:''}
-   <div class="ftl">${FD_M.map(([k,l])=>{const I=L.filter(x=>x.m===k),q=fdSum(I);return fdB('meal',`<span class="h">${tr(l)}${GL_IC.go}</span>${I.length?`<span class="n">${q.un.c.length?`<em>${tr('At least')}</em>`:''}${q.c}<i>g ${tr('carbs')}</i></span>${fdPF(q)}<span class="bs" aria-hidden="true">${I.slice(0,8).map(x=>`<u style="height:${Math.max(3,Math.round((fdVal(x,'c')||0)/mx*40))}px"></u>`).join('')}</span>`:`<span class="ad">+ ${tr('Add food')}</span>`}`,'ft'+(I.length?'':' e'),`data-v="${k}"`)}).join('')}</div>${fdWhere()}</div>`}
+   <div class="cfl ftl">${FD_M.map(([k,l])=>{const I=L.filter(x=>x.m===k),q=fdSum(I);return fdB('meal',`<span class="cft"><b>${tr(l)}</b><small>${I.length?esc([...new Set(I.map(x=>x.n.split(',')[0]))].join(', ')):tr('Add food')}</small></span>${I.length?`<span class="fv">${q.un.c.length?tr('At least')+' ':''}${q.c} g</span>${GL_IC.go}`:'<span class="fpl" aria-hidden="true">+</span>'}`,'cfg ft'+(I.length?'':' e'),`data-v="${k}"`)}).join('')}
+   ${L.length?cfRow('fdMore',tr(hk?'Fat and drinks':'Fat, calories and drinks'),'','',`<div class="fmo"><p>${tr('Fat')} <b>${s.un.f.length?tr('at least')+' ':''}${s.f} g</b></p>${hk?'':`<p>${tr('Calories')} <b>${s.un.k.length?tr('at least')+' ':''}${s.k.toLocaleString('en-GB')} kcal</b></p>`}<p>${tr('Drinks')} <b>${fmtKm(Math.round(s.ml/100)/10)} L</b></p>${fdB('kcal',tr(hk?'Show calories':'Hide calories'),'linkbtn',`aria-pressed="${hk}"`)}</div>`):''}
+   ${fdWhere()}</div></div>`}
 /* protein and fat, in one short line under the carbs */
 const fdPF=q=>`<span class="pf"><span>${tr('Protein')} <b>${q.un.p.length?tr('at least')+' ':''}${q.p} g</b></span><span>${tr('Fat')} <b>${q.un.f.length?tr('at least')+' ':''}${q.f} g</b></span></span>`;
 const fdY=G=>fdItems(addDays(G.d,-1)).filter(x=>x.m===G.meal);
@@ -14117,13 +14150,20 @@ function fdFind(q){const W=q.toLowerCase().replace(/yogurt/g,'yoghurt').replace(
   for(const F of [...fdP().own.map(fdOwn),...(fdIdx?fdIdx.values():[])]){const s=F.s.replace(/yogurt/g,'yoghurt').replace(/['’]/g,'');if(!W.every(w=>hit(s,w)))continue;const n=F.n.toLowerCase();R.push([(F.own?0:F.top?10+F.o/12:40)+fdNoun(n,W[W.length-1])+(W.every(w=>hit(n,w))?0:5)+(F.top?n.length/200:Math.min(9,n.length/12)),F])}
   return R.sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
 function fdRow(F){const P=F.por[F.por.length>2?1:0],g=P?P[1]:100,x=fdMake(F,g,'','');return fdB('pick',`<span class="t">${esc(F.n)}<small>${P?`${esc(tr(P[0]))}, ${F.d?`${g} ml`:`${tr('about')} ${g} g`}`:F.d?'100 ml':'100 g'}${F.own?` · ${tr('your own food')}`:''}</small></span>${fdC(fdVal(x,'c'))}${GL_IC.go}`,'fr',`data-v="${esc(F.id)}"`)}
+/* the amount used last time, so one tap adds it again */
+function fdLast(id){for(const d of Object.keys(S.nutrition).filter(x=>x<=today()).sort().reverse().slice(0,60)){const x=[...fdItems(d)].reverse().find(y=>y.id===id&&+y.g>0);if(x)return x}return null}
+function fdRowQ(F){const x=fdLast(F.id);if(!x)return `<div class="frq">${fdRow(F)}</div>`;const y=fdMake(F,+x.g,x.por,'');return `<div class="frq">${fdB('pick',`<span class="t">${esc(F.n)}<small>${x.por?esc(tr(x.por))+', ':''}${x.g} ${F.d?'ml':'g'}${fdVal(y,'c')!=null?`, ${fdVal(y,'c')} g ${tr('carbs')}`:''}</small></span>`,'fr',`data-v="${esc(F.id)}"`)}${fdB('again','+','fpl',`data-v="${esc(F.id)}" aria-label="${esc(`${tr('Add')} ${F.n}, ${x.g} ${F.d?'ml':'g'}`)}"`)}</div>`}
+/* what you add most often in the last 60 days, then the most recent */
+function fdMost(){const c={};for(const d of Object.keys(S.nutrition).filter(x=>x<=today()&&x>addDays(today(),-60)))for(const x of fdItems(d))c[x.id]=(c[x.id]||0)+1;const R=fdRecent(),L=Object.keys(c).filter(k=>c[k]>1).sort((a,b)=>c[b]-c[a]).map(fdGet).filter(Boolean).slice(0,8);return {L,R:R.filter(F=>!L.some(x=>x.id===F.id))}}
+/* the last different day this meal was logged, besides yesterday */
+function fdEarlier(G){const y=addDays(G.d,-1);for(let i=2;i<=8;i++){const d=addDays(G.d,-i),I=fdItems(d).filter(x=>x.m===G.meal);if(I.length&&I.map(x=>x.id).join()!==fdItems(y).filter(x=>x.m===G.meal).map(x=>x.id).join())return {d,I}}return null}
 function fdRecent(){const o=[],seen=new Set();for(const d of Object.keys(S.nutrition).filter(x=>x<=today()).sort().reverse().slice(0,30))for(const x of [...fdItems(d)].reverse())if(!seen.has(x.id)){seen.add(x.id);const F=fdGet(x.id);if(F)o.push(F);if(o.length>=8)return o}return o}
 const fdRes=G=>{const q=(G.q||'').trim();
   if(!fdIdx)return `<p class="fmut" role="status">${tr(G.bad?'The food list couldn’t load. Check your signal and try again.':'Loading the food list…')}</p>${G.bad?fdB('retry',tr('Try again'),'btn'):''}`;
   const box=(h,L)=>L.length?`<section class="fc"><div class="fch"><b>${tr(h)}</b><span>${tr('carbs')}</span></div>${L.map(fdRow).join('')}</section>`:'';
   if(q){const L=fdFind(q),lim=G.lim||15;return L.length?box('Foods',L.slice(0,lim))+(L.length>lim?fdB('more',tr('Show more'),'btn block'):''):`<p class="fmut">${tr('No match. Try one word, or add it from the packet.')}</p>`}
-  const fav=fdP().fav.map(fdGet).filter(Boolean),rec=fdRecent().filter(F=>!fav.some(x=>x.id===F.id));
-  return fdSame(G)+box('Favourites',fav)+box('Recent',rec)+(!fav.length&&!rec.length?`<p class="fmut">${tr('Search for a food, such as porridge or pasta.')}</p>`:'')};
+  const fav=fdP().fav.map(fdGet).filter(Boolean),no=F=>!fav.some(x=>x.id===F.id),mo=fdMost(),mst=mo.L.filter(no),rec=mo.R.filter(no),Y=fdY(G),E=fdEarlier(G),lst=(h,L)=>L.length?`<section class="fql"><h3 class="sect sx2">${tr(h)}</h3>${L.map(fdRowQ).join('')}</section>`:'',sm=(k,l,I,x)=>`<div class="frq">${fdB(k,`<span class="t">${l}<small>${esc(I.map(y=>y.n.split(',')[0]).join(', '))}</small></span><span class="fpl" aria-hidden="true">+</span>`,'fr',x)}</div>`;
+  return (Y.length||E?`<section class="fql"><h3 class="sect sx2">${tr('Quick add')}</h3>${Y.length?sm('same',tr('Same as yesterday'),Y):''}${E?sm('sameD',`${tr('Same as')} ${esc(fmtDate(E.d,{weekday:'long'}))}`,E.I,`data-v="${E.d}"`):''}</section>`:'')+lst('Favourites',fav)+lst('Foods you add most',mst)+lst('Recent',rec)+(!fav.length&&!rec.length&&!mst.length?`<p class="fmut">${tr('Search for a food, such as porridge or pasta.')}</p>`:'')};
 function fdAdd(G){return `${fdBack(fdItems(G.d).some(x=>x.m===G.meal)?(FD_M.find(x=>x[0]===G.meal)||[])[1]:'Your day')}<div class="fd"><h1>${tr('Add to '+G.meal)}</h1><label class="ffi">${FD_FIND}<input id="fdq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${esc(tr('Search for a food'))}" aria-label="${esc(tr('Search for a food'))}" value="${esc(G.q||'')}"></label><div id="fdres">${fdRes(G)}</div>${fdB('own',`${tr('Add my own food')}${GL_IC.go}`,'fln')}</div>`}
 /* how much: everyday sizes, or the grams. Also used to change or move a food already added */
 const fdUnit=G=>G.F.d?'ml':'g';
@@ -14159,6 +14199,8 @@ function fdAct(el){const G=S.fd,k=el.dataset.k,v=el.dataset.v;if(!G)return;const
   if(k==='meal'){G.meal=v;G.q='';G.lim=0;return fdItems(G.d).some(x=>x.m===v)?fdGo('meal'):fdGo('add')}
   if(k==='add'){G.y.add=0;return fdGo('add',{q:'',lim:0})}
   if(k==='same'){const Y=fdY(G).map(x=>Object.assign(clone(x),{uid:rid()}));G.pg='meal';fdDo(G.d,[...L(),...Y],`${Y.length} ${tr(Y.length===1?'food added':'foods added')}`);return}
+  if(k==='sameD'){const Y=fdItems(v).filter(x=>x.m===G.meal).map(x=>Object.assign(clone(x),{uid:rid()}));if(!Y.length)return;G.pg='meal';fdDo(G.d,[...L(),...Y],`${Y.length} ${tr(Y.length===1?'food added':'foods added')}`);return}
+  if(k==='again'){const F=fdGet(v),x=F&&fdLast(v);if(!x)return;G.pg='meal';return fdDo(G.d,[...L(),fdMake(F,+x.g,x.por,G.meal)],`${tr('Added to')} ${fdMN(G.meal).toLowerCase()}`)}
   if(k==='more'){G.lim=(G.lim||15)+20;return fdDraw(true)}
   if(k==='retry'){G.bad=false;fdDraw(true);fdLoad().then(ok=>{G.bad=!ok;if(S.fd===G&&G.pg==='add')fdDraw(true)});return}
   if(k==='pick'){const F=fdGet(v);return F&&fdPick(F)}
@@ -14186,8 +14228,10 @@ function vFuelU18(){const d=today(),day=classifyDay(d),ms=mainSession(d),R=isTar
    <section class="fc"><h3>${tr('Good habits')}</h3><ul><li>${tr('Have breakfast, lunch and dinner every day.')}</li><li>${tr('Take a drink with you and drink when you’re thirsty.')}</li><li>${tr('Worried about food or eating? Talk to an adult you trust or your GP.')}</li></ul></section>
    <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></span></button></div>`}
 /* the way in, on the Fuelling page */
-function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg()?targets(classifyDay(d).cls):null,on=fdOn();const M=FD_M.map(([k,l])=>[l,fdSum(L.filter(x=>x.m===k)).c,L.some(x=>x.m===k)]),top=Math.max(30,...M.map(x=>x[1]));
-  return `<button type="button" class="fent fbox" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Food log')}${GL_IC.go}</span>${on&&L.length?`<span class="v"><b>${s.un.c.length?`<em>${tr('At least')}</em> `:''}${s.c}</b> ${t?`${tr('of')} ${t.carb.join('–')} `:''}g ${tr('carbs')}</span>`:`<span class="v s">${tr(on?'Add what you eat and drink':'Turn it on to add what you eat and drink')}</span>`}<span class="fbars" aria-hidden="true">${M.map(([l,c,a])=>`<span><i class="${a?'on':''}" style="height:${a?Math.max(8,Math.round(c/top*44)):8}px"></i>${tr(l)}</span>`).join('')}</span></button>`}
+function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg()?targets(classifyDay(d).cls):null,on=fdOn();const mk=d===today()&&on?(h=>[['breakfast',0],['lunch',11],['dinner',16]].filter(x=>h>=x[1]).pop()[0])(new Date().getHours()):'',has=k=>L.some(x=>x.m===k),nx=mk&&!has(mk)?mk:'',P=t?t.carb[1]*1.22:0;
+  return `<div class="fbox"><button type="button" class="fent" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Food log')}${GL_IC.go}</span>${on?`<span class="v"><b>${s.un.c.length?`<em>${tr('At least')}</em> `:''}${s.c} g</b> ${tr('of carbs so far')}</span>`:`<span class="v s">${tr('Turn it on to add what you eat and drink')}</span>`}
+   ${on&&t?`<span class="fbr" aria-hidden="true"><u style="left:${t.carb[0]/P*100}%;width:${(t.carb[1]-t.carb[0])/P*100}%"></u><i style="width:${Math.min(100,s.c/P*100)}%"></i></span><span class="fba">${tr('Aim for')} ${t.carb.join('–')} g</span><span class="fba">${tr('Protein')} ${s.un.p.length?tr('at least')+' ':''}${s.p} g, ${tr('aim for')} ${t.pro.join('–')} g</span>`:''}</button>
+   <button type="button" class="btn fbadd" data-act="${on?'fdQuick':'fdOpen'}" data-d="${esc(d)}" data-v="${nx}">${on?'+ '+tr(nx?'Add '+nx:'Add food'):tr('Turn it on')}</button></div>`}
 /* one short line for each row; the full advice is inside */
 const fuelShort=(k,x)=>{const s=String(x);return /^Your normal meals are enough|your normal meals are enough/.test(s)?tr('Normal meals are enough'):/^Your next normal meal is usually enough/.test(s)?tr('Your next normal meal is usually enough'):/^A glass of water with your last meal/.test(s)?tr('A glass of water is usually enough'):''};
 
@@ -14239,11 +14283,11 @@ function vFuel(){
    <h1>${tr('Fuelling')}</h1>
    ${strip}
    <p class="fday"><strong>${CLS[day.cls].label} day</strong>${ms?` <span class="mut">·</span> <i class="ksq" style="--sc:${sessionColour(ms)}"></i><span class="mut">${day.items.length>1?`${esc(day.items.map(x=>tr(x.label)).join(' + ').toLowerCase())}, ${wrHM(day.mins)} ${tr('in total')}`:`${esc(kindLabel(ms).toLowerCase())}${day.mins?`, ${wrHM(day.mins)}`:''}`}</span>`:` <span class="mut">· ${tr('rest')}</span>`}</p>
-   <div class="keynums"><div class="kr k2"><div><p class="lbl">${tr('Carbohydrate')}</p><div class="num">${hasKg()?`${plan.t.carb[0]}–${plan.t.carb[1]}`:`${plan.t.gkg[0]} ${tr('to')} ${plan.t.gkg[1]}`}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div><div><p class="lbl">${tr('Protein')}</p><div class="num">${hasKg()?`${plan.t.pro[0]}–${plan.t.pro[1]}`:PKG.replace('to',tr('to'))}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div></div></div></div>
+   ${FOOD_LIVE&&fdOn()&&hasKg()?fdCard(d):`<div class="keynums"><div class="kr k2"><div><p class="lbl">${tr('Carbohydrate')}</p><div class="num">${hasKg()?`${plan.t.carb[0]}–${plan.t.carb[1]}`:`${plan.t.gkg[0]} ${tr('to')} ${plan.t.gkg[1]}`}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div><div><p class="lbl">${tr('Protein')}</p><div class="num">${hasKg()?`${plan.t.pro[0]}–${plan.t.pro[1]}`:PKG.replace('to',tr('to'))}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div></div></div></div>`}
    ${addKgHTML()}
    ${fuelTip(day)}
    <p class="small mut fguide">${tr('These are a guide. If you only train a few days a week, aim for the lower end. If you have diabetes or another condition that affects what you eat, follow your care team’s advice.')}</p>
-   ${fdCard(d)}
+   ${FOOD_LIVE&&fdOn()&&hasKg()?'':fdCard(d)}
    <div class="fsteps cfl">${step(1,'b','Before',B.before)}${step(2,'d','During',B.during)}${step(3,'a','After',B.after)}${step(4,'h','Fluids',B.hyd)}
    ${det('fMore',`<span class="cft"><b>${tr('Meal ideas')}</b></span>`,`<div class="stack">
     <div class="row" style="gap:6px"><button class="btn sm" data-act="fuelNav" data-n="-1" aria-label="Previous day"><svg class="ar l" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></button><label class="sr" for="fuel_d">Date</label><input type="date" id="fuel_d" data-fueldate value="${esc(d)}" style="width:auto;flex:1;max-width:220px;min-height:40px"><button class="btn sm" data-act="fuelNav" data-n="1" aria-label="Next day"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></button>${d!==t?`<button class="btn sm ghost" data-act="fuelNav" data-n="0">Today</button>`:''}</div>
@@ -15038,7 +15082,7 @@ function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;dele
 /* ================= events ================= */
 const ACT={
   cmpOpen:el=>openCmp(el.dataset.id),cmpGo:el=>cmpGo(+el.dataset.v),cmpBack:()=>{const C=S.cmp;S.cmp=null;openHist(C.id);$('#sheetin').scrollTop=C.y||0},
-  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},goCoach:()=>{location.hash='#coach'},fdWipe:()=>fdWipe(),fdSw:async el=>{const y=el.checked,ok=await fdAnswer(y?'yes':'no');if(!ok)el.checked=!y},
+  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},fdQuick:el=>{openFood(el.dataset.d);const G=S.fd;if(!G||G.pg!=='day'||!el.dataset.v)return;G.meal=el.dataset.v;G.q='';G.lim=0;fdGo('add')},goCoach:()=>{location.hash='#coach'},fdWipe:()=>fdWipe(),fdSw:async el=>{const y=el.checked,ok=await fdAnswer(y?'yes':'no');if(!ok)el.checked=!y},
   term:el=>showTerm(el),
   weekFull:el=>openWeekOverview(el&&el.dataset.m||undefined),addKg:()=>openKg(),close:()=>sheetBack(),closeSheet:()=>sheetBack(),
   detail:el=>{const y=el.dataset.keep?S.detY:null;openDetail(el.dataset.id);if(y!=null)$('#sheetin').scrollTop=y},detMore:el=>{S.detY=$('#sheetin').scrollTop;S.detMore=true;S.detFor=el.dataset.id;S.sheetKind='detail';S.sheetCtx=el.dataset.id;showSheet(moreSessHTML(sessionById(el.dataset.id)));loadAudit(el.dataset.id)},detBack:el=>{const y=S.detY||0;S.detMore=false;openDetail(el.dataset.id);$('#sheetin').scrollTop=y},moreOpen:el=>moreOpen(el.dataset.k),homeDay:el=>{S.homeDay=el.dataset.d===today()?null:el.dataset.d;render();scrollTo(0,0)},
@@ -15214,7 +15258,7 @@ Object.assign(ACT,{
   mineNew:()=>{S.mineDate=$('#mine_d')?.value||today();openWB(S.mineDate,null,{from:'mine'})},
   mineUse:el=>{S.mineDate=$('#mine_d')?.value||today();const m=(S.profile.mySessions||[]).find(z=>z.id===el.dataset.id);if(m)openWB(S.mineDate,m,{from:'mine'})},
   wbMine:el=>{const m=(S.profile.mySessions||[]).find(z=>z.id===el.dataset.id);if(m)openWB(S.lib?.date,m)},
-  wbDel:el=>{S.wb.blocks.splice(+el.dataset.i,1);wbRefresh()},
+  wbDel:el=>{S.wb.blocks.splice(+el.dataset.i,1);wbShut();wbRefresh()},
   wbUse:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}
     S.lib=Object.assign(S.lib||{},{date:S.wb.date,custom:true,tile:null});openLibDraft(R.x,R.x.title,tr('Built from your blocks'),`<button class="btn sm ghost" data-act="wbBack">← ${tr('Back')}</button>`);
     /* the day is already chosen: add it now, unless there's a warning to read first */
@@ -16482,12 +16526,12 @@ function wbRide(){
 function wbSession(){const R=wbRide();return R.err?R:{x:rideSession(R.r,S.wb.date)}}
 function wbShapeHTML(B){if(!B.length)return `<div class="wbshape wbempty">${tr('Your ride’s shape appears here')}</div>`;let R=null;try{R=wbRide()}catch(e){}
   return R&&R.r?`<div class="wbrshape">${rideShapeHTML({type:'ride',rideSteps:R.r.s,inBuilder:true},false)}</div>`:`<div class="wbshape wbempty">${tr('Your ride’s shape appears here')}</div>`}
-function wbSumTxt(){if(!S.wb.blocks.length)return tr('Tap a block to add it, or drag it into place.');let R=null;try{R=wbRide()}catch(e){}
-  return R&&R.r?`${fmtMin(rideMin(R.r))}${' · '+tr(R.hard?'hard ride':R.mod?'moderate ride':'easy ride')}`:tr('Check the blocks below.')}
+function wbSumTxt(){if(!S.wb.blocks.length)return tr('Add a part to start.');let R=null;try{R=wbRide()}catch(e){}
+  return R&&R.r?`${fmtMin(rideMin(R.r))}${' · '+tr(R.hard?'hard ride':R.mod?'moderate ride':'easy ride')}`:tr('Check the parts below.')}
 function wbTTHTML(){const K=wbKinds(),k=wbTT();return K.length>1?`<p class="lbl">${tr('Show targets as')}</p><div class="tsw" role="group" aria-label="${esc(tr('Show targets as'))}">${K.map(([v,l])=>`<button type="button" class="${v===k?'on':''}" aria-pressed="${v===k}" data-act="wbTgt" data-v="${v}">${tr(l)}</button>`).join('')}</div>`:''}
 function openWB(date,saved,o){if(medHold())return;
   o=o||{};S.wb={date:date||S.lib?.date||today(),picked:!o.coach&&!!date&&date>=today()&&o.from!=='plan',name:saved?.name||'',id:saved?.id||null,rid:null,coach:!!o.coach,blocks:saved?clone(saved.blocks):wbStart()};if(!saved&&S.wbKeep&&!o.coach)S.wb.name=S.wbKeep;
-  S.sheetKind='wb';
+  S.sheetKind='wb';wbShut();
   showSheet(`<div class="bar"><button class="btn sm ghost" data-act="${o.coach?'coWBBack':o.from==='mine'?'mySess':S.lib&&o.from!=='plan'?'tBack':'close'}">← ${o.coach?tr('Back'):o.from==='mine'?tr('My rides'):S.lib&&o.from!=='plan'?tr(swapOf()?'Swap your session':'Add a session'):esc(pageName())}</button></div>
    <h2 class="libh">${tr('Build a ride')}</h2><div id="wbTT">${wbTTHTML()}</div><div id="wbBody">${wbBodyHTML()}</div>
    <div class="fld" style="margin-top:12px"><label for="wb_name">${tr('Name')}</label><input id="wb_name" maxlength="40" value="${esc(S.wb.name)}" placeholder="${esc(tr('e.g. Tuesday 3 × 8 min'))}"></div>
@@ -16495,7 +16539,7 @@ function openWB(date,saved,o){if(medHold())return;
    <div class="stack" style="margin-top:10px">${o.coach?`<button class="btn primary block" type="button" data-act="coWBSave">${tr('Save to their plan')} · ${esc(fmtDate(S.wb.date,{weekday:'short',day:'numeric',month:'short'}))}</button>`:`<button class="btn primary block" type="button" data-act="wbUse">${S.wb.picked?`${tr('Add to')} ${esc(fmtDate(S.wb.date,{weekday:'long',day:'numeric',month:'long'}))}`:tr('Next: choose the day')}</button>${S.readonly?'':`<button class="btn block" type="button" data-act="wbSave">${tr(saved?'Save changes to my rides':'Save to my rides')}</button>`}`}</div>`);
 }
 function mySessionsHTML(d){const L=S.profile?.mySessions||[];
-  return `<div class="wbmine"><button class="btn block" type="button" data-act="wbOpen" data-d="${esc(d)}">${tr('Build your own from blocks')}</button>
+  return `<div class="wbmine">${cfGo(`data-act="wbOpen" data-d="${esc(d)}"`,tr('Build your own'),tr('Warm-up, reps, recoveries and cool-down'),'wbbig')}
    ${L.length?`<p class="lbl" style="margin-top:12px">${tr('My rides')}</p><div class="chips">${L.map(m=>`<span class="wbmrow"><button type="button" class="chipc" data-act="wbMine" data-id="${esc(m.id)}">${esc(m.name)}</button><button type="button" class="wbdel" data-act="wbForget" data-id="${esc(m.id)}" aria-label="${tr('Remove')} ${esc(m.name)}">×</button></span>`).join('')}</div>`:''}</div>`}
 Object.assign(ACT,{
   wbTgt:el=>{S.wb.tt=el.dataset.v;$('#wbTT').innerHTML=wbTTHTML();wbRefresh()},
@@ -17260,8 +17304,8 @@ function openAddRun(date){if(medHold())return;
     <div class="kdays" role="group" aria-label="${tr('Which day?')}">${Array.from({length:7},(_,i)=>addDays(a,i)).map(x=>`<button type="button" data-act="addRun" data-d="${x}" aria-pressed="${x===d}" aria-label="${esc(fmtDate(x,{weekday:'long',day:'numeric',month:'long'}))}">${tr(DOWS[dowIdx(x)])}<b>${pd(x).getDate()}</b></button>`).join('')}</div>
     ${P&&(d<P[0]||d>P[1])?UI.m(d<P[0]?`${tr('Your plan starts on')} ${esc(fmtDate(P[0],{weekday:'long',day:'numeric',month:'long'}))}. ${tr('This goes on before it.')}`:`${tr('Your plan ends on')} ${esc(fmtDate(P[1],{weekday:'long',day:'numeric',month:'long'}))}. ${tr('This goes on after it.')}`):/deload|taper|race/i.test(libPhase(d)||'')?UI.m(tr('This is a lighter week, so keep any hard ride short.')):''}
     ${swapOf()?'':(q=>q.length?UI.m(`<b>${q.map(x=>esc(String(x.title||'').split(' · ')[0])).join(', ')}</b> ${tr(q.some(x=>sesMark(x)==='done')?'is already done':'is already planned')} ${d===t?tr('today'):`${tr('on')} ${esc(fmtDate(d,{weekday:'long'}))}`}. ${tr('Anything you add goes on as well.')}`):'')(sessionsOn(d).filter(x=>x.type!=='rest'))}
-    ${d===t?`<p class="m">${tr('Already done it?')} <button type="button" class="linkbtn" data-act="logExtra">${tr('Log it instead')}</button></p>`:''}</section>
-   ${mySessionsHTML(d)}${rideTilesHTML(d)}`)}
+    </section>
+   ${rideTilesHTML(d)}<h3 class="sect sx2">${tr('Your own')}</h3><div class="cfl own">${mySessionsHTML(d)}${logRow(d)}</div>`)}
 /* ---------- the plan before you start it ---------- */
 function previewHTML(plan,cfg){
   if(!cfg||cfg.sport!=='ride')return previewHTML_P(plan,cfg);
@@ -17341,7 +17385,7 @@ function rTile(k,d,tag,home){const h=home?' data-home="1"':'';if(RTX[k]){const [
 /* what suits the day: easy next to a hard or long day and in lighter weeks, otherwise what this phase is for */
 function rBest(d){try{if([-1,0,1].some(k=>sessionsOn(addDays(d,k)).some(x=>isRide(x)&&x.status!=='skipped'&&(x.long||rideZoneMin(x)[2]>0||rideZoneMin(x)[1]>9)))||libWeek(d))return 'endurance';const ph=String(libPhase(d)||'');return /base/i.test(ph)?'tempo':/build/i.test(ph)?'threshold':/spec|race|peak/i.test(ph)?'vo2':'endurance'}catch(e){return 'endurance'}}
 function rideTilesHTML(date){const d=date||today(),on=sessionsOn(d).filter(x=>isRide(x)&&!['skipped','rest','replaced'].includes(x.status))[0]||S.reviews.find(q=>q.date===d&&q.type==='ride'),b=on?'':rBest(d),tag=d===today()?tr('Best for today'):`${tr('Best for')} ${fmtDate(d,{weekday:'long'})}`;
-  return (b?rTile(b,date,tag):'')+RTG.map(([h,sub,ks])=>{const L=ks.filter(k=>k!==b).map(k=>rTile(k,date)).filter(Boolean);return L.length?`<h3 class="sect sx2">${tr(h)}</h3><div class="txs">${L.join('')}</div>`:''}).join('')}
+  return (b?rTile(b,date,tag):'')+RTG.map(([h,sub,ks])=>{const L=ks.filter(k=>k!==b).map(k=>rTile(k,date)).filter(Boolean);return L.length?`<h3 class="sect sx2">${tr(h)}</h3><div class="txs txl">${L.join('')}</div>`:''}).join('')}
 function homeTileList(d){const own=homeTileList_P(d);return RTG.flatMap(g=>g[2]).map(k=>rTile(k,d,'',true)).join('')+own.slice(own.indexOf('<button class="tx tx-own"'))}
 
 /* riding time for the week, one format everywhere. Strength is shown beside it, never added to it */
