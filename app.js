@@ -13723,15 +13723,16 @@ function classifyDay(date){
   const ses=sessionsOn(date).filter(s=>s.type!=='rest'&&effStatus(s)!=='rest');
   const extra=S.reviews.filter(r=>!r.sessionId&&r.date===date&&r.completion!=='rest'&&r.type!=='rest');
   const items=[];
+  /* something from the watch that isn't matched to the plan yet is the same session, not a second one */
+  const pend=extra.slice(),same=(s,x)=>isGymS(s)?isGymS(x):wrIs(s)&&wrIs(x),twin=s=>{const i=pend.findIndex(x=>x.durationSec&&same(s,x));return i<0?null:pend.splice(i,1)[0]};
   const doneHard=r=>!isGymS(r)&&fuelHard(r);
   const planMin=s=>+s.durationMin||(+s.distanceKm||0)*(s.type==='ride'?2.4:6);
-  for(const s of ses){const rv=reviewFor(s.id);
+  for(const s of ses){const rv=reviewFor(s.id)||twin(s);
     if(rv&&rv.durationSec)items.push({src:'done',type:s.type,label:TYPE_LABEL[s.type],mins:rv.durationSec/60,km:+rv.distanceKm||0,hard:fuelHard(s)});
     else if(date<t&&!doneish(effStatus(s)))continue;
     else items.push({src:'plan',type:s.type,label:TYPE_LABEL[s.type],mins:planMin(s),km:+s.distanceKm||0,hard:fuelHard(s)})}
-  for(const r of extra)items.push({src:'done',type:r.type,label:TYPE_LABEL[r.type]||'Session',mins:(r.durationSec||0)/60,km:+r.distanceKm||0,hard:doneHard(r)});
-  const dw=dowIdx(date);
-  if(date>=t&&!extra.length&&L.H[dw]&&!items.some(x=>isRun(x.type)))items.push({src:'habit',type:'run',label:'Run',mins:L.H[dw],km:0,hard:false});
+  for(const r of pend)items.push({src:'done',type:r.type,label:TYPE_LABEL[r.type]||'Session',mins:(r.durationSec||0)/60,km:+r.distanceKm||0,hard:doneHard(r)});
+  /* only what is planned or done counts. A run you often add yourself is not counted until you do it */
   let auto='low',why='Rest day';const mins=Math.round(items.reduce((a,x)=>a+x.mins,0)),hardM=Math.round(items.reduce((a,x)=>a+(x.hard?x.mins:0),0));
   if(items.length){
     auto=carbLevel(mins,hardM);const done=items.every(x=>x.src==='done');why=`${items.map(x=>x.label).join(' + ')}, ${mins} min${items.length>1?' in total':''}${hardM?', with hard work in it':''}`;
@@ -13907,8 +13908,15 @@ function cmpEntry(r){if(S.readonly||!CMP_LIVE&&!CMP_TRY)return '';let L=[];try{L
    Every food is rounded to whole grams first and every total adds those up, so the page always adds up. A figure nobody knows is null, never 0. */
 const FD_M=[['breakfast','Breakfast'],['lunch','Lunch'],['snacks','Snacks'],['dinner','Dinner']],fdMN=k=>tr((FD_M.find(x=>x[0]===k)||['',''])[1]);
 let fdIdx=null,fdWait=null;
-/* the food log isn't live. Turning this on also needs its own Yes or No question for adults (separate from health data), and the terms, privacy notices and data protection assessment updated first */
-let FOOD_LIVE=false;
+/* The food log is for adults who say yes to its own question. Nothing is saved before a yes, and no keeps it off.
+   The answer is kept with the date and the version of the words that were shown */
+let FOOD_LIVE=true;
+const FD_ASKV=1,fdAsk=()=>fdP().ask||null,fdOn=()=>FOOD_LIVE&&!under18()&&ageKnown()&&healthOn()&&(fdAsk()||{}).a==='yes';
+async function fdAnswer(a){const n=Object.assign(clone(S.profile||{}),{food:Object.assign(fdP(),{ask:{a,at:new Date().toISOString(),v:FD_ASKV}}),updatedAt:new Date().toISOString()});try{await save(S.refs.profile,n);S.profile=n;return true}catch(e){toast(errMsg(e),true);return false}}
+const fdDays=()=>Object.keys(S.nutrition).filter(d=>((S.nutrition[d]||{}).food||[]).length);
+/* the choice, in Settings: the same two buttons, and a way to delete what has been logged */
+function fdSetHTML(){if(!FOOD_LIVE||under18())return '';const a=(fdAsk()||{}).a,n=fdDays().length;return `<section class="kc fdset"><div class="kch"><h3>${tr('Food log')}</h3></div><p>${tr('Save the food and drink I add, to show my carbs and protein for the day.')}</p>${ageKnown()?`<div class="tw n2" role="group" aria-label="${esc(tr('Food log'))}">${[['yes','Yes'],['no','No']].map(([k,l])=>`<button type="button" class="btn${a===k?' on':''}" aria-pressed="${a===k}" data-act="fdSet" data-v="${k}">${tr(l)}</button>`).join('')}</div>`:`<p class="mut">${tr('Add your date of birth first. The food log is for adults.')}</p>`}${n?`<button type="button" class="btn" style="align-self:flex-start" data-act="fdWipe">${tr('Delete my food log')}</button><p class="mut">${n} ${tr(n===1?'day logged':'days logged')}</p>`:''}</section>`}
+async function fdWipe(){if(!(await confirmBox(tr('Delete every food you’ve logged? This can’t be undone.'),tr('Delete'),'danger')))return;for(const d of fdDays()){const c=S.nutrition[d];if(!(await setNDay(d,{food:[],typed:null,log:c.typed||null})))return}await fdPSave({fav:[],own:[]});toast(tr('Food log deleted'));render()}
 function fdLoad(){if(fdIdx)return Promise.resolve(true);if(fdWait)return fdWait;return fdWait=new Promise(res=>{const go=()=>{fdIdx=new Map();let o=0;for(const x of FOOD_DB)fdIdx.set(x[0],{o:o++,id:x[0],n:x[1],k:x[2],c:x[3],p:x[4],f:x[5],d:x[6]||0,por:x[7]||[],s:(x[1].toLowerCase()+' '+(x[8]||'')),top:!!x[7]});res(true)};if(typeof FOOD_DB!=='undefined')return go();const s=document.createElement('script');s.src='/food.js';s.onload=go;s.onerror=()=>{s.remove();fdWait=null;res(false)};document.head.append(s)})}
 const fdP=()=>Object.assign({fav:[],own:[],hideK:false},(S.profile&&S.profile.food)||{});
 async function fdPSave(patch){const n=Object.assign(clone(S.profile),{food:Object.assign(fdP(),patch),updatedAt:new Date().toISOString()});S.profile=n;try{await save(S.refs.profile,n)}catch(e){toast(errMsg(e),true)}}
@@ -13929,29 +13937,34 @@ const FD_FIND='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true
 const fdB=(k,l,c,d)=>`<button type="button" class="${c||''}" data-act="fd" data-k="${k}"${d?' '+d:''}>${l}</button>`;
 const fdBack=l=>`<div class="bar">${fdB('back','← '+tr(l),'btn sm ghost')}</div>`;
 const fdWhere=()=>`<details class="fdw"><summary>${tr('Where the figures come from')}</summary><p>${tr('McCance and Widdowson’s Composition of Foods Integrated Dataset 2021, © Crown copyright. Contains public sector information licensed under the Open Government Licence v3.0.')}</p><p>${tr('Plate, bowl and glass sizes are our own estimates. Weigh your food if you want a closer figure. Carbs can be a little higher here than on a packet, because they’re measured in a different way.')}</p><p><b>${tr('Worried about food or eating? Talk to your GP.')}</b></p></details>`;
-function openFood(d,back){if(!FOOD_LIVE||under18()){location.hash='#fuel';return}S.fd={d:d||S.fuelDate||today(),pg:healthOn()?'day':'no',y:{}};fdLoad().then(ok=>{if(S.fd)S.fd.bad=!ok;if(S.sheetKind==='food'&&['add','amt'].includes((S.fd||{}).pg))fdDraw(true)});fdDraw()}
+function openFood(d,back){if(!FOOD_LIVE||under18()){location.hash='#fuel';return}S.fd={d:d||S.fuelDate||today(),pg:!ageKnown()?'age':!healthOn()?'no':fdOn()?'day':'ask',y:{}};if(S.fd.pg==='day')fdLoad().then(ok=>{if(S.fd)S.fd.bad=!ok;if(S.sheetKind==='food'&&['add','amt'].includes((S.fd||{}).pg))fdDraw(true)});fdDraw()}
 function fdDraw(keep){const G=S.fd;if(!G)return;S.sheetKind='food';S.sheetCtx=null;const a=document.activeElement,foc=keep&&a&&a.id&&a.closest('#sheet')?[a.id,a.selectionStart]:null;
-  showSheet({day:fdDay,meal:fdMeal,add:fdAdd,amt:fdAmount,own:fdOwnPg,no:fdNo}[G.pg](G),keep);if(foc){const e=document.getElementById(foc[0]);if(e){e.focus({preventScroll:true});try{e.setSelectionRange(foc[1],foc[1])}catch(z){}}}}
+  showSheet({day:fdDay,meal:fdMeal,add:fdAdd,amt:fdAmount,own:fdOwnPg,no:fdNo,ask:fdAskPg,age:fdAgePg}[G.pg](G),keep);if(foc){const e=document.getElementById(foc[0]);if(e){e.focus({preventScroll:true});try{e.setSelectionRange(foc[1],foc[1])}catch(z){}}}}
 function fdGo(pg,o){const G=S.fd;G.y[G.pg]=$('#sheetin').scrollTop;Object.assign(G,o||{},{pg});fdDraw()}
 function fdTo(pg,o){const G=S.fd;Object.assign(G,o||{},{pg});fdDraw();$('#sheetin').scrollTop=G.y[pg]||0}
+function fdAskPg(){return `${fdBack('Fuelling')}<div class="fd"><h1>${tr('Turn on your food log?')}</h1><section class="fc"><p>${tr('It saves the food and drink you add, to show your carbs and protein for the day.')}</p><p>${tr('What you eat can say something about your health, so it’s your choice. The rest of the app works the same either way.')}</p><p>${tr('Coaches can’t see it, and it isn’t sent to the assistant. You can change your mind in Settings, under Nutrition.')}</p><p><a href="/privacy.html" target="_blank" rel="noopener">${tr('Read the privacy notice')}</a></p></section><div class="tw n2">${fdB('yes',tr('Yes'),'btn')}${fdB('nope',tr('No'),'btn')}</div><p class="fmut">${tr('Worried about food or eating? Talk to your GP.')}</p></div>`}
+function fdAgePg(){return `${fdBack('Fuelling')}<div class="fd"><h1>${tr('Food log')}</h1><section class="fc"><p>${tr('Add your date of birth first. The food log is for adults.')}</p></section>${fdB('dob',`${tr('Add my date of birth')}${GL_IC.go}`,'fln')}</div>`}
 function fdNo(){return `${fdBack('Fuelling')}<div class="fd"><h1>${tr('Your day')}</h1><section class="fc"><h3>${tr('Your food is health data')}</h3><p>${tr('You haven’t said yes to saving health data, so the food log is off. You can still use the meal ideas.')}</p></section>${fdB('health',`${tr('Change my health data choice')}${GL_IC.go}`,'fln')}</div>`}
-const fdBar=(l,v,un,T,sm)=>{const mx=T[1]*1.22,W=Math.min(100,v/mx*100);return `<div class="fdt${sm?' sm':''}"><div class="l">${tr(l)}</div><div class="b"><b>${un?`<em>${tr('At least')}</em>`:''}${v.toLocaleString('en-GB')}<i>g</i></b><span><small>${tr('Target')}</small>${T[0]}–${T[1]} g</span></div><div class="br" role="img" aria-label="${esc(`${tr(l)}: ${un?tr('at least')+' ':''}${v} g. ${tr('Target')} ${T[0]}–${T[1]} g`)}">${v?`<i style="width:${W}%"></i>`:''}<u style="left:${T[0]/mx*100}%;width:${(T[1]-T[0])/mx*100}%"></u></div></div>`};
+const fdBar=(l,v,un,T,sm)=>{if(!T)return `<div class="fdt${sm?' sm':''}"><div class="l">${tr(l)}</div><div class="b"><b>${un?`<em>${tr('At least')}</em>`:''}${v.toLocaleString('en-GB')}<i>g</i></b></div></div>`;const mx=T[1]*1.22,W=Math.min(100,v/mx*100);return `<div class="fdt${sm?' sm':''}"><div class="l">${tr(l)}</div><div class="b"><b>${un?`<em>${tr('At least')}</em>`:''}${v.toLocaleString('en-GB')}<i>g</i></b><span><small>${tr('Target')}</small>${T[0]}–${T[1]} g</span></div><div class="br" role="img" aria-label="${esc(`${tr(l)}: ${un?tr('at least')+' ':''}${v} g. ${tr('Target')} ${T[0]}–${T[1]} g`)}">${v?`<i style="width:${W}%"></i>`:''}<u style="left:${T[0]/mx*100}%;width:${(T[1]-T[0])/mx*100}%"></u></div></div>`};
 const fdList=a=>a.length<3?a.join(` ${tr('and')} `):`${a.slice(0,2).join(', ')} ${tr('and')} ${a.length-2} ${tr('more')}`;
-function fdDay(G){const d=G.d,L=fdItems(d),s=fdSum(L),day=classifyDay(d),t=targets(day.cls),ms=mainSession(d),hk=fdP().hideK,old=(S.nutrition[d]||{}).typed||((S.nutrition[d]||{}).log&&!(S.nutrition[d].log.src)?S.nutrition[d].log:null);
+function fdDay(G){const d=G.d,L=fdItems(d),s=fdSum(L),day=classifyDay(d),t=hasKg()?targets(day.cls):{carb:null,pro:null},ms=mainSession(d),hk=fdP().hideK,old=(S.nutrition[d]||{}).typed||((S.nutrition[d]||{}).log&&!(S.nutrition[d].log.src)?S.nutrition[d].log:null);
   const oldT=old?[old.carbs!=null?`${old.carbs} g ${tr('carbs')}`:'',old.protein!=null?`${old.protein} g ${tr('protein')}`:'',old.fluidL!=null?`${old.fluidL} L`:''].filter(Boolean).join(', '):'';
   const mx=Math.max(40,...L.map(x=>fdVal(x,'c')||0));
   return `${fdBack('Fuelling')}<div class="fd"><h1>${tr('Your day')}</h1>
    <div class="fdd">${fdB('prev',GL_IC.go,'rv',`aria-label="${esc(tr('Previous day'))}"`)}<p><b>${esc(fmtDate(d,{weekday:'long',day:'numeric',month:'long'}))}</b><span>${tr(CLS[day.cls].label+' day')}${ms?`, ${esc(kindLabel(ms).toLowerCase())}${ms.durationMin?`, ${ms.durationMin<120?ms.durationMin+" min":Math.floor(ms.durationMin/60)+" h"+(ms.durationMin%60?" "+ms.durationMin%60+" min":"")}`:''}`:`, ${tr('rest')}`}</span></p>${fdB('next',GL_IC.go,'',`aria-label="${esc(tr('Next day'))}"${d>=today()?' disabled':''}`)}</div>
-   ${L.length?`<section class="fte">${fdBar('Carbs',s.c,s.un.c.length,t.carb)}${fdBar('Protein',s.p,s.un.p.length,t.pro,1)}${s.un.c.length?`<p>${tr('Carbs not known, so not in your total')}: ${esc(fdList(s.un.c))}.</p>`:''}${s.un.p.length&&s.un.p.join()!==s.un.c.join()?`<p>${tr('Protein not known, so not in your total')}: ${esc(fdList(s.un.p))}.</p>`:''}</section>
-   <div class="fsl">${hk?'':`<span>${s.un.k.length?tr('At least')+' ':''}<b>${s.k.toLocaleString('en-GB')}</b> kcal</span>`}<span>${tr('Fat')} <b>${s.un.f.length?tr('at least')+' ':''}${s.f} g</b></span><span>${tr('Drinks')} <b>${fmtKm(Math.round(s.ml/100)/10)} L</b></span>${fdB('kcal',tr(hk?'Show calories':'Hide calories'),'',`aria-pressed="${hk}"`)}</div>`
-   :`<section class="fte"><h3>${tr('Nothing added yet')}</h3><div class="t2"><span>${tr('Carbs target')}<b>${t.carb.join('–')}<i>g</i></b></span><span>${tr('Protein target')}<b>${t.pro.join('–')}<i>g</i></b></span></div></section>`}
+   ${L.length?`<section class="fte">${fdBar('Carbs',s.c,s.un.c.length,t.carb)}${fdBar('Protein',s.p,s.un.p.length,t.pro,1)}${fdBar('Fat',s.f,s.un.f.length,null,1)}${s.un.c.length?`<p>${tr('Carbs not known, so not in your total')}: ${esc(fdList(s.un.c))}.</p>`:''}${s.un.p.length&&s.un.p.join()!==s.un.c.join()?`<p>${tr('Protein not known, so not in your total')}: ${esc(fdList(s.un.p))}.</p>`:''}${s.un.f.length&&s.un.f.join()!==s.un.c.join()?`<p>${tr('Fat not known, so not in your total')}: ${esc(fdList(s.un.f))}.</p>`:''}</section>
+   <div class="fsl">${hk?'':`<span>${s.un.k.length?tr('At least')+' ':''}<b>${s.k.toLocaleString('en-GB')}</b> kcal</span>`}<span>${tr('Drinks')} <b>${fmtKm(Math.round(s.ml/100)/10)} L</b></span>${fdB('kcal',tr(hk?'Show calories':'Hide calories'),'',`aria-pressed="${hk}"`)}</div>`
+   :`<section class="fte"><h3>${tr('Nothing added yet')}</h3>${!t.carb?'':`<div class="t2"><span>${tr('Carbs target')}<b>${t.carb.join('–')}<i>g</i></b></span><span>${tr('Protein target')}<b>${t.pro.join('–')}<i>g</i></b></span></div>`}</section>`}
+   ${hasKg()?'':`<p class="fmut">${tr('Add your weight on the Fuelling page to see your targets.')}</p>`}
    ${oldT?`<p class="fold">${tr('You typed this in earlier')}: ${oldT}.</p>`:''}
-   <div class="ftl">${FD_M.map(([k,l])=>{const I=L.filter(x=>x.m===k),q=fdSum(I);return fdB('meal',`<span class="h">${tr(l)}${GL_IC.go}</span>${I.length?`<span class="n">${q.un.c.length?`<em>${tr('At least')}</em>`:''}${q.c}<i>g ${tr('carbs')}</i></span><span class="bs" aria-hidden="true">${I.slice(0,8).map(x=>`<u style="height:${Math.max(3,Math.round((fdVal(x,'c')||0)/mx*40))}px"></u>`).join('')}</span>`:`<span class="ad">+ ${tr('Add food')}</span>`}`,'ft'+(I.length?'':' e'),`data-v="${k}"`)}).join('')}</div>${fdWhere()}</div>`}
+   <div class="ftl">${FD_M.map(([k,l])=>{const I=L.filter(x=>x.m===k),q=fdSum(I);return fdB('meal',`<span class="h">${tr(l)}${GL_IC.go}</span>${I.length?`<span class="n">${q.un.c.length?`<em>${tr('At least')}</em>`:''}${q.c}<i>g ${tr('carbs')}</i></span>${fdPF(q)}<span class="bs" aria-hidden="true">${I.slice(0,8).map(x=>`<u style="height:${Math.max(3,Math.round((fdVal(x,'c')||0)/mx*40))}px"></u>`).join('')}</span>`:`<span class="ad">+ ${tr('Add food')}</span>`}`,'ft'+(I.length?'':' e'),`data-v="${k}"`)}).join('')}</div>${fdWhere()}</div>`}
+/* protein and fat, in one short line under the carbs */
+const fdPF=q=>`<span class="pf"><span>${tr('Protein')} <b>${q.un.p.length?tr('at least')+' ':''}${q.p} g</b></span><span>${tr('Fat')} <b>${q.un.f.length?tr('at least')+' ':''}${q.f} g</b></span></span>`;
 const fdY=G=>fdItems(addDays(G.d,-1)).filter(x=>x.m===G.meal);
 const fdSame=G=>{const Y=fdY(G);return Y.length?fdB('same',`<b>+ ${tr('Same '+G.meal+' as yesterday')}</b><small>${esc(Y.map(x=>x.n).join(', '))}</small>`,'fsm'):''};
 const fdC=v=>v==null?`<span class="q">${tr('Carbs not known')}</span>`:`<span class="v">${v} g</span>`;
 function fdMeal(G){const I=fdItems(G.d).filter(x=>x.m===G.meal),q=fdSum(I);
-  return `${fdBack('Your day')}<div class="fd"><h1>${fdMN(G.meal)}</h1>${I.length?`<section class="fc"><div class="fch"><b>${tr('Foods')}</b><b>${q.un.c.length?tr('At least')+' ':''}${q.c} g ${tr('carbs')}</b></div>${I.map(x=>fdB('edit',`<span class="t">${esc(x.n)}<small>${fdAmt(x)}</small></span>${fdC(fdVal(x,'c'))}${GL_IC.go}`,'fr',`data-v="${esc(x.uid)}"`)).join('')}</section>`:`<p class="fmut">${tr('Nothing added yet')}</p>`}
+  return `${fdBack('Your day')}<div class="fd"><h1>${fdMN(G.meal)}</h1>${I.length?`<section class="fc"><div class="fch"><b>${tr('Foods')}</b><b>${q.un.c.length?tr('At least')+' ':''}${q.c} g ${tr('carbs')}</b></div>${fdPF(q)}${I.map(x=>fdB('edit',`<span class="t">${esc(x.n)}<small>${fdAmt(x)}</small></span>${fdC(fdVal(x,'c'))}${GL_IC.go}`,'fr',`data-v="${esc(x.uid)}"`)).join('')}</section>`:`<p class="fmut">${tr('Nothing added yet')}</p>`}
    ${fdB('add','+ '+tr('Add food'),'btn primary block')}${fdSame(G)}</div>`}
 /* the food itself before dishes that only contain it: "White pasta" before "Pasta with meat" */
 const fdNoun=(n,w)=>{const h=n.split(',')[0],s=w.replace(/s$/,'');return (h.endsWith(w)||h.endsWith(s)||h.endsWith(s+'s')||h.endsWith(s+'es')?0:h.startsWith(s)?3:new RegExp('\\b'+s.replace(/%/g,'')).test(n)?4:8)+(/\b(with|and|in|made)\b/.test(h)?14:0)};
@@ -13995,6 +14008,9 @@ function fdAct(el){const G=S.fd,k=el.dataset.k,v=el.dataset.v;if(!G)return;const
   if(k==='back'){if(G.pg==='meal')return fdTo('day');if(G.pg==='add')return fdItems(G.d).some(x=>x.m===G.meal)?fdTo('meal'):fdTo('day');if(G.pg==='amt')return fdTo(G.uid?'meal':'add');if(G.pg==='own')return fdTo('add');S.fd=null;return closeSheet()}
   if(k==='prev'||k==='next'){const d=addDays(G.d,k==='prev'?-1:1);if(d>today())return;G.d=d;S.fuelDate=d;return fdDraw(true)}
   if(k==='kcal'){fdPSave({hideK:!fdP().hideK});return fdDraw(true)}
+  if(k==='yes'){fdAnswer('yes').then(ok=>{if(!ok||S.fd!==G)return;G.pg='day';fdLoad().then(o=>{G.bad=!o});fdDraw();render()});return}
+  if(k==='nope'){fdAnswer('no').then(ok=>{if(ok){S.fd=null;closeSheet();toast(tr('Food log is off'));render()}});return}
+  if(k==='dob'){S.fd=null;closeSheet();return ACT.personal({dataset:{}})}
   if(k==='health'){S.fd=null;closeSheet();return ACT.goSet({dataset:{v:'health'}})}
   if(k==='meal'){G.meal=v;G.q='';G.lim=0;return fdItems(G.d).some(x=>x.m===v)?fdGo('meal'):fdGo('add')}
   if(k==='add'){G.y.add=0;return fdGo('add',{q:'',lim:0})}
@@ -14018,7 +14034,7 @@ function fdAct(el){const G=S.fd,k=el.dataset.k,v=el.dataset.v;if(!G)return;const
 document.addEventListener('input',e=>{const t=e.target,G=S.fd;if(!G||S.sheetKind!=='food')return;if(t.id==='fdq'){G.q=t.value;G.lim=0;const r=$('#fdres');if(r)r.innerHTML=fdRes(G)}else if(t.id==='fdg'){G.gt=t.value;const f=$('#fdfig');if(f)f.innerHTML=fdFigs(G)}else if(t.dataset&&t.dataset.fo)G.o[t.dataset.fo]=t.value});
 /* under 18: no grams, no calories, no target. What to eat and when, in plain words */
 function vFuelU18(){const d=today(),day=classifyDay(d),ms=mainSession(d),R=isTarmo()?'ride':'run',P=dayPlan(d),nm=ms?esc(kindLabel(ms).toLowerCase()):'';
-  const say=['high','vhigh'].includes(day.cls)?`${ms?tr(nm==='intervals'||!nm?'Today’s training uses a lot of energy.':`Today’s ${nm} uses a lot of energy.`)+' ':''}${tr('Eat a bit more than usual today.')}`:day.cls==='moderate'?tr('Eat your normal meals, and have a snack before you train.'):tr('Eat your normal meals today.');
+  const say=['high','vhigh'].includes(day.cls)?`${ms?tr(nm==='intervals'||!nm?'Today’s training uses a lot of energy.':`Today’s ${nm} uses a lot of energy.`)+' ':''}${tr('Eat a bit more today.')}`:day.cls==='moderate'?tr('Eat your normal meals, and have a snack before you train.'):tr('Eat your normal meals today.');
   const opt=k=>mealOptions(k).slice(0,3).map(m=>m.name.replace(/^Small bowl/,'a small bowl')),low=a=>{const L=a.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x);return L.length<2?L.join(''):L.slice(0,-1).join(', ')+', '+tr('or')+' '+L[L.length-1]};
   return `<div class="stack fd u18"><button class="btn sm ghost" data-back style="align-self:flex-start" data-act="profGo" data-r="profile" data-h="">← ${tr('You')}</button><h1>${tr('Fuelling')}</h1><section class="fte"><span>${tr('Today')}</span><h2>${tr(CLS[day.cls].label+' day')}</h2><p>${say}</p></section>
    ${ms&&(isRun(ms.type)||ms.type==='ride')?`<section class="fc"><h3>${tr('Before you '+R)}</h3><p>${esc(low(opt('pre')))}</p></section><section class="fc"><h3>${tr('Afterwards')}</h3><p>${esc(low(opt('post')))}</p></section>`:''}
@@ -14026,7 +14042,7 @@ function vFuelU18(){const d=today(),day=classifyDay(d),ms=mainSession(d),R=isTar
    <section class="fc"><h3>${tr('Good habits')}</h3><ul><li>${tr('Have breakfast, lunch and dinner every day.')}</li><li>${tr('Take a drink with you and drink when you’re thirsty.')}</li><li>${tr('Worried about food or eating? Talk to an adult you trust or your GP.')}</li></ul></section>
    <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true">›</span></button></div>`}
 /* the way in, on the Fuelling page */
-function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=targets(classifyDay(d).cls),on=healthOn();return `<button type="button" class="fte fent" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Your day')}${GL_IC.go}</span>${on&&L.length?`<b>${s.un.c.length?`<em>${tr('At least')}</em>`:''}${s.c}<i>${tr('of')} ${t.carb.join('–')} g ${tr('carbs')}</i></b>`:`<span class="s">${tr('Add what you eat and drink')}</span>`}</button>`}
+function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg()?targets(classifyDay(d).cls):null,on=fdOn();return `<button type="button" class="fte fent" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Food log')}${GL_IC.go}</span>${on&&L.length?`<b>${s.un.c.length?`<em>${tr('At least')}</em>`:''}${s.c}<i>${t?`${tr('of')} ${t.carb.join('–')} `:''}g ${tr('carbs')}</i></b>${fdPF(s)}`:`<span class="s">${tr(on?'Add what you eat and drink':'Turn it on to add what you eat and drink')}</span>`}</button>`}
 
 /* ---------- fuel page ---------- */
 /* a low day can still have a short, hard session in it */
@@ -14075,11 +14091,11 @@ function vFuel(){
   return `<div class="stack">
    <h1>${tr('Fuelling')}</h1>
    ${strip}
-   <p class="fday"><strong>${CLS[day.cls].label} day</strong>${ms?` <span class="mut">·</span> <i class="ksq" style="--sc:${sessionColour(ms)}"></i><span class="mut">${esc(kindLabel(ms).toLowerCase())}${ms.durationMin?`, ${ms.durationMin} min`:''}</span>`:` <span class="mut">· ${tr('rest')}</span>`}</p>
+   <p class="fday"><strong>${CLS[day.cls].label} day</strong>${ms?` <span class="mut">·</span> <i class="ksq" style="--sc:${sessionColour(ms)}"></i><span class="mut">${day.items.length>1?`${esc(day.items.map(x=>tr(x.label)).join(' + ').toLowerCase())}, ${wrHM(day.mins)} ${tr('in total')}`:`${esc(kindLabel(ms).toLowerCase())}${day.mins?`, ${wrHM(day.mins)}`:''}`}</span>`:` <span class="mut">· ${tr('rest')}</span>`}</p>
    <div class="keynums"><div class="kr k2"><div><p class="lbl">${tr('Carbohydrate')}</p><div class="num">${hasKg()?`${plan.t.carb[0]}–${plan.t.carb[1]}`:`${plan.t.gkg[0]} ${tr('to')} ${plan.t.gkg[1]}`}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div><div><p class="lbl">${tr('Protein')}</p><div class="num">${hasKg()?`${plan.t.pro[0]}–${plan.t.pro[1]}`:PKG.replace('to',tr('to'))}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div></div></div></div>
    ${addKgHTML()}
    ${fuelTip(day)}
-   <p class="small mut">${tr('These are a guide. If you only train a few days a week, aim for the lower end. If you have diabetes or another condition that affects what you eat, follow your care team’s advice.')}</p>
+   <p class="small mut fguide">${tr('These are a guide. If you only train a few days a week, aim for the lower end. If you have diabetes or another condition that affects what you eat, follow your care team’s advice.')}</p>
    ${fdCard(d)}
    <div class="fsteps">${step(1,'b','Before',B.before)}${step(2,'d','During',B.during)}${step(3,'a','After',B.after)}${step(4,'h','Fluids',B.hyd)}</div>
    ${det('fHow',tr('How we set your target'),carbHowHTML(day.cls))}
@@ -14090,7 +14106,7 @@ function vFuel(){
    <div class="morelist">${!hasKg()?'':mrow('fMeals',tr('Example meal plan'),`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
     <p class="small mut">Training time: ${esc(NP().trainingTime)}. Values are estimates and vary with brand, recipe and portion size. Swap anything; nothing here is compulsory.</p>
     <div class="grid g2 mealgrid">${plan.slots.map(slot).join('')}</div></div>`,false,`≈ ${plan.carb} g ${tr('carbs')} · ${plan.pro} g ${tr('protein')}`,'meal')}
-   ${FOOD_LIVE?'':fuelLogRow(log)}
+   ${fdOn()?'':fuelLogRow(log)}
    ${mrow('fPat',tr('Patterns from your logs'),`   <div class="section"><div class="hd"><h3>Patterns</h3><span class="small mut">Last 14 days</span></div>
     ${anyLog?`<div class="panel"><div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>Logged carbohydrate (g)</span>${hasKg()?'<span><i style="background:#4a4a4a"></i>Guidance range</span>':''}</div><div class="chart" data-chart="fcarb"></div></div>`:''}
     ${pats.length?`<div class="panel prose" style="max-width:none"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${pats.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><p class="small mut">Possible patterns from limited data, not a diagnosis. Make small changes and see how training responds.</p></div>`
@@ -14154,7 +14170,8 @@ function hydrationSummary(h){
     :`Estimated sweat loss ≈ ${e.sweatL.toFixed(2)} L (estimate). Body mass change ${e.lossKg.toFixed(2)} kg${e.rehyd?`; a practical rehydration guide is about ${e.rehyd[0]}–${e.rehyd[1]} L over the next few hours, with food`:''}.`}
   return `<div class="prose"><p class="lbl">Hydration</p>${bits?`<p class="small">${esc(bits)}</p>`:''}${est?`<p class="small">${esc(est)}</p>`:''}</div>`;
 }
-function nutritionSettingsHTML(){
+function nutritionSettingsHTML(){return fdSetHTML()+nutPrefsHTML()}
+function nutPrefsHTML(){
   const P=NP();
   const opt=(v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`;
   return `<div class="section"><div class="hd"><h3>Nutrition preferences</h3></div>
@@ -14875,7 +14892,7 @@ function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;dele
 /* ================= events ================= */
 const ACT={
   cmpOpen:el=>openCmp(el.dataset.id),cmpGo:el=>cmpGo(+el.dataset.v),cmpBack:()=>{const C=S.cmp;S.cmp=null;openHist(C.id);$('#sheetin').scrollTop=C.y||0},
-  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),
+  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},fdWipe:()=>fdWipe(),
   term:el=>showTerm(el),
   weekFull:el=>openWeekOverview(el&&el.dataset.m||undefined),addKg:()=>openKg(),close:()=>sheetBack(),closeSheet:()=>sheetBack(),
   detail:el=>{const y=el.dataset.keep?S.detY:null;openDetail(el.dataset.id);if(y!=null)$('#sheetin').scrollTop=y},detMore:el=>{S.detY=$('#sheetin').scrollTop;S.detMore=true;S.detFor=el.dataset.id;S.sheetKind='detail';S.sheetCtx=el.dataset.id;showSheet(moreSessHTML(sessionById(el.dataset.id)));loadAudit(el.dataset.id)},detBack:el=>{const y=S.detY||0;S.detMore=false;openDetail(el.dataset.id);$('#sheetin').scrollTop=y},moreOpen:el=>moreOpen(el.dataset.k),homeDay:el=>{S.homeDay=el.dataset.d===today()?null:el.dataset.d;render();scrollTo(0,0)},
