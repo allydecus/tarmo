@@ -3619,6 +3619,7 @@ function perList(k,off,first){const L=[],sd=o=>fmtDate(o,{day:'numeric',month:'s
 function monthsHTML(Y){const t=today(),V=Array.from({length:12},(_,m)=>{const a=`${Y}-${String(m+1).padStart(2,'0')}-01`;return {a,n:a>t?null:activeDays(a,isoD(new Date(Y,m+1,0,12))).size}}),mx=Math.max(1,...V.map(x=>x.n||0));
   return `<div class="kyr">${V.map(({a,n})=>{const f=(n||0)/mx,l=esc(fmtDate(a,{month:'narrow'})),b=`<b style="background:color-mix(in srgb,var(--fg) ${Math.round(f*85)}%,var(--surf));color:${f>.45?'var(--bg)':'var(--fg)'}">${n==null?'':n}</b>${l}`;return n?`<button type="button" data-act="perMonth" data-m="${a}" aria-label="${esc(`${fmtDate(a,{month:'long'})}: ${n} ${tr(n===1?'day':'days')}`)}">${b}</button>`:`<div>${b}</div>`}).join('')}</div>${UI.m(tr('Days you trained each month. Tap a month to see its days.'))}`}
 function perMonth(el){const a=el.dataset.m,t=today();S.perK='m';S.perOff=(+a.slice(0,4)-+t.slice(0,4))*12+(+a.slice(5,7)-+t.slice(5,7));S.anTab='log';try{sessionStorage.setItem('tarmo-antab','log')}catch(e){}if(route()!=='analytics')location.hash='#analytics';else render();scrollTo(0,0)}
+const kcalDay=d=>{const L=S.reviews.filter(r=>r.date===d&&r.completion!=='rest'&&r.type!=='rest'&&doneish(r.completion||'done'));return `<p class="xbh"><b>${esc(fmtDate(d,{weekday:'long',day:'numeric',month:'long'}))}</b></p>${L.map(r=>xbRow(r)).join('')||`<p class="mut xbn">${tr('Nothing logged.')}</p>`}`};
 function periodHTML(){
   const k=['w','m','y'].includes(S.perK)?S.perK:'m', off=Math.min(0,S.perOff||0), [a,b]=perRange(k,off), t=today(), end=b<t?b:t;
   const all=rideDone(); if(!all.length&&!S.reviews.length)return '';
@@ -3636,7 +3637,7 @@ function periodHTML(){
   const ps=hasPlan()?allSessions().filter(s=>s.date>=a&&s.date<=b&&s.type!=='rest'):[], prun=ps.filter(s=>s.type==='ride'&&s.kind!=='event'&&!s.event), plMin=prun.reduce((x,s)=>x+(+s.durationMin||0),0), plKm=plMin;
   const side=chg(P.km,Q.km);
   /* the days you trained: a week or a month as a calendar, a year as twelve months */
-  const cell=d=>`<b class="${act.has(d)?'a':''}${d===t?' t':''}" title="${esc(fmtDate(d,{weekday:'short',day:'numeric',month:'short'}))}">${pd(d).getDate()}</b>`,wd=DOWS.map(d=>`<span>${esc(tr(d).slice(0,1))}</span>`).join('');
+  const cell=d=>act.has(d)?`<button type="button" class="a${d===t?' t':''}" data-act="kcalPick" data-d="${d}" aria-pressed="${S.kcalD===d}" aria-label="${esc(fmtDate(d,{weekday:'long',day:'numeric',month:'long'}))}">${pd(d).getDate()}</button>`:`<b class="${d===t?'t':''}">${pd(d).getDate()}</b>`,wd=DOWS.map(d=>`<span>${esc(tr(d).slice(0,1))}</span>`).join('');
   const dots=k==='y'?monthsHTML(+a.slice(0,4)):`<div class="kcal">${wd}${k==='m'?'<span></span>'.repeat(dowIdx(a)):''}${Array.from({length:diffDays(a,b)+1},(_,i)=>cell(addDays(a,i))).join('')}</div>${UI.key([['var(--fg)',tr('You trained, including gym and drills')],a<=t&&b>=t?['var(--acc)',tr('Today'),'out']:null]).replace('class="out" style="background:var(--acc)"','class="out" style="box-shadow:inset 0 0 0 2px var(--acc)"')}`;
   /* four tiles */
   const L=P.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);
@@ -3662,10 +3663,11 @@ function periodHTML(){
   let chart='';
   if(k!=='w'&&P.n){
     let B=[];
-    if(k==='y'){for(let m=0;m<12;m++){const x=`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,y=isoD(new Date(+a.slice(0,4),m+1,0,12));B.push({x:esc(fmtDate(x,{month:'narrow'})),tip:fmtDate(x,{month:'long'}),v:x>t?0:perStats(x,y).km,on:t>=x&&t<=y&&b>=t})}}
-    else{let w=mondayOf(a);while(w<=b&&w<=t){const y=addDays(w,6),on=t>=w&&t<=y;B.push({x:esc(on?tr('This week'):sd(w)),tip:`${sd(w)} – ${sd(y)}`,v:perStats(w,y).km,on});w=addDays(w,7)}}
-    S.charts.perkm={type:'kb',V:B,h:140};B.forEach(x=>{x.t=x.v?fmtKm(Math.round(x.v)):'';x.a=`${x.tip}: ${fmtKm(Math.round(x.v))} km`;x.c=x.on?'var(--fitl)':'var(--tbar)'});
-    chart=UI.chart(tr(k==='y'?'Kilometres each month':'Kilometres each week'),`<div class="chart" data-chart="perkm"></div>`+(B.some(x=>x.on)?UI.m(tr(k==='y'?'Amber bar: this month, not finished yet.':'Amber bar: this week, not finished yet.')):''));
+    if(k==='y'){for(let m=0;m<12;m++){const x=`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,y=isoD(new Date(+a.slice(0,4),m+1,0,12));B.push({a:x,b:y,x:esc(fmtDate(x,{month:'narrow'})),tip:fmtDate(x,{month:'long'}),v:x>t?0:perStats(x,y).km,on:t>=x&&t<=y&&b>=t})}}
+    else{let w=mondayOf(a);while(w<=b&&w<=t){const y=addDays(w,6),on=t>=w&&t<=y;B.push({a:w,b:y,x:esc(on?tr('This week'):sd(w)),tip:`${sd(w)} – ${sd(y)}`,v:perStats(w,y).km,on});w=addDays(w,7)}}
+    const mx=Math.max(1,...B.map(x=>x.v)),TT=isTarmo(),V=B.map(x=>{const Q=x.a>t?null:perStats(x.a,x.b<t?x.b:t),L=Q&&Q.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);return {id:x.a,lab:x.x,top:x.v?fmtKm(Math.round(x.v)):'',on:x.v>0,say:`${x.tip}: ${fmtKm(Math.round(x.v))} km`,cols:[[[x.v/mx*100,TT?x.on?'var(--fitl)':'var(--tbar)':'var(--fitl)',x.on&&!TT?.55:0]]],ttl:esc(k==='y'?x.tip:'')||xbWk(x.a),sub:Q&&Q.n?`${Q.n} ${tr(TT?(Q.n===1?'ride':'rides'):(Q.n===1?'run':'runs'))}${k==='y'?'':xbNow(x.a)}`:'',
+      det:()=>!Q||!Q.n?`<p class="mut xbn">${tr(x.a>t?'Still to come.':TT?'No rides logged.':'No runs logged.')}</p>`:`<div class="xbz two"><div><span>${tr('Distance')}</span><b>${fmtKm(Math.round(Q.km*10)/10)} km</b></div><div><span>${tr('Time')}</span><b>${wrHM(Q.sec/60)}</b></div>${Q.up>0?`<div><span>${tr('Elevation')}</span><b>${Math.round(Q.up).toLocaleString('en-GB')} m</b></div>`:''}</div>${L?`<p class="mut xbn">${tr(TT?'Longest ride':'Longest run')}</p>${xbRow(L)}`:''}${k==='y'?cfGo(`data-act="perMonth" data-m="${x.a}"`,`${tr('See')} ${esc(x.tip)}`,''):cfGo(`data-act="weekOv" data-m="${x.a}"`,tr('See the whole week'),'')}`}});
+    chart=UI.chart(tr(k==='y'?'Kilometres each month':'Kilometres each week'),xbHTML('perkm',V,{labs:k==='y'?12:6,a:tr(k==='y'?'Choose a month':'Choose a week')})+(B.some(x=>x.on&&x.v)?UI.m(tr(k==='y'?'Amber bar: this month, not finished yet.':'Amber bar: this week, not finished yet.')):'')+xbBox('perkm'));
   }
   /* highlights that the tiles don't already show */
   const H2=[];
@@ -3679,7 +3681,7 @@ function periodHTML(){
   const head=k==='y'?'Your year':k==='w'?'Your week':'Your month';
   return `<div class="section"><div class="hd"><h3 class="sr-only">${tr(head)}</h3><div class="ddr">${ddSel('perK',[['w',tr('Week')],['m',tr('Month')],['y',tr('Year')]],k,'Show by')}${ddSel('perOff',perList(k,off,first),off,'Which one')}</div>${P.n?(k==='w'?shIco('shareWeek',`data-a="${a}"`,'Share this week'):k==='m'?shIco('shareMonth',`data-m="${a.slice(0,7)}"`,'Share this month'):shIco('shareYear',`data-y="${a.slice(0,4)}"`,'Share this year')):''}</div>
    ${UI.card(esc(k==='y'?label:k==='w'?`${sd(a)} ${tr('to')} ${sd(b)}`:(x=>x.charAt(0).toUpperCase()+x.slice(1))(fmtDate(a,a.slice(0,4)===t.slice(0,4)?{month:'long'}:{month:'long',year:'numeric'}))),
-     `${UI.figs([[tr('Distance'),bigKm,'km',''],[tr('Riding time'),P.sec?(x=>{const m=/^(\d+) h (\d+) min$/.exec(x);return m?`${m[1]}<i>h</i> ${m[2]}`:x.replace(/ (h|min)$/,'')})(hm(P.sec)):'0',P.sec?/min$/.test(hm(P.sec))?'min':'h':'min',k==='w'&&plMin?`${tr('of')} ${fmtMin(plMin)}`:''],[tr('Active days'),act.size]],3)}${side?UI.m(esc(side)):''}${dots}${UI.fold('perMore',tr(k==='y'?'More from this year':k==='w'?'More from this week':'More from this month'),'',`${T.join('')}${H2.map(([l,v,id])=>tile(l,esc(v),id)).join('')}`)}`,{c:'percard'})}
+     `${UI.figs([[tr('Distance'),bigKm,'km',''],[tr('Riding time'),P.sec?(x=>{const m=/^(\d+) h (\d+) min$/.exec(x);return m?`${m[1]}<i>h</i> ${m[2]}`:x.replace(/ (h|min)$/,'')})(hm(P.sec)):'0',P.sec?/min$/.test(hm(P.sec))?'min':'h':'min',k==='w'&&plMin?`${tr('of')} ${fmtMin(plMin)}`:''],[tr('Active days'),act.size]],3)}${side?UI.m(esc(side)):''}${dots}${k==='y'?'':`<div id="kcalD" class="xbd lay">${S.kcalD>=a&&S.kcalD<=b?kcalDay(S.kcalD):`<p class="mut xbn">${tr('Tap a day to see what you did.')}</p>`}</div>`}${UI.fold('perMore',tr(k==='y'?'More from this year':k==='w'?'More from this week':'More from this month'),'',`${T.join('')}${H2.map(([l,v,id])=>tile(l,esc(v),id)).join('')}`)}`,{c:'percard'})}
    ${chart}</div>`;
 }
 
@@ -3815,9 +3817,9 @@ function recoveryHTML(){
   const col=x=>x>=66?'var(--ok)':x>=33?'var(--warn)':'var(--brand)', c=[0,0,0]; v.forEach(x=>{if(x.s!=null)c[x.s>=66?0:x.s>=33?1:2]++});
   const sl=v.filter(x=>x.w?.sleep!=null), asl=avg(sl.map(x=>x.w.sleep));
   return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Recovery history · 6 weeks')}</p><span class="small mut mono">${c[0]} ${tr('good')} · ${c[1]} ${tr('so-so')} · ${c[2]} ${tr('poor')}</span></div>
-    <div class="recbars" role="img" aria-label="${esc(tr('Daily recovery score from your watch'))}">${v.map(x=>`<i title="${esc(fmtDate(x.d,{day:'numeric',month:'short'}))}${x.s!=null?': '+x.s:''}" style="height:${x.s??0}%;background:${x.s!=null?col(x.s):'transparent'}"></i>`).join('')}</div>
-    <div class="row small mut" style="justify-content:space-between"><span>${esc(fmtDate(days[0],{day:'numeric',month:'short'}))}</span><span>${tr('Today')}</span></div>
-    ${sl.length>=5?`<p class="lbl" style="margin-top:6px">${tr('Sleep')} · ${tr('average')} ${r1(asl)} h</p><div class="recbars slp">${v.map(x=>`<i style="height:${x.w?.sleep!=null?Math.min(100,x.w.sleep/10*100):0}%"></i>`).join('')}</div>`:''}
+    ${(()=>{const D=(x,b)=>({id:x.d,lab:esc(fmtDate(x.d,{day:'numeric',month:'short'})),ttl:esc(fmtDate(x.d,{weekday:'long',day:'numeric',month:'long'})),sub:x.s!=null?`${tr('Recovery')} ${x.s}, ${tr(x.s>=66?'good':x.s>=33?'so-so':'poor')}`:tr('No data from your watch'),det:()=>x.w?`<div class="xbz two">${[['Sleep',x.w.sleep!=null?`${r1(x.w.sleep)} h`:''],['HRV',x.w.hrv!=null?`${Math.round(x.w.hrv)} ms`:''],['Resting heart rate',x.w.rhr!=null?`${Math.round(x.w.rhr)} bpm`:'']].filter(q=>q[1]).map(([l,q])=>`<div><span>${tr(l)}</span><b>${q}</b></div>`).join('')}</div>`:'',...b});
+      return xbHTML('rec',v.map(x=>D(x,{on:x.s!=null,say:`${fmtDate(x.d,{day:'numeric',month:'short'})}: ${x.s??tr('No data from your watch')}`,cols:[x.s!=null?[[x.s,col(x.s)]]:[]]})),{a:tr('Choose a day'),labs:4,c:'low'})})()}
+    ${sl.length>=5?`<p class="lbl" style="margin-top:6px">${tr('Sleep')} · ${tr('average')} ${r1(asl)} h</p>${xbHTML('rec',v.map(x=>({id:x.d,lab:esc(fmtDate(x.d,{day:'numeric',month:'short'})),on:x.w?.sleep!=null,say:`${fmtDate(x.d,{day:'numeric',month:'short'})}: ${x.w?.sleep!=null?r1(x.w.sleep)+' h':tr('No data from your watch')}`,cols:[x.w?.sleep!=null?[[Math.min(100,x.w.sleep/10*100),'var(--chrome)']]:[]]})),{a:tr('Choose a day'),labs:4,c:'low',join:1})}${xbBox('rec')}`:''}
     ${det('recHow',tr('How the score works'),`<p class="small">${tr('Each day starts at 100. Points come off when HRV is below your 7-day average, resting heart rate is above it, or you slept less than 7 hours. Green (66 and over) is normal for you; amber suggests keeping hard sessions controlled; red means take the easier option. It feeds the advice on Today and your Form.')}</p>`,false)}</div>`;
 }
 
@@ -3956,6 +3958,30 @@ function weekStreak(){
 /* ================= weekly overview: Sunday evening for the week just run, Monday and Tuesday for last week =================
    Totals against the plan and your recent weeks, the easy–hard balance, the best sessions, recovery, and a coach's summary,
    then what's coming next week. */
+/* Bars split into weeks, days or months. Tap one, slide along them or use the arrows, and its figures show underneath.
+   A bar: {id, lab, top, on (has something in it), say, cols:[[[share of the height, colour, opacity], ...] for each column], ttl, sub, det()} */
+const XB={};
+const xbAt=key=>{const V=XB[key].V,w=(S.xbI||{})[key];let i=w==null?-1:V.findIndex(v=>v.id===w);if(i<0){i=V.length-1;while(i>0&&!V[i].on)i--}return i};
+function xbDet(key){const V=XB[key].V,i=xbAt(key),v=V[i],st=(k,l,on)=>`<button type="button" class="wst" data-act="xbPick" data-k="${key}" data-i="${k}" ${on?'':'disabled'} aria-label="${esc(tr(l))}">${stepIc(l==='Before')}</button>`;
+  return `<div class="lwh lws">${st(i-1,'Before',i>0)}<div><b>${v.ttl}</b>${v.sub?`<span class="mut">${v.sub}</span>`:''}</div>${st(i+1,'After',i<V.length-1)}</div>${v.det?v.det():''}`}
+function xbHTML(key,V,o={}){if(!o.join)XB[key]={V};const n=V.length,sel=xbAt(key),step=Math.ceil(n/(o.labs||6));
+  return `<div class="xb${n>30?' xs':n>14?' s':''}${o.c?' '+o.c:''}" data-xb="${key}"><div class="xbp" role="group" aria-label="${esc(o.a||tr('Choose a week'))}">${V.map((v,i)=>`<button type="button" class="xbc${i===sel?' sel':''}" data-act="xbPick" data-k="${key}" data-i="${i}" aria-pressed="${i===sel}" aria-label="${esc(v.say)}">${v.top!=null&&n<=12?`<span class="xbt">${v.top}</span>`:''}<span class="xbs">${v.cols.map(c=>`<i>${c.map(([h,f,q])=>h>0?`<u style="height:${h.toFixed(2)}%;background:${f}${q?`;opacity:${q}`:''}"></u>`:'').join('')}</i>`).join('')}</span></button>`).join('')}${o.line!=null?`<span class="xbl" style="top:${o.line}%"></span>`:''}</div><div class="xbx" aria-hidden="true">${V.map((v,i)=>`<span>${n<=(o.labs||6)||i%step===0&&n-i>=(i?step*.6:1)?v.lab:''}</span>`).join('')}</div></div>`}
+const xbBox=key=>`<div class="xbd lay" data-xbd="${key}" aria-live="polite">${xbDet(key)}</div>`;
+function xbSet(key,i){const X=XB[key];if(!X)return;i=Math.min(X.V.length-1,Math.max(0,i));(S.xbI||(S.xbI={}))[key]=X.V[i].id;document.querySelectorAll(`[data-xb="${key}"]`).forEach(e=>e.querySelectorAll('.xbc').forEach((b,k)=>{b.classList.toggle('sel',k===i);b.setAttribute('aria-pressed',k===i)}));document.querySelectorAll(`[data-xbd="${key}"]`).forEach(e=>{e.innerHTML=xbDet(key)})}
+(()=>{let D=null,mute=0;const at=x=>{const r=D.c.getBoundingClientRect(),n=XB[D.k].V.length;return Math.min(n-1,Math.max(0,Math.floor((x-r.left)/r.width*n)))};
+  document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('.xbp');D=c&&e.isPrimary!==false?{c,k:c.parentElement.dataset.xb,x:e.clientX,y:e.clientY,on:false,i:-1}:null},{passive:true});
+  document.addEventListener('pointermove',e=>{if(!D)return;const dx=Math.abs(e.clientX-D.x),dy=Math.abs(e.clientY-D.y);if(!D.on){if(dy>10&&dy>=dx){D=null;return}if(dx<7||dx<=dy)return;D.on=true;try{D.c.setPointerCapture(e.pointerId)}catch(x){}}const i=at(e.clientX);if(i!==D.i){D.i=i;xbSet(D.k,i)}},{passive:true});
+  const end=e=>{if(D&&D.on)mute=e.timeStamp+350;D=null};document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+  document.addEventListener('click',e=>{if(mute>e.timeStamp&&e.target.closest&&e.target.closest('.xbp')){e.stopPropagation();e.preventDefault()}},true)})();
+/* one logged session on a line, with its split when it has one */
+function xbRow(r,z){const T=z?z[0]+z[1]+z[2]:0;return `<button type="button" class="xbr" data-act="hist" data-id="${esc(r.id)}"><span class="mut">${esc(fmtDate(r.date,{weekday:'short'}))} ${+r.date.slice(8)}</span><b>${esc(String(r.title||TYPE_LABEL[r.type]||'Session').split(' · ')[0])}${T?`<i class="xbm" aria-hidden="true">${z.map((v,k)=>v>0?`<u style="flex:${v};background:${HR_BAND_COL[k]}"></u>`:'').join('')}</i>`:''}</b><span class="mut">${T?wrHM(T/60):+r.distanceKm?fmtKm(Math.round(r.distanceKm*10)/10)+' km':+r.durationSec?wrHM(r.durationSec/60):''}</span>${GO}</button>`}
+/* shares that always add up to 100 */
+const pct3=z=>{const T=z.reduce((a,b)=>a+b,0)||1,E=z.map(v=>v/T*100),F=E.map(Math.floor);let k=100-F.reduce((a,b)=>a+b,0);E.map((v,i)=>[v-F[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(k-->0)F[i]++});return F};
+const xbWk=a=>wkDates([a,addDays(a,6)]),xbNow=a=>a===mondayOf(today())?' '+tr('so far'):'';
+/* time at each intensity, week by week, for runs or rides */
+function mixWeeksHTML(rows){const R=isTarmo(),N=['Easy','Moderate','Hard'],V=rows.map(r=>{const P=pct3(r.z),M=r.z.map(v=>Math.round(v/60)),tot=M[0]+M[1]+M[2];return {id:r.a,lab:esc(fmtDate(r.a,{day:'numeric',month:'short'})),on:r.tot>0,say:`${xbWk(r.a)}: ${r.tot?N.map((n,k)=>`${tr(n)} ${wrHM(M[k])}, ${P[k]}%`).join('. '):tr('Nothing logged')}`,cols:[r.tot?[2,1,0].map(k=>[P[k],HR_BAND_COL[k]]):[]],ttl:xbWk(r.a),
+    sub:r.tot?`${wrHM(tot)} ${tr(R?'ridden':'of running')}${xbNow(r.a)}`:'',det:()=>!r.tot?`<p class="mut xbn">${tr(R?'No rides logged this week.':'No runs logged this week.')}</p>`:`<div class="xbz">${N.map((n,k)=>`<div><i style="background:${HR_BAND_COL[k]}"></i><span>${tr(n)}</span><b>${wrHM(M[k])}</b><em>${P[k]}%</em></div>`).join('')}</div>${(r.R||[]).map(x=>xbRow(x.r,x.z)).join('')}`}});
+  return {bars:xbHTML('mix',V,{line:20,labs:4}),det:xbBox('mix')}}
 /* Easy, moderate and hard across a training block: time in each heart-rate band per week, from your watch */
 /* how hard a run was with no heart rate: the effort you gave it first, then its pace, then what the session was meant to be.
    For a set of reps, only the reps themselves count as hard */
@@ -3968,21 +3994,19 @@ function mixOf(r,ref){const z=[0,0,0];if(r.type==='ride'){const Z=r.zt||[];if(Z.
     if(!e&&s&&typeof rideZoneMin==='function'){const m=rideZoneMin(s),T=m[0]+m[1]+m[2];if(T)return m.map(v=>v/T*sec)}z[e>=7?2:e>=5?1:0]=sec;return z}
   const h=r.an?.hist;if(h&&ref){h.c.forEach((sec,i)=>{const f=(h.s+i*5+2.5)/ref.v;z[f<0.8?0:f<0.87?1:2]+=sec});return z}return effortZones(r)}
 function effortRows(ref){const m0=mondayOf(today()), W=Array.from({length:12},(_,k)=>addDays(m0,-7*(11-k)));
-  return W.map(a=>{const b=addDays(a,6),z=[0,0,0];runReviews().filter(r=>r.date>=a&&r.date<=b).forEach(r=>mixOf(r,ref).forEach((v,i)=>z[i]+=v));const tot=z[0]+z[1]+z[2];return {a,z,tot}})}
+  return W.map(a=>{const b=addDays(a,6),z=[0,0,0];const R=(isTarmo()?S.reviews.filter(r=>r.type==='ride'&&doneish(r.completion||'done')&&isDate(r.date)):runReviews()).filter(r=>r.date>=a&&r.date<=b).map(r=>({r,z:mixOf(r,ref)})).filter(x=>x.z[0]+x.z[1]+x.z[2]>0).sort((x,y)=>x.r.date.localeCompare(y.r.date));R.forEach(x=>x.z.forEach((v,i)=>z[i]+=v));const tot=z[0]+z[1]+z[2];return {a,z,tot,R}})}
 /* easy share over the last four weeks: the same figure on the chart and in the Progress header */
 function easyPct4(ref){const l=effortRows(ref).slice(-4).reduce((o,r)=>{o[0]+=r.z[0];o[1]+=r.tot;return o},[0,0]);return l[1]>1800?Math.round(l[0]/l[1]*100):null}
 function effortMixHTML(){
   const ref=hrMaxRef(), all=effortRows(ref), rows=all.slice(-8);
   const t=today(),from=addDays(t,-27),pl=allSessions().filter(s=>isDue(s)&&!s.event&&s.date>=from),tl=pl.length?sesTally(pl):null,rp=S.reviews.filter(r=>r.date>=from&&r.date<=t&&+r.rpe).sort((a,b)=>a.date.localeCompare(b.date)),e4=easyPct4(ref);
   const F=UI.figs([e4!=null?[tr('Easy'),e4,'%',tr('last 4 weeks')]:null,tl?[tr('Sessions'),tl.full,'',`${tr('of')} ${tl.n} ${tr('so far')}`]:null,rp.length?[tr('Effort'),r1(avg(rp.map(r=>r.rpe))),'',tr('out of 10')]:null],3);
-  const H=150,bw=100/8;
-  const bars=rows.map((r,i)=>{if(!r.tot)return '';let y=H;return r.z.map((sec,k)=>{const h=sec/r.tot*H;y-=h;return h>0?`<rect x="${(i*bw+bw*0.09).toFixed(2)}" y="${y.toFixed(1)}" width="${(bw*0.82).toFixed(2)}" height="${Math.max(.5,h-1).toFixed(1)}" fill="${HR_BAND_COL[k]}"><title>${fmtDate(r.a,{day:'numeric',month:'short'})}: ${Math.round(r.z[0]/r.tot*100)}% easy, ${Math.round(r.z[1]/r.tot*100)}% moderate, ${Math.round(r.z[2]/r.tot*100)}% hard · ${Math.round(r.tot/60)} min</title></rect>`:''}).join('')}).join('');
-  const labs=`<div class="emx">${rows.map((r,i)=>`<span>${i%2?'':fmtDate(r.a,{day:'numeric',month:'short'})}</span>`).join('')}</div>`;
+  const MW=mixWeeksHTML(rows);
   const EZ=easyRuns(28), msg=e4==null?'':EZ.tooHard?`${esc(EZ.txt)}. ${tr('Easy days done slower will leave more for the key sessions.')}`:e4>=75?tr('About the balance most coaches aim for.'):e4>=60?EZ.good?tr('A little more hard running than most coaches would aim for. Your easy runs are easy enough, so it comes from the hard sessions.'):tr('A little more hard running than most coaches would aim for. Keeping easy runs properly easy usually fixes it.'):`${100-e4}% ${tr('of your running was moderate or hard.')} ${EZ.good?tr('Your easy runs are easy enough, so it comes from the hard sessions.'):tr('Easy days done slower will leave more for the key sessions.')}`;
-  const mix=rows.filter(r=>r.tot>600).length?UI.chart(tr('Easy, moderate and hard'),`${F}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" class="emix" role="img" aria-label="${esc(tr('Time in easy, moderate and hard running each week'))}">${bars}<line x1="0" x2="100" y1="${(H*0.2).toFixed(1)}" y2="${(H*0.2).toFixed(1)}" class="em80"/></svg>${labs}
-    ${UI.key([['var(--x-easy)',tr('Easy')],['var(--x-mod)',tr('Moderate')],['var(--hard)',tr('Hard')],['var(--fg)',tr('80% easy'),'dash']])}${msg?`<p>${msg}</p>`:''}${det('emHow',tr('How this works'),`<p class="small">${tr('Each bar is a week, split by time spent with your heart rate under 80% of your maximum (easy), 80 to 87% (moderate) and above 87% (hard). A run with no heart rate is counted from the effort you gave it: 1 to 4 is easy, 5 and 6 moderate, 7 and over hard. Many coaches aim for around 80% easy over a training block.')}</p>`,false)}`):UI.card(tr('Easy, moderate and hard'),F+UI.m(tr('Log a run to start')));
-  if(rp.length>=3)S.charts.arpe4={type:'line',xLabels:rp.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Effort',values:rp.map(r=>+r.rpe),cls:'acc'}],yMin:1,yMax:10,h:150,dots:0,area:0,ticks:[1,5,10]};
-  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${UI.m(tr('Your effort score for each session in the last four weeks. 10 is maximum effort.'))}`:UI.m(tr('Give three sessions an effort score and this chart appears.')));
+  const mix=rows.filter(r=>r.tot>600).length?UI.chart(tr('Easy, moderate and hard'),`${F}${MW.bars}
+    ${UI.key([['var(--x-easy)',tr('Easy')],['var(--x-mod)',tr('Moderate')],['var(--hard)',tr('Hard')],['var(--fg)',tr('80% easy'),'dash']])}${MW.det}${msg?`<p>${msg}</p>`:''}${det('emHow',tr('How this works'),`<p class="small">${tr('Each bar is a week, split by time spent with your heart rate under 80% of your maximum (easy), 80 to 87% (moderate) and above 87% (hard). A run with no heart rate is counted from the effort you gave it: 1 to 4 is easy, 5 and 6 moderate, 7 and over hard. Many coaches aim for around 80% easy over a training block.')}</p>`,false)}`):UI.card(tr('Easy, moderate and hard'),F+UI.m(tr('Log a run to start')));
+  if(rp.length>=3)S.charts.arpe4={type:'line',xLabels:rp.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Effort',values:rp.map(r=>+r.rpe),cls:'acc'}],yMin:1,yMax:10,h:150,dots:1,area:0,ticks:[1,5,10],go:goRev(rp,r=>`${tr('effort')} ${r.rpe}`)};
+  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${chGo('arpe4')}${UI.m(tr('Your effort score for each session in the last four weeks. 10 is maximum effort.'))}`:UI.m(tr('Give three sessions an effort score and this chart appears.')));
 }
 function weekOverview(a){
   const b=addDays(a,6), rs=runReviews().filter(r=>r.date>=a&&r.date<=b), km=rs.reduce((x,r)=>x+(+r.distanceKm||0),0), sec=rs.reduce((x,r)=>x+runNums(r).sec,0);
@@ -6024,7 +6048,7 @@ function youWeekCardHTML(){
   const tw=rs.filter(r=>r.date>=m0), twKm=tw.reduce((x,r)=>x+(+r.distanceKm||0),0), twSec=tw.reduce((x,r)=>x+runNums(r).sec,0), twUp=tw.reduce((x,r)=>x+runClimb(r),0);
   return `<div class="panel stack" style="gap:10px"><p class="h17w">${tr('This week')}</p>
     <div class="keynums" style="border-top:0;padding-top:0"><div class="kr k3"><div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(Math.round(twKm*10)/10)}<small>km</small></div></div><div><p class="lbl">${tr('Time')}</p><div class="num">${twSec>=3600?Math.floor(twSec/3600)+'<small>h</small> '+Math.round(twSec%3600/60):Math.round(twSec/60)}<small>min</small></div></div><div><p class="lbl">${tr('Elevation gain')}</p><div class="num">${Math.round(twUp)}<small>m</small></div></div></div></div>
-    <div class="chartx ywk" data-title="${esc(tr('Kilometres a week, past 12 weeks'))}"><p class="lbl">${tr('Kilometres a week, past 12 weeks')}</p>${(()=>{S.charts.ywk12={type:'line',xLabels:wk.map(a=>fmtDate(a,{day:'numeric',month:'short'})),series:[{name:tr('Distance'),values:km.map(v=>Math.round(v*10)/10),cls:'acc'}],h:150,yMin:0,unit:'km'};return '<div class="chart" data-chart="ywk12"></div>'})()}</div>
+    <div class="chartx ywk" data-title="${esc(tr('Kilometres a week, past 12 weeks'))}"><p class="lbl">${tr('Kilometres a week, past 12 weeks')}</p>${(()=>{S.charts.ywk12={type:'line',xLabels:wk.map(a=>fmtDate(a,{day:'numeric',month:'short'})),series:[{name:tr('Distance'),values:km.map(v=>Math.round(v*10)/10),cls:'acc'}],h:150,yMin:0,unit:'km',go:wk.map((a,i)=>({a:`data-act="weekOv" data-m="${a}"`,t:xbWk(a),s:`${fmtKm(Math.round(km[i]*10)/10)} km${xbNow(a)}`}))};return '<div class="chart" data-chart="ywk12"></div>'+chGo('ywk12')})()}</div>
     <a class="btn sm ghost block" href="#analytics">${tr('See more of your progress')}</a></div>`;
 }
 const GUIDE_PLAN=[
@@ -6994,7 +7018,7 @@ function complianceHTML(r,s){
     return `<div class="panel stack small"><p class="lbl">Against the plan</p><p style="font-size:15px"><strong>${ok} of ${n} reps</strong> on target (${fmtClock(t.lo)}–${fmtClock(t.hi)})${fast?`, ${fast} faster`:''}.</p>${sd!=null?`<p class="mut">Rep-to-rep spread ${sd.toFixed(1)} s. Under 2 s is very even pacing.</p>`:''}</div>`}
   if(s.segments&&s.segments.length)return '';
   const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a; if(!a)return '';
-  const full=r.an.splits.filter(x=>x.km>=0.95&&!x.stop), wu=Math.round(+s.warmup?.km||0), cd=Math.round(+s.cooldownKm||0), main=full.slice(wu,cd?-cd:undefined);
+  const full=(r.an.splits||[]).filter(x=>x.km>=0.95&&!x.stop), wu=Math.round(+s.warmup?.km||0), cd=Math.round(+s.cooldownKm||0), main=full.slice(wu,cd?-cd:undefined);
   if(!main.length)return '';
   const on=main.filter(x=>x.sec>=a-5&&x.sec<=b+5).length, fast=main.filter(x=>x.sec<a-5).length;
   return `<div class="panel stack small"><p class="lbl">Against the plan</p><p style="font-size:15px"><strong>${on} of ${main.length} km</strong> in the target range (${esc(s.paceMin)}–${esc(s.paceMax)}/km)${fast?`, ${fast} faster than planned`:''}.</p>${fast&&(s.type==='easy'||s.type==='long')?`<p class="mut">Easy days run too fast blunt the hard days. Next time hold back to the target range.</p>`:''}</div>`;
@@ -12906,7 +12930,8 @@ function calWeek(mon){const rg=[mon,addDays(mon,6)];
   const done=S.reviews.filter(r=>inRange(r.date,rg)&&isRun(r.type||'run')&&doneish(r.completion));
   return {mon,plannedKm,doneKm:done.reduce((a,r)=>a+(+r.distanceKm||0),0),runs:done.length}}
 function volWeeks(from,to,max){const out=[];for(let m=mondayOf(from);m<=mondayOf(to);m=addDays(m,7))out.push(calWeek(m));return max?out.slice(-max):out}
-function volChart(key,ws,h){S.charts[key]={type:'bars',labels:ws.map(w=>fmtDate(w.mon,{day:'numeric',month:'short'})),series:[{name:'Planned',values:ws.map(w=>w.plannedKm),cls:'mut'},{name:'Completed',values:ws.map(w=>w.doneKm),cls:'acc'}],h}}
+function volChart(key,ws){const mx=Math.max(1,...ws.flatMap(w=>[w.plannedKm,w.doneKm]));return xbHTML(key,ws.map(w=>({id:w.mon,lab:esc(fmtDate(w.mon,{day:'numeric',month:'short'})),on:w.doneKm>0||w.plannedKm>0,say:`${xbWk(w.mon)}: ${fmtKm(Math.round(w.doneKm))} ${tr('of')} ${fmtKm(Math.round(w.plannedKm))} km`,cols:[[[w.plannedKm/mx*100,'var(--mut)']],[[w.doneKm/mx*100,'var(--fitl)']]],ttl:xbWk(w.mon),sub:w.plannedKm?`${Math.round(w.doneKm/w.plannedKm*100)}% ${tr('of the plan')}${xbNow(w.mon)}`:'',
+  det:()=>`<div class="xbz two"><div><i style="background:var(--mut)"></i><span>${tr('Planned')}</span><b>${fmtKm(Math.round(w.plannedKm*10)/10)} km</b></div><div><i style="background:var(--fitl)"></i><span>${tr('Done')}</span><b>${fmtKm(Math.round(w.doneKm*10)/10)} km</b></div></div>${w.runs?cfGo(`data-act="weekOv" data-m="${w.mon}"`,tr('See the whole week'),''):''}`})))+xbBox(key)}
 function periodRange(){const t=today();const p=S.an.period;if(p==='2w')return [addDays(t,-13),t];if(p==='12w')return [addDays(t,-83),t];if(p==='4w')return [addDays(t,-27),t];if(p==='all'){const ds=[...S.reviews.map(r=>r.date),...S.checkins.map(c=>c.date),S.profile.startDate].filter(Boolean).sort();return [ds[0],t>ds[ds.length-1]?t:ds[ds.length-1]]}return [S.profile.startDate,addDays(S.profile.startDate,planLen()*7-1)]}
 /* ================= niggles over time: a body map of the last six weeks ================= */
 /* body map. Each area has a height and a distance from the midline. The person's left is on the viewer's right in the front view and on the viewer's left in the back view, as when you look at someone facing you and then from behind */
@@ -13336,7 +13361,7 @@ function yearHTML(){
       const wk=Array.from({length:8},(_,i)=>mondayOf(addDays(end,-7*(7-i)))), ref=hrMaxRef();
       const cols={easy:'var(--x-easy)',mod:'var(--x-mod)',hard:'var(--hard)',gym:'#777'}, tot={easy:0,mod:0,hard:0,gym:0};
       const rows=wk.map(mo=>{const v={easy:0,mod:0,hard:0,gym:0},put=(k,m)=>{v[k]+=m;tot[k]+=m};S.reviews.filter(r=>doneish(r.completion)&&r.date>=mo&&r.date<=addDays(mo,6)).forEach(r=>{if(r.type==='ride'||isRun(r.type||'run')){const z=mixOf(r,ref);put('easy',z[0]/60);put('mod',z[1]/60);put('hard',z[2]/60)}else put('gym',(+r.durationSec||0)/60)});const T=Object.values(v).reduce((a,b)=>a+b,0);
-        return `<div class="ymix"><span class="ywk">${esc(fmtDate(mo,{day:'numeric',month:'short'}))}</span><span class="ymixb">${T?Object.entries(v).filter(x=>x[1]>0).map(([k,x])=>`<i style="background:${cols[k]};width:${x/T*100}%"></i>`).join(''):''}</span><span class="ywk r">${T?Math.round(T/60*10)/10+' h':''}</span></div>`}).join('');
+        return `<details class="ymx" data-k="ymx${mo}" ${S.open['ymx'+mo]?'open':''}><summary>${`<div class="ymix"><span class="ywk">${esc(fmtDate(mo,{day:'numeric',month:'short'}))}</span><span class="ymixb">${T?Object.entries(v).filter(x=>x[1]>0).map(([k,x])=>`<i style="background:${cols[k]};width:${x/T*100}%"></i>`).join(''):''}</span><span class="ywk r">${T?Math.round(T/60*10)/10+' h':''}</span></div>`}</summary><div class="xbz">${T?[['easy','Easy'],['mod','Moderate'],['hard','Hard'],['gym','Gym and other']].filter(([k])=>Math.round(v[k])>0).map(([k,l])=>`<div><i style="background:${cols[k]}"></i><span>${tr(l)}</span><b>${wrHM(v[k])}</b><em>${Math.round(v[k]/T*100)}%</em></div>`).join(''):`<p class="mut xbn">${tr('Nothing logged this week.')}</p>`}</div></details>`}).join('');
       const MV=tot.easy+tot.mod+tot.hard||1, pb=pbTable(pbEfforts(),ys).filter(x=>[5000,10000,21097,42195].includes(x.D)||/^(5K|10K|Half|Marathon)/i.test(x.label)).slice(0,5);
       return card('Training mix · last 8 weeks',`${rows}<div class="ykey">${[['easy','Easy'],['mod','Moderate'],['hard','Hard'],['gym','Gym and other']].map(([k,l])=>`<span><i style="background:${cols[k]}"></i>${tr(l)}${k==='gym'?tot.gym?` ${wrHM(tot.gym)}`:'':` ${Math.round(tot[k]/MV*100)}%`}</span>`).join('')}</div>`)
         +(!YR.bests?'':card(`Best efforts ${ys}`,pb.length?pb.map(x=>`<div class="row yrow"><span class="ylab">${esc(tr(x.label))}</span><span class="mut small">${esc(fmtDate(x.b.date,{day:'numeric',month:'short'}))}</span><span class="ytime">${fmtClock(x.b.sec)}${x.isAll?' <small class="ypb">PB</small>':''}</span></div>`).join(''):emp('No best efforts yet this year.')))},
@@ -13441,32 +13466,32 @@ function vAnalytics_P(){
   const ws=weeks.map(weekStats);
   if(A.week==null||A.week>N)A.week=cw>=2&&cw<=N+1?Math.min(N,cw===N+1?N:cw-1):1;
   const NE=(n,need,what)=>`<div class="empty small"><p>Not enough data yet: ${n} of ${need} ${what} logged.</p></div>`;
-  const C=(id,spec)=>{S.charts[id]=spec;return `<div class="chart" data-chart="${id}"></div>`};
+  const C=(id,spec)=>{S.charts[id]=spec;return `<div class="chart" data-chart="${id}"></div>${chGo(id)}`};
   /* one chart to a card, each with its own full-screen button when there's something to show */
-  const chCard=(t,body,leg,foot)=>/data-chart=/.test(body)?`<div class="panel stack chartx ccard" data-title="${esc(tr(t))}"><p class="lbl">${tr(t)}</p>${leg||''}${body}${foot||''}</div>`:`<div class="panel stack ccard"><p class="lbl">${tr(t)}</p>${body}</div>`;
+  const chCard=(t,body,leg,foot)=>/data-chart=|data-xb=/.test(body)?`<div class="panel stack chartx ccard" data-title="${esc(tr(t))}"><p class="lbl">${tr(t)}</p>${leg||''}${body}${foot||''}</div>`:`<div class="panel stack ccard"><p class="lbl">${tr(t)}</p>${body}</div>`;
   // planned vs completed
-  const vw=volWeeks(rg[0],rg[1]<t?rg[1]:t,26); if(vw.length&&S.reviews.length)volChart('avol',vw,180);
-  const volume=vw.length&&S.reviews.length?'<div class="chart" data-chart="avol"></div>':NE(0,1,'runs');
-  const sess=ws.length&&S.reviews.length?C('asess',{type:'bars',labels:weeks.map(w=>'W'+w),series:[{name:'Planned',values:ws.map(w=>w.planned),cls:'mut'},{name:'Completed',values:ws.map(w=>Math.round(w.credit*10)/10),cls:'acc'}]}):NE(0,1,'sessions');
+  const vw=volWeeks(rg[0],rg[1]<t?rg[1]:t,26); 
+  const volume=vw.length&&S.reviews.length?volChart('avol',vw):NE(0,1,'runs');
+  const sess=ws.length&&S.reviews.length?(()=>{const mx=Math.max(1,...ws.map(w=>w.planned));return xbHTML('asess',weeks.map((w,i)=>{const q=ws[i],c=Math.round(q.credit*10)/10;return {id:'w'+w,lab:'W'+w,on:q.planned>0,say:`${tr('Week')} ${w}: ${c} ${tr('of')} ${q.planned}`,cols:[[[q.planned/mx*100,'var(--mut)']],[[c/mx*100,'var(--fitl)']]],ttl:`${tr('Week')} ${w}, ${wkDates(q.rg)}`,sub:`<i class="xbk" style="background:var(--mut)"></i>${q.planned} ${tr('planned')} <i class="xbk" style="background:var(--fitl)"></i>${q.done} ${tr('done')}`,det:()=>wkRows(wkView(w).L)}}))+xbBox('asess')})():NE(0,1,'sessions');
   /* extra runs count as long when they last 75 minutes, or are half as long again as your usual run */
   const RK=S.reviews.filter(r=>isRun(r.type||'run')&&+r.distanceKm>0&&doneish(r.completion||'done')&&inRange(r.date,rg)),mk=avg(RK.map(r=>+r.distanceKm))||0,longs=RK.filter(r=>r.type==='long'||!r.sessionId&&r.type!=='test'&&(runNums(r).sec>=4500||+r.distanceKm>=Math.max(8,mk*1.5))).sort((a,b)=>a.date.localeCompare(b.date));
-  const longC=longs.length>=3?C('along',{type:'line',xLabels:longs.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Long run km',values:longs.map(r=>r.distanceKm),cls:'acc'}]}):NE(longs.length,3,'long runs');
+  const longC=longs.length>=3?C('along',{type:'line',xLabels:longs.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Long run km',values:longs.map(r=>r.distanceKm),cls:'acc'}],go:goRev(longs,r=>`${fmtKm(r.distanceKm)} km`)}):NE(longs.length,3,'long runs');
   const qSess=allSessions().filter(s=>s.type==='quality'&&inRange(s.date,rg)&&s.date<=t);
   const qDone=qSess.filter(s=>['done','modified'].includes(effStatus(s))).length;
   const qrv=S.reviews.filter(r=>r.type==='quality'&&inRange(r.date,rg)&&r.splits?.some(x=>x!=null)).sort((a,b)=>a.date.localeCompare(b.date));
-  const spread=qrv.map(r=>{const v=r.splits.filter(x=>x!=null);const s=sessionById(r.sessionId);const km=s?.intervalKm||1;return {d:r.date,range:Math.round((Math.max(...v)-Math.min(...v))/km),pace:Math.round(avg(v)/km),tgt:s?Math.round((paceSec(s.paceMin)+paceSec(s.paceMax))/2):null}});
-  const paceC=spread.length>=2?C('apace',{type:'line',xLabels:spread.map(x=>fmtDate(x.d,{day:'numeric',month:'short'})),series:[{name:'Avg rep pace',values:spread.map(x=>x.pace),cls:'acc'},{name:'Target midpoint',values:spread.map(x=>x.tgt),cls:'mut',dash:true}],fmtY:v=>fmtClock(v),invert:true}):NE(spread.length,2,'quality sessions with splits');
+  const spread=qrv.map(r=>{const v=r.splits.filter(x=>x!=null);const s=sessionById(r.sessionId);const km=s?.intervalKm||1;return {r,d:r.date,range:Math.round((Math.max(...v)-Math.min(...v))/km),pace:Math.round(avg(v)/km),tgt:s?Math.round((paceSec(s.paceMin)+paceSec(s.paceMax))/2):null}});
+  const paceC=spread.length>=2?C('apace',{type:'line',xLabels:spread.map(x=>fmtDate(x.d,{day:'numeric',month:'short'})),series:[{name:'Avg rep pace',values:spread.map(x=>x.pace),cls:'acc'},{name:'Target midpoint',values:spread.map(x=>x.tgt),cls:'mut',dash:true}],fmtY:v=>fmtClock(v),invert:true,go:goRev(spread.map(x=>x.r))}):NE(spread.length,2,'quality sessions with splits');
   const rpeR=rv.filter(r=>r.rpe);
-  const rpeC=rpeR.length>=3?C('arpe',{type:'line',xLabels:rpeR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Session RPE',values:rpeR.map(r=>r.rpe),cls:'acc'}],yMin:1,yMax:10}):NE(rpeR.length,3,'sessions with RPE');
+  const rpeC=rpeR.length>=3?C('arpe',{type:'line',xLabels:rpeR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Session RPE',values:rpeR.map(r=>r.rpe),cls:'acc'}],yMin:1,yMax:10,go:goRev(rpeR,r=>`${tr('effort')} ${r.rpe}`)}):NE(rpeR.length,3,'sessions with RPE');
   const ratR=rv.filter(r=>r.rating);
-  const ratC=ratR.length>=3?C('arat',{type:'line',xLabels:ratR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Rating',values:ratR.map(r=>r.rating),cls:'fg'}],yMin:1,yMax:5}):NE(ratR.length,3,'rated sessions');
+  const ratC=ratR.length>=3?C('arat',{type:'line',xLabels:ratR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Rating',values:ratR.map(r=>r.rating),cls:'fg'}],yMin:1,yMax:5,go:goRev(ratR)}):NE(ratR.length,3,'rated sessions');
   const wl=(k,name,cls)=>ci.length>=3?C('aw_'+k,{type:'line',xLabels:ci.map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name,values:ci.map(c=>c[k]),cls}],yMin:1,yMax:5,h:130}):'';
   const pairs=S.checkins.filter(c=>inRange(c.date,rg)).map(c=>{const r=reviewFor(c.sessionId);return r&&r.rpe?{x:readinessScore(c),y:r.rpe}:null}).filter(Boolean);
   const scat=pairs.length>=6?C('ascat',{type:'scatter',points:pairs,xMin:1,xMax:5,yMin:1,yMax:10,xLabel:'Check-in score (1–5)',yLabel:'RPE'}):NE(pairs.length,6,'check-ins paired with a review');
   const pastPlanned=allSessions().filter(s=>s.type!=='rest'&&inRange(s.date,rg)&&s.date<t);
   const missed=pastPlanned.filter(s=>effStatus(s)==='missed').length, restInstead=pastPlanned.filter(s=>effStatus(s)==='rest').length;
   const hrR=S.reviews.filter(r=>(r.type==='easy'||r.type==='long')&&r.avgHr&&inRange(r.date,rg)).sort((a,b)=>a.date.localeCompare(b.date));
-  const hrC=hrR.length>=3?C('ahr',{type:'line',xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Avg HR, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}]}):'';
+  const hrC=hrR.length>=3?C('ahr',{type:'line',xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Avg HR, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}],go:goRev(hrR,r=>`${r.avgHr} bpm`)}):'';
   const rhrC=ci.filter(c=>c.rhr).length>=3?C('arhr',{type:'line',xLabels:ci.filter(c=>c.rhr).map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name:'Resting HR',values:ci.filter(c=>c.rhr).map(c=>c.rhr),cls:'fg'}]}):'';
   const sel=(k,opts)=>`<label class="ddl"><select data-an="${k}" aria-label="${k==='period'?'Time period':'Workout type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></label>`;
   const TABS=AN_TABS, tab=S.anTab;
@@ -13482,8 +13507,8 @@ function vAnalytics_P(){
      <div class="panel stat"><p class="lbl">Rest instead</p><div class="num">${restInstead}</div><p class="sub">Planned sessions</p></div>
      <div class="panel stat"><p class="lbl">Not logged</p><div class="num ${missed?'':''}">${missed}</div><p class="sub">Past sessions without a log</p></div></div>
    <div class="grid g2 cgrid">
-     ${chCard('Weekly km',volume,`<div class="legend"><span><i style="background:var(--mut)"></i>${tr('Planned')}</span><span><i style="background:var(--acc)"></i>${tr('Done')}</span></div>`)}
-     ${chCard('Sessions each week',sess,`<div class="legend"><span><i style="background:var(--mut)"></i>${tr('Planned')}</span><span><i style="background:var(--acc)"></i>${tr('Done')}</span></div>`)}
+     ${chCard('Weekly km',volume)}
+     ${chCard('Sessions each week',sess)}
      ${chCard('Long-run distance (km)',longC)}
      ${chCard('Interval pace against target (/km)',paceC,spread.length>=2?`<div class="legend"><span><i style="background:var(--acc)"></i>${tr('Average rep')}</span><span><i style="background:var(--mut)"></i>${tr('Target')}</span></div>`:'',spread.length>=2?`<p class="small mut">${tr('Gap between your quickest and slowest rep, last session')}: ${spread[spread.length-1].range} s ${tr('per km')}.</p>`:'')}
      ${chCard('Workout rating',ratC)}</div>
@@ -14939,7 +14964,9 @@ function drawCharts(){$$('.chart[data-chart]').forEach(el=>{const sp=S.charts[el
 const COL={lgs:'var(--brand-hi)',slp:'var(--violet)',nrg:'var(--teal)',fat:'var(--fatigue)',fit:'var(--tfit)',acc:'var(--fitl)',mut:'#4a4a4a',fg:'var(--fg)',long:'var(--c-long)',hard:'var(--hardc,#F2A007)',easy:'var(--c-easy)'};
 function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
 /* touch or point at any chart to read the exact figure for that day or week */
-function chTip(el,cx){const sp=S.charts[el.dataset.chart];if(!sp||!sp._x||!sp.series)return;const svg=el.querySelector('svg');if(!svg)return;const x=cx-svg.getBoundingClientRect().left;let k=0;sp._x.forEach((v,i)=>{if(Math.abs(v-x)<Math.abs(sp._x[k]-x))k=i});
+const chGo=key=>{const sp=S.charts[key],k=sp&&sp.k!=null?sp.k:sp&&sp.go?sp.go.length-1:-1,g=sp&&sp.go&&sp.go[k];return g?`<div class="chgo" data-chgo="${key}">${cfGo(g.a,g.t,g.s||'')}</div>`:''};
+const goRev=(L,f)=>L.map(r=>({a:`data-act="hist" data-id="${esc(r.id)}"`,t:esc(String(r.title||TYPE_LABEL[r.type]||'Session').split(' · ')[0]),s:`${esc(fmtDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}${f?', '+f(r):''}`}));
+function chTip(el,cx){const sp=S.charts[el.dataset.chart];if(!sp||!sp._x||!sp.series)return;const svg=el.querySelector('svg');if(!svg)return;const x=cx-svg.getBoundingClientRect().left;let k=0;sp._x.forEach((v,i)=>{if(Math.abs(v-x)<Math.abs(sp._x[k]-x))k=i});if(sp.go){sp.k=k;const q=document.querySelectorAll(`[data-chgo="${el.dataset.chart}"]`);q.forEach(x=>{x.outerHTML=chGo(el.dataset.chart)})}
   let t=el.querySelector('.pmc-tip');if(!t){t=document.createElement('div');t.className='pmc-tip';el.appendChild(t)}
   const f=sp.fmtY||(v=>fmtKm(Math.round(v*10)/10)),L=(sp.labels||sp.xLabels)[k];t.innerHTML=`<strong>${esc(L)}</strong>`+sp.series.map(s=>s.values[k]==null||!isFinite(s.values[k])||s.name==='Planned'&&!s.values[k]?'':`<br>${esc(tr(s.name))} <b>${esc(String(f(s.values[k])))}${sp.unit?' '+sp.unit:''}</b>`).join('');
   const w=el.clientWidth,q=sp._x[k];t.style.left=(q>w/2?Math.max(0,q-t.offsetWidth-10):q+10)+'px';let ln=svg.querySelector('.chcur');if(!ln){ln=document.createElementNS('http://www.w3.org/2000/svg','line');ln.setAttribute('class','chcur');svg.appendChild(ln)}ln.setAttribute('x1',q);ln.setAttribute('x2',q);ln.setAttribute('y1',8);ln.setAttribute('y2',svg.getBoundingClientRect().height-22)}
@@ -15101,7 +15128,7 @@ function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;dele
 /* ================= events ================= */
 const ACT={
   cmpOpen:el=>openCmp(el.dataset.id),cmpGo:el=>cmpGo(+el.dataset.v),cmpBack:()=>{const C=S.cmp;S.cmp=null;openHist(C.id);$('#sheetin').scrollTop=C.y||0},
-  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},fdQuick:el=>{openFood(el.dataset.d);const G=S.fd;if(!G||G.pg!=='day'||!el.dataset.v)return;G.meal=el.dataset.v;G.q='';G.lim=0;fdGo('add')},goCoach:()=>{location.hash='#coach'},fdWipe:()=>fdWipe(),fdSw:async el=>{const y=el.checked,ok=await fdAnswer(y?'yes':'no');if(!ok)el.checked=!y},
+  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},fdQuick:el=>{openFood(el.dataset.d);const G=S.fd;if(!G||G.pg!=='day'||!el.dataset.v)return;G.meal=el.dataset.v;G.q='';G.lim=0;fdGo('add')},xbPick:el=>xbSet(el.dataset.k,+el.dataset.i),kcalPick:el=>{const d=el.dataset.d;S.kcalD=d;document.querySelectorAll('.kcal button').forEach(b=>b.setAttribute('aria-pressed',b===el));const e=$('#kcalD');if(e)e.innerHTML=kcalDay(d)},goCoach:()=>{location.hash='#coach'},fdWipe:()=>fdWipe(),fdSw:async el=>{const y=el.checked,ok=await fdAnswer(y?'yes':'no');if(!ok)el.checked=!y},
   term:el=>showTerm(el),
   weekFull:el=>openWeekOverview(el&&el.dataset.m||undefined),addKg:()=>openKg(),close:()=>sheetBack(),closeSheet:()=>sheetBack(),
   detail:el=>{const y=el.dataset.keep?S.detY:null;openDetail(el.dataset.id);if(y!=null)$('#sheetin').scrollTop=y},detMore:el=>{S.detY=$('#sheetin').scrollTop;S.detMore=true;S.detFor=el.dataset.id;S.sheetKind='detail';S.sheetCtx=el.dataset.id;showSheet(moreSessHTML(sessionById(el.dataset.id)));loadAudit(el.dataset.id)},detBack:el=>{const y=S.detY||0;S.detMore=false;openDetail(el.dataset.id);$('#sheetin').scrollTop=y},moreOpen:el=>moreOpen(el.dataset.k),homeDay:el=>{S.homeDay=el.dataset.d===today()?null:el.dataset.d;render();scrollTo(0,0)},
@@ -16823,8 +16850,8 @@ function tFeltTab(){
   const revs=rideRevs(addDays(today(),-84)).filter(r=>r.rpe);
   const items=revs.slice(-14).map(r=>({l:fmtDate(r.date,{day:'numeric',month:'short'}),v:r.rpe}));
   if(items.length<3)return UI.card(tr('How hard your rides felt'),UI.m(tr('This appears after three logged rides.')));
-  S.charts.tfelt={type:'line',xLabels:items.map(x=>x.l),series:[{name:tr('Effort'),cls:'fg',values:items.map(x=>+x.v)}],yMin:1,yMax:10,ticks:[1,4,7,10],area:0,h:170,fmtY:v=>Math.round(v)};
-  return UI.chart(tr('How hard your rides felt'),`<div class="chart" data-chart="tfelt"></div>${UI.m(tr('1 is very easy, 10 is as hard as you can go.'))}`)
+  S.charts.tfelt={type:'line',xLabels:items.map(x=>x.l),series:[{name:tr('Effort'),cls:'fg',values:items.map(x=>+x.v)}],yMin:1,yMax:10,ticks:[1,4,7,10],area:0,h:170,fmtY:v=>Math.round(v),go:goRev(revs.slice(-14),r=>`${tr('effort')} ${r.rpe}`)};
+  return UI.chart(tr('How hard your rides felt'),`<div class="chart" data-chart="tfelt"></div>${chGo('tfelt')}${UI.m(tr('1 is very easy, 10 is as hard as you can go.'))}`)
 }
 /* recovery: Passo's page, with how hard your rides felt */
 function tRecTab(){return `${ciBoxHTML()}${feltHTML(S.checkins.filter(c=>c.date>addDays(today(),-42)&&c.date<=today()).sort((a,b)=>a.date.localeCompare(b.date)))}${tFeltTab()}${recoveryHTML()}${niggleData(42).total?niggleHTML():UI.card(tr('Niggles'),UI.row(tr('None in the last six weeks'),tr('Add one when you log a session')))}${S.sync?.apiKey||S.readonly?'':UI.card('',UI.row(tr('Connect your watch'),tr('Adds sleep, heart rate and HRV'),'data-act="goSet" data-v="watch" data-from="rec"'))}`}
@@ -16855,7 +16882,7 @@ function tFitHero(){
   const ftpW=ends.map(w=>{let b=0;for(const r of S.reviews)if(r.type==='ride'&&r.bestW&&r.bestW[1200]&&r.date<=w.d&&r.date>addDays(w.d,-42))b=Math.max(b,r.bestW[1200]);return ftpFromBest(b)});
   const hrsW=ends.map(w=>{const h=S.reviews.filter(r=>r.type==='ride'&&r.date>=w.a&&r.date<=w.d).reduce((a,r)=>a+(r.durationSec||0)/3600,0);return h?Math.round(h*10)/10:null});
   const sup=[ftpW.filter(Boolean).length>=2?`<div class="pgsup"><p><strong>${tr('Estimated FTP')}</strong> · ${ftpW.filter(Boolean).slice(-1)[0]} W</p>${lineA(ftpW,{label:tr('Estimated FTP'),u:' W'})}<p class="l">${tr('95% of your best 20 minutes in the six weeks to each week. A 20-minute test gives the surest number.')}</p></div>`:'',
-    hrsW.filter(Boolean).length>=2?`<div class="pgsup"><p><strong>${tr('Hours ridden')}</strong> · ${hrsW.filter(x=>x!=null).slice(-1)[0]} h ${tr('this week')}</p>${lineA(hrsW.map(x=>x==null?0:x),{label:tr('Hours ridden'),f:'n1',u:' h'})}</div>`:''].join('');
+    hrsW.filter(Boolean).length>=2?`<div class="pgsup"><p><strong>${tr('Hours ridden')}</strong> · ${hrsW.filter(x=>x!=null).slice(-1)[0]} h ${tr('this week')}</p>${tWkBars('thrs',ends.map(w=>w.a),r=>r.type==='ride'?(+r.durationSec||0)/3600:0,v=>`${wrHM(v*60)} ${tr('ridden')}`,v=>(Math.round(v*10)/10).toLocaleString('en-GB'))}</div>`:''].join('');
   return `<div class="pghero"><p class="l">${tr('Fitness, last 10 weeks')}</p>
     <div class="n">${now}${d!=null&&Math.abs(d)>=1?` <span class="tg">${d>0?'+':'−'}${Math.abs(d)}</span>`:''}</div>
     ${lineA(wk.map(x=>x.v),{proj:fc!=null?{v:fc,slots:Math.min(wTo,12)}:null,label:tr('Fitness')})}
@@ -17284,7 +17311,7 @@ function tFitTab(){
   const W=weeksBack(8),load=W.map((m,i)=>({l:fmtDate(m,{day:'numeric',month:'short'}),v:S.reviews.filter(r=>r.date>=m&&r.date<addDays(m,7)).reduce((a,r)=>a+((sessionTSS(r)||{}).tss||0),0)})),more=[tEfHTML(),tDecHTML()].filter(Boolean);
   const F=(k,t,body)=>body&&body.trim()?`<details class="rvfold fitdd" data-k="${k}" ${S.open[k]?'open':''}><summary>${tr(t)}</summary><div class="stack">${body}</div></details>`:'';
   return `${pmcHTML('chart')}${fitAnswers()}${moreBox('fit',`<div class="fitdds">${F('ftTrend','Trend',tFitHero())}${F('ftLoad','What the numbers mean',pmcHTML('more').replace(/^[\s\S]*?(?=<div class="morelist">)/,''))}
-   ${F('tfWk','Load each week',load.some(x=>x.v)?`<div class="chartx" data-title="${esc(tr('Load each week'))}">${lineA(load.map(x=>Math.round(x.v)),{label:tr('Load each week')})}<div class="pbl"><span>${esc(load[0].l)}</span><span>${esc(load[load.length-1].l)}</span></div></div>`:`<p class="mut">${tr('This fills in after your first logged ride.')}</p>`)}
+   ${F('tfWk','Load each week',load.some(x=>x.v)?`<div class="chartx" data-title="${esc(tr('Load each week'))}">${tWkBars('tload',W,r=>(sessionTSS(r)||{}).tss||0,v=>`${tr('Load')} ${Math.round(v)}`,v=>Math.round(v))}</div>`:`<p class="mut">${tr('This fills in after your first logged ride.')}</p>`)}
    ${F('ftEnd','Endurance',more.length?more.join(''):`<p class="mut">${tr('This needs six steady rides with power and heart rate, or a ride over 90 minutes from intervals.icu.')}</p>`)}</div>`,tr('Trend, load and endurance'),tr('Fitness'))}`}
 /* ---------- Progress: zones ---------- */
 function tZoneMix(days){const z=[0,0,0],from=addDays(today(),-days);rideRevs(from).forEach(r=>mixOf(r).forEach((v,i)=>z[i]+=v/60));return z}
@@ -17293,6 +17320,7 @@ const tZoneNeed=()=>tr('This fills in when a ride has power or heart rate from a
 function tZonesTab(){
   const R=rider(),D=tZoneMix(28),P=tZonePlan(28),d=D.some(v=>v),p=P.some(v=>v);
   return `${UI.card(tr('Easy, moderate and hard'),`${d?tMixHTML(D,tr('What you rode')):UI.m(tZoneNeed())}${p?tMixHTML(P,tr('What was planned')):''}${UI.fold('tZhow',tr('Why it matters'),'',`<p>${tr('Most of your riding should be easy, with a little hard riding. It builds more fitness than lots of moderate rides and leaves you fresher.')}</p><p class="mut">${tr('Easy is recovery and endurance. Moderate is tempo and sweet spot. Hard is threshold and above.')}</p><p class="mut">${tr('Research: Seiler (2010).')}</p>`)}`,{r:`<small>${tr('Last 4 weeks')}</small>`})}
+   ${(L=>L.some(r=>r.tot>600)?(M=>UI.chart(tr('Easy, moderate and hard each week'),`${M.bars}${UI.key([['var(--x-easy)',tr('Easy')],['var(--x-mod)',tr('Moderate')],['var(--hard)',tr('Hard')],['var(--fg)',tr('80% easy'),'dash']])}${M.det}${UI.m(tr('This includes what you gave each ride for effort when there’s no power or heart rate.'))}`))(mixWeeksHTML(L)):'')(effortRows().slice(-8))}
    ${R.pm?tPowerZonesHTML(R.ftp):''}${R.hr?tHrZonesHTML():''}${!(R.pm&&R.ftp)&&!(R.hr&&R.lthr)?tEffortZonesHTML():''}${d?'':tConnectHTML()}`}
 /* the lists of zones, as cards */
 const TZN=['Recovery','Endurance','Tempo','Threshold','VO2 max','Anaerobic','Sprint'];
@@ -17367,6 +17395,10 @@ function raceCountHTML(){const t=today(),s=allSessions().find(x=>x.type==='ride'
 /* "8 each" alone doesn't say each what: each leg for leg moves, each side for arms and trunk */
 function tDose(e){const side=/one-arm|dumbbell row|shoulder press|dead bug|bird dog|pallof|plank|rotation|chop|carry/i.test(e.name||'');
   return String(e.reps??'').replace(/\beach\b(?!\s+(?:leg|arm|side|way|position|area))/gi,side?'each side':'each leg')}
+
+/* one figure for each week as bars you can tap, with that week's rides underneath */
+function tWkBars(key,W,val,say,top){const V=W.map(m=>{const R=S.reviews.filter(r=>r.date>=m&&r.date<addDays(m,7)&&val(r)>0).sort((a,b)=>a.date.localeCompare(b.date));return {m,R,v:R.reduce((a,r)=>a+val(r),0)}}),mx=Math.max(1,...V.map(x=>x.v)),now=mondayOf(today());
+  return xbHTML(key,V.map(x=>({id:x.m,lab:esc(fmtDate(x.m,{day:'numeric',month:'short'})),top:x.v?top(x.v):'',on:x.v>0,say:`${xbWk(x.m)}: ${say(x.v)}`,cols:[[[x.v/mx*100,x.m===now?'var(--fitl)':'var(--tbar)']]],ttl:xbWk(x.m),sub:x.v?say(x.v)+xbNow(x.m):'',det:()=>x.R.map(r=>xbRow(r)).join('')||`<p class="mut xbn">${tr('No rides logged this week.')}</p>`})),{labs:4})+xbBox(key)}
 
 /* ================= Tarmo: solid colour sessions, ride tiles and the opening page ================= */
 const isLongR=r=>r.k==='endurance'&&(rideMin(r)>=150||/long ride/i.test(r.n)), rk=r=>isLongR(r)?'long':r.k;
