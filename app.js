@@ -6488,15 +6488,18 @@ function sharesHTML(){
   if(acctOn()&&ageOf(bornDate())<18&&bornDate())return `<div class="section"><div class="hd"><h3>${tr('Share with a coach')}</h3></div><p class="mut">${tr('Coach sharing is off for under-18s.')}</p></div>`;
   sharesCheck();
   const L=sharesLive();
-  return `<div class="section"><div class="hd"><h3>Share with a coach</h3></div><div class="panel stack small">
-    <p class="mut">${tr('A link to your plan, logged rides and niggles. Your coach can write notes to you. Anything more (changing your plan, full ride analysis, private details or your cycle) is off unless you tick it below, and you can change it at any time. Links last 90 days and you can turn one off whenever you like.')}</p>
-    <div class="row" style="gap:8px;align-items:flex-end"><div class="fld" style="flex:1;min-width:160px"><label for="sh_lbl">Who it’s for <span class="mut">(optional)</span></label><input id="sh_lbl" maxlength="60" placeholder="e.g. Coach Sam"></div><button class="btn" data-act="shareNew">Create link</button></div>
+  const on=x=>{const n=SHARE_PERMS.filter(([k])=>x[k]).length;return n?`${n} ${tr('on')}`:tr('All off')};
+  return `<div class="shp"><p class="mut">${tr(isTarmo()?'Your coach gets a link to your plan, logged rides and niggles, and can write notes to you.':'Your coach gets a link to your plan, logged runs and niggles, and can write notes to you.')}</p>
+    ${L.length?`<div class="cfl">${L.map(x=>`<div class="shrow"><div style="min-width:0"><strong>${esc(x.label||tr('Read-only link'))}</strong><span class="small mut">${x.expires_at?`${tr('Ends')} ${esc(fmtDate(x.expires_at.slice(0,10),{day:'numeric',month:'long'}))}`:`${tr('Made')} ${esc(fmtDate(x.created_at.slice(0,10),{day:'numeric',month:'long'}))}`}</span></div>
+      <div class="row" style="gap:6px"><button class="btn sm" data-act="shareCopy" data-t="${esc(x.token)}">${tr('Copy link')}</button><button class="btn sm ghost" data-act="shareOff" data-t="${esc(x.token)}">${tr('Turn off')}</button></div>
+      <div class="shin">${cfRow('shp_'+x.token.slice(0,8),tr('What they can do'),'',on(x),`<div class="shperm"><label><input type="checkbox" data-act="shareNotes" data-t="${esc(x.token)}" ${x.allow_notes===false?'':'checked'}> ${tr('Write notes to me')}</label>${SHARE_PERMS.map(([k,l])=>`<label><input type="checkbox" data-act="shareFlag" data-k="${k}" data-t="${esc(x.token)}" ${x[k]?'checked':''}> ${tr(l)}</label>`).join('')}</div>`)}</div></div>`).join('')}</div>`:''}
     ${(()=>{const x=S.shNew&&L.find(y=>y.token===S.shNew);return x?`<div class="panel stack small shready" id="shReady"><p><strong>${tr('Link ready')}${x.label?` ${tr('for')} ${esc(x.label)}`:''}</strong></p><input readonly value="${esc(shareUrl(x.token))}" aria-label="${esc(tr('Coach link'))}" data-shsel><div class="row" style="gap:8px"><button class="btn sm primary" data-act="shareCopy" data-t="${esc(x.token)}">${tr('Copy')}</button><button class="btn sm" data-act="shareSend" data-t="${esc(x.token)}">${tr('Share')}</button></div><p class="mut">${tr('Send it to your coach. They open it in any browser and press “Add to my athletes” to keep it.')}</p></div>`:''})()}
-    <fieldset class="fld shperm"><legend>${tr('What this coach can also do')} <span class="mut">(${tr('all off unless you tick them')})</span></legend>${SHARE_PERMS.map(([k,l,h])=>`<label><input type="checkbox" id="sh_${k}"> <span><strong>${tr(l)}</strong><span class="small mut">${tr(h)}</span></span></label>`).join('')}</fieldset>
-    ${L.length?`<div class="stack" style="gap:0">${L.map(x=>`<div class="shrow"><div style="min-width:0"><strong>${esc(x.label||'Read-only link')}</strong><span class="small mut">Made ${esc(fmtDate(x.created_at.slice(0,10),{day:'numeric',month:'short'}))}${x.expires_at?` · ends ${esc(fmtDate(x.expires_at.slice(0,10),{day:'numeric',month:'short'}))}`:''}</span></div>
-      <div class="row" style="gap:6px"><button class="btn sm" data-act="shareCopy" data-t="${esc(x.token)}">Copy link</button><button class="btn sm ghost" data-act="shareOff" data-t="${esc(x.token)}">Turn off</button></div><div class="shperm small" style="flex-basis:100%"><label><input type="checkbox" data-act="shareNotes" data-t="${esc(x.token)}" ${x.allow_notes===false?'':'checked'}> ${tr('Write notes to me')}</label>${SHARE_PERMS.map(([k,l])=>`<label><input type="checkbox" data-act="shareFlag" data-k="${k}" data-t="${esc(x.token)}" ${x[k]?'checked':''}> ${tr(l)}</label>`).join('')}</div></div>`).join('')}</div>`:''}
-  </div></div>`;
+    <div class="fld"><label for="sh_lbl">${tr('Who it’s for')} <span class="mut">(${tr('optional')})</span></label><input id="sh_lbl" maxlength="60" placeholder="${esc(tr('e.g. Coach Sam'))}"></div>
+    <div class="cfl">${cfRow('shPerm',tr('What they can also do'),tr('Change my plan, full analysis, private details, cycle'),tr('All off'),`<div class="shperm">${SHARE_PERMS.map(([k,l,h])=>`<label><input type="checkbox" id="sh_${k}" data-shp> <span><strong>${tr(l)}</strong><span class="small mut">${tr(h)}</span></span></label>`).join('')}</div>`)}</div>
+    <button class="btn primary block" data-act="shareNew">${tr('Create link')}</button>
+    <p class="hint">${tr('Links last 90 days. You can turn one off, or change what they can do, whenever you like.')}</p></div>`;
 }
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-shp]')){const n=$$('[data-shp]:checked').length;cfSet(document,'shPerm',null,n?`${n} ${tr('on')}`:tr('All off'))}});
 /* what a coach can do beyond seeing the plan and run summaries. Nothing here is on unless the runner ticks it */
 const SHARE_PERMS=[['can_edit','Change my plan','They can move, change, add or remove sessions you haven’t ridden yet. You’ll see who changed what, and can put any session back.'],
   ['show_analysis','See my full ride analysis','Maps, splits and heart rate for your last 30 rides.'],
@@ -6592,7 +6595,7 @@ function vCoach(){
 function coachEntryHTML(){
   if(!shareCan())return '';
   const n=coachList().length;
-  return `<div class="section"><div class="hd"><h3>${tr('Coach dashboard')}</h3></div><div class="panel stack small"><p class="mut">${tr('Coaching other riders? Add the links they share with you and see who needs attention first.')}</p><a class="btn" href="#coach" style="align-self:flex-start">${n?`${tr('Open')} (${n})`:tr('Set it up')}</a></div></div>`;
+  return `<div class="cfl">${cfGo('data-act="goCoach"',tr('Coach dashboard'),n?`${n} ${tr(n===1?'athlete':'athletes')}`:tr(isTarmo()?'For coaching other riders':'For coaching other runners'))}</div>`;
 }
 
 /* the page someone sees when they open a shared link */
@@ -12553,44 +12556,62 @@ async function submitRest(form){
 }
 
 /* ---------- editor ---------- */
+/* a plain row that drops down: what it is, what's chosen now, and the choices inside */
+const cfRow=(k,l,sub,val,body)=>`<details class="cf" data-k="${k}" ${S.open[k]?'open':''}><summary><span class="cft"><b>${l}</b><small data-cfs="${k}"${sub?'':' hidden'}>${esc(sub||'')}</small></span><em data-cfv="${k}">${esc(val||'')}</em></summary><div class="cfb">${body}</div></details>`;
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;const f=e.target.closest('#bpForm,#tbForm,#setupForm'),n=f&&f.querySelector('.nppill[data-act=bpStep]');if(n){e.preventDefault();e.target.blur();n.click()}});
+const cfGo=(act,l,sub,cls)=>`<button type="button" class="cfg ${cls||''}" ${act}><span class="cft"><b>${l}</b>${sub?`<small>${sub}</small>`:''}</span>${GL_IC.go}</button>`;
+function cfSet(root,k,sub,val){const a=root.querySelector(`[data-cfs="${k}"]`),b=root.querySelector(`[data-cfv="${k}"]`);if(a&&sub!=null){a.textContent=sub;a.hidden=!sub}if(b&&val!=null)b.textContent=val}
+/* the rows say what's chosen while the form is being filled in, before it is saved */
+function cfSums(f){const v=n=>{const e=f.elements[n];return e&&'value' in e?String(e.value).trim():''},sel=n=>{const e=f.elements[n];return e&&e.selectedOptions&&e.selectedOptions[0]?e.selectedOptions[0].textContent:''},tk=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(x=>x.parentElement.textContent.trim());
+  if(f.id==='nutForm'){const L=[...f.querySelectorAll('.tachip')].map(x=>x.firstChild.textContent.trim()),d=tk('restrict'),al=v('allergies'),w=[f.elements.fridge&&f.elements.fridge.checked&&tr('Fridge'),f.elements.microwave&&f.elements.microwave.checked&&tr('Microwave')].filter(Boolean);
+    cfSet(f,'nuMeals',[v('breakfastTime'),v('lunchTime'),v('dinnerTime')].filter(Boolean).join(', '));cfSet(f,'nuTime',null,sel('trainingTime'));cfSet(f,'nuPrep',null,sel('prep'));cfSet(f,'nuFuel',null,sel('fuelPref'));
+    cfSet(f,'nuLike',L.length?L.slice(0,3).join(', ')+(L.length>3?` ${tr('and')} ${L.length-3} ${tr('more')}`:''):tr('None chosen'));cfSet(f,'nuDiet',d.concat(al?[al]:[]).join(', ')||tr('None'));cfSet(f,'nuDis',v('dislikes')||tr('None'));cfSet(f,'nuWork',w.join(', ')||tr('No fridge or microwave'))}
+  if(f.id==='edForm'){const n=v('notes');cfSet(f,'edNote',n?n.length>60?n.slice(0,58)+'…':n:tr('None yet'));cfSet(f,'edStat',null,sel('status'));cfSet(f,'edRec',[v('recDur')&&`${v('recDur')} ${v('recType')}`.trim(),v('rpe')&&`${tr('effort')} ${v('rpe')}${/^\d+([–-]\d+)?$/.test(v('rpe'))?' '+tr('out of 10'):''}`].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())||tr('Not set'))}}
+document.addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('#nutForm,#edForm');if(f)cfSums(f)});
+document.addEventListener('change',e=>{const f=e.target.closest&&e.target.closest('#nutForm,#edForm');if(f)cfSums(f)});
+document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('#nutForm');if(f)setTimeout(()=>{if(f.isConnected)cfSums(f)},60)});
+/* the parts of a ride that can be changed here: a plain warm-up, repeats and cool-down. Anything else is built from blocks */
+function edRide(s){const L=s&&s.type==='ride'&&s.kind!=='event'&&!s.test&&!under18()&&Array.isArray(s.rideSteps)?s.rideSteps:null;if(!L||typeof TZ==='undefined')return null;const st=x=>Array.isArray(x);
+  if(L.length===3&&st(L[0])&&st(L[2])&&st(L[1]))return {wu:L[0][0],main:L[1][0],cd:L[2][0]};
+  if(L.length===3&&st(L[0])&&st(L[2])&&L[1].s&&L[1].s.length===2&&L[1].s.every(st)&&L[1].s[0][1]!=='SP')return {wu:L[0][0],r:L[1].r,on:L[1].s[0][0],off:L[1].s[1][0],z:L[1].s[0][1],own:!!(L[1].s[0][2]||{}).p,cd:L[2][0]};return null}
+function edRideSave(x,g){const R=edRide(x);if(!R)return;const L=x.rideSteps=clone(x.rideSteps),n=k=>+String(g(k)).replace(',','.');L[0][0]=n('rdWu');L[2][0]=n('rdCd');
+  if(R.r){const b=L[1],z=g('rdZ'),old=`${R.r} × ${fmtKm(R.on)} min`,neu=`${n('rdN')} × ${fmtKm(n('rdOn'))} min`;b.r=n('rdN');b.s[0][0]=n('rdOn');b.s[1][0]=n('rdOff');
+    if(x.title.includes(old))x.title=x.title.replace(old,neu);
+    if(z&&z!==R.z){const a=TZ[R.z].n,c=TZ[z].n;b.s[0][1]=z;if(b.s[0][2])delete b.s[0][2].p;x.kind={V:'vo2long',TH:'threshold',SS:'sweetspot',T:'tempo'}[z]||x.kind;if(x.title.startsWith(a))x.title=c+x.title.slice(a.length)}}
+  else L[1][0]=n('rdMain');x.durationMin=Math.round(stepsMin(L))}
 function openEditor(id){
   const s=sessionById(id); S.sheetKind='edit';S.sheetCtx=id;
   const f=(n,l,v,t='text',x='')=>`<div class="fld"><label for="ed_${n}">${l}</label><input id="ed_${n}" name="${n}" type="${t}" value="${esc(v??'')}" ${x}></div>`;
   const ta=(n,l,v)=>`<div class="fld"><label for="ed_${n}">${l}</label><textarea id="ed_${n}" name="${n}">${esc(v||'')}</textarea></div>`;
-  const run=isRun(s.type);
-  showSheet(`<div class="bar"><span class="lbl">Edit session</span><button class="btn sm ghost" data-act="close">Close</button></div>
+  const run=isRun(s.type),q=s.type==='quality'||+s.reps>0,R=edRide(s),nk='number',km='step="0.1" min="0" max="10" inputmode="decimal"',mn='step="any" min="0" max="600" inputmode="decimal"',secs=!!s.intervalSec&&!s.intervalKm,
+   each=f('intervalKm',tr('Each (km)'),s.intervalKm,nk,km),eachT=f('intervalDur',tr('Each (min:sec)'),s.intervalSec?fmtClock(s.intervalSec):'','text','inputmode="numeric"'),
+   ends=run?`<div class="fg2">${f('wuKm',tr('Warm-up (km)'),s.warmup?.km,nk,km)}${f('cdKm',tr('Cool-down (km)'),s.cooldownKm,nk,km)}</div>`:'',
+   reps=run?`<div class="fg2">${f('reps',tr('Reps'),s.reps,nk,'min="0" max="30" inputmode="numeric"')}${secs?eachT:each}</div>`:'',zo=R&&R.r?['T','SS','TH','V'].concat(['T','SS','TH','V'].includes(R.z)?[]:[R.z]):[];
+  showSheet(`<div class="bar"><button class="btn sm ghost" data-act="close">← ${tr('Session')}</button></div>
+   <h1 class="edh">${tr('Edit session')}</h1>
    <form id="edForm" novalidate>
-    ${f('title','Workout title',s.title)}
-    <div class="fg2">${f('date','Date',s.date,'date')}<div class="fld"><label for="ed_status">Completion status</label><select id="ed_status" name="status">${Object.entries(STATUS_LABEL).filter(([k])=>k!=='missed').map(([k,l])=>`<option value="${k}" ${s.status===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
-    ${ta('objective','Training objective',s.objective)}
-    ${run?`<p class="lbl">Structure</p>
-     <div class="fg2 fg3">
-      ${s.type==='quality'?'':f('distanceKm','Target distance (km)',s.distanceKm,'number','step="0.1" min="0" max="60" inputmode="decimal"')}
-      ${f('wuKm','Warm-up (km)',s.warmup?.km,'number','step="0.1" min="0" max="10" inputmode="decimal"')}
-      ${f('cdKm','Cool-down (km)',s.cooldownKm,'number','step="0.1" min="0" max="10" inputmode="decimal"')}
-      ${f('reps','Repetitions',s.reps,'number','min="0" max="30" inputmode="numeric"')}
-      ${f('intervalKm','Interval distance (km)',s.intervalKm,'number','step="0.1" min="0" max="10" inputmode="decimal"')}
-      ${f('intervalDur','Or interval duration (m:ss)',s.intervalSec?fmtClock(s.intervalSec):'','text','inputmode="numeric"')}
-      ${f('paceMin','Pace from (/km)',s.paceMin,'text','inputmode="numeric" placeholder="5:30"')}
-      ${f('paceMax','Pace to (/km)',s.paceMax,'text','inputmode="numeric" placeholder="5:45"')}
-      ${f('rpe','Target RPE',s.rpe)}
-      ${f('recDur','Recovery (m:ss)',s.recovery?.sec?fmtClock(s.recovery.sec):'','text','inputmode="numeric"')}
-      ${f('recType','Recovery type',s.recovery?.type||'','text','placeholder="Easy jog"')}
-     </div>
-     ${f('wuText','Warm-up instructions',s.warmup?.text)}
-     ${f('drills','Dynamic mobility / drills',s.drills)}
-     ${f('strides','Strides',s.strides)}
-     ${f('mainSet','Main set description',s.mainSet)}`:''}
-    ${s.type==='strength'||s.type==='plyo'?`<p class="lbl">Exercises</p><div class="rowsx" id="exRows">${s.exercises.map((e,i)=>exRow(edShown(s,e),s.type,i)).join('')}</div><button type="button" class="btn sm" data-act="addRow" data-k="${s.type==='plyo'?'exPlyo':'exGym'}">Add exercise</button>`:''}
-    ${ta('why','Why it matters',s.why)}
-    ${ta('feel','What success feels like',s.feel)}
-    ${ta('mistakes','Common mistakes',s.mistakes)}
-    ${ta('coachNotes','Coaching notes',s.coachNotes)}
-    ${ta('alternative','Alternative if tired, sore or unable to complete',s.alternative)}
-    ${ta('notes','Your notes',s.notes)}
+    ${f('title',tr('Title'),s.title)}
+    ${f('date',tr('Date'),s.date,'date')}
+    ${run?`${s.type==='quality'?'':f('distanceKm',tr('Distance (km)'),s.distanceKm,nk,'step="0.1" min="0" max="60" inputmode="decimal"')}${q?ends+reps:''}
+     <div class="fg2">${f('paceMin',tr('Pace from (/km)'),s.paceMin,'text','inputmode="numeric" placeholder="5:30"')}${f('paceMax',tr('Pace to (/km)'),s.paceMax,'text','inputmode="numeric" placeholder="5:45"')}</div>`:''}
+    ${R?`<div class="fg2">${f('rdWu',tr('Warm-up (min)'),R.wu,nk,mn)}${f('rdCd',tr('Cool-down (min)'),R.cd,nk,mn)}</div>${R.r?`<div class="fg2">${f('rdN',tr('Reps'),R.r,nk,'min="1" max="40" inputmode="numeric"')}${f('rdOn',tr('Each (min)'),Math.round(R.on*100)/100,nk,mn)}</div>
+     ${f('rdOff',tr('Recovery (min)'),Math.round(R.off*100)/100,nk,mn)}<div class="fld"><label for="ed_rdZ">${tr('Effort')}</label><select id="ed_rdZ" name="rdZ">${zo.map(z=>`<option value="${z}" ${z===R.z?'selected':''}>${esc(tr(TZ[z].n))} · ${TZ[z].p?`${TZ[z].p.join('–')}% FTP`:TZ[z].r.join('–')}</option>`).join('')}</select></div>`:f('rdMain',tr('Main part (min)'),R.main,nk,mn)}`:''}
+    ${s.type==='strength'||s.type==='plyo'?`<div class="fld"><span class="edl">${tr('Exercises')}</span><div class="rowsx" id="exRows">${s.exercises.map((e,i)=>exRow(edShown(s,e),s.type,i)).join('')}</div><button type="button" class="btn sm" data-act="addRow" data-k="${s.type==='plyo'?'exPlyo':'exGym'}">${tr('Add exercise')}</button></div>`:''}
+    <div class="cfl">
+    ${run?cfRow('edRec',tr(q?'Recovery and effort':'Warm-up, reps and effort'),'','',`${q?'':ends+reps}<div class="fg2">${f('recDur',tr('Recovery (min:sec)'),s.recovery?.sec?fmtClock(s.recovery.sec):'','text','inputmode="numeric"')}${f('recType',tr('Recovery type'),s.recovery?.type||'','text',`placeholder="${esc(tr('Easy jog'))}"`)}</div><div class="fg2">${f('rpe',tr('Effort (out of 10)'),s.rpe)}${secs?each:eachT}</div>`):''}
+    ${cfRow('edCoach',tr(run?'Warm-up drills and coaching notes':'Coaching notes'),tr('What to do, why, and an easier option'),'',`${run?f('mainSet',tr('Main set'),s.mainSet)+f('wuText',tr('Warm-up'),s.warmup?.text)+f('drills',tr('Mobility and drills'),s.drills)+f('strides',tr('Strides'),s.strides):''}
+    ${ta('objective',tr('What to do'),s.objective)}
+    ${ta('why',tr('Why it matters'),s.why)}
+    ${ta('feel',tr('How it should feel'),s.feel)}
+    ${ta('mistakes',tr('Common mistakes'),s.mistakes)}
+    ${ta('coachNotes',tr('Coaching notes'),s.coachNotes)}
+    ${ta('alternative',tr('An easier option'),s.alternative)}`)}
+    ${cfRow('edStat',tr('Status'),'','',`<div class="fld"><label for="ed_status" class="sr">${tr('Status')}</label><select id="ed_status" name="status">${Object.entries(STATUS_LABEL).filter(([k])=>k!=='missed').map(([k,l])=>`<option value="${k}" ${s.status===k?'selected':''}>${esc(tr(l))}</option>`).join('')}</select></div>`)}
+    ${cfRow('edNote',tr('Your notes'),'','',`<div class="fld"><label for="ed_notes" class="sr">${tr('Your notes')}</label><textarea id="ed_notes" name="notes">${esc(s.notes||'')}</textarea></div>`)}
+    </div>
     <p class="err" id="edErr" hidden></p>
-    <button class="btn primary block" type="submit" id="edBtn">Save changes</button>
-   </form>`);
+    <button class="btn primary block" type="submit" id="edBtn">${tr('Save changes')}</button>
+   </form>`);const F=$('#edForm');if(F)cfSums(F);
 }
 /* Edit shows the same sets and reps as the session does. Saving changes only the exercises whose figures were changed: the rest, with their notes, stay as they are */
 const edShown=(s,e)=>gymOK(s)?Object.assign({},e,glPlan(e)):e;
@@ -12614,7 +12635,9 @@ async function submitEditor(form){
     if(g('recDur')&&!Number.isFinite(parseClock(g('recDur'))))errs.push('Recovery should look like 1:30.');
     if(g('paceMin')&&g('paceMax')&&paceSec(g('paceMin'))>paceSec(g('paceMax')))errs.push('“Pace from” should be the quicker pace.');
   }
-  if(errs.length){er.textContent=[...new Set(errs)].join(' ');er.hidden=false;return}
+  const R=edRide(s);if(R){const bad=k=>{const v=+String(g(k)).replace(',','.');return !String(g(k)).trim()||!(v>=0&&v<=600)};if(['rdWu','rdCd'].concat(R.r?['rdOn','rdOff']:['rdMain']).some(bad)||R.r&&(!(+g('rdN')>=1&&+g('rdN')<=40)||+g('rdN')%1||!(+g('rdOn')>0))||!R.r&&!(+g('rdMain')>0))errs.push(tr('Write the minutes and reps as numbers.'))}
+  if(errs.some(x=>/Interval duration|Recovery should|reps must/.test(x))){const d=form.querySelector('[data-k=edRec]');if(d)d.open=true}
+  if(errs.length){er.textContent=[...new Set(errs)].join(' ');er.hidden=false;er.scrollIntoView({block:'nearest'});return}
   if(run&&['long','easy','run'].includes(s.type)){const nk=n('distanceKm'), lb=longestBefore(g('date'),[s.id]);
     if(nk&&lb&&nk>lb*CAP+0.05&&nk>(+s.distanceKm||0)&&!(await confirmBox(`${fmtKm(nk)} km is ${Math.round((nk/lb-1)*100)}% longer than your longest run in the 30 days before (${fmtKm(lb)} km). ${capRiskText()}`,'Save anyway')))return}
   btn.disabled=true;btn.textContent='Saving…';
@@ -12622,6 +12645,7 @@ async function submitEditor(form){
     await mutateSession(id,x=>{
       x.title=g('title');x.date=g('date');x.status=g('status');x.objective=g('objective');x.why=g('why');x.feel=g('feel');x.mistakes=g('mistakes');
       x.coachNotes=g('coachNotes');x.alternative=g('alternative');x.notes=g('notes');
+      if(R)edRideSave(x,g);
       if(run){
         if(s.type!=='quality'&&n('distanceKm')!=null)x.distanceKm=n('distanceKm');
         x.warmup={km:n('wuKm')||0,text:g('wuText')};x.cooldownKm=n('cdKm')||0;x.reps=n('reps')||null;x.intervalKm=n('intervalKm')||null;
@@ -13523,7 +13547,7 @@ function vSettings(){
     ${hasPlan()?`    <div class="fg2"><div class="fld"><label for="st_start">Plan start (Monday)</label><input type="date" id="st_start" name="startDate" value="${esc(P.startDate)}"><span class="hint">Changing this shifts every session by the same number of days.</span></div>
     <div class="fld"><label for="st_race">Race date</label><input type="date" id="st_race" name="raceDate" value="${esc(P.raceDate||'')}"></div></div>`:''}
     <p class="err" id="pfErr" hidden></p><button class="btn primary" type="submit" id="pfBtn">Save profile</button></form></div>`],
-   nutrition:['Nutrition',()=>tr('Meals, foods you like, allergies'),()=>nutritionSettingsHTML()],
+   nutrition:['Nutrition preferences',()=>tr('Meals, foods you like, allergies'),()=>nutritionSettingsHTML()],
    rem:['Reminders',()=>tr('Before sessions and weekly reviews'),()=>remindersHTML()],
    coach:['Coach and sharing',()=>tr('Share with a coach, or coach others'),()=>sharesHTML()+coachEntryHTML()],
    health:['Health data',()=>healthOn()?tr('On'):acct().health?tr('Off'):tr('Not answered yet'),()=>PAGES.hset()],
@@ -14035,7 +14059,7 @@ const FD_ASKV=2,fdAsk=()=>fdP().ask||null,fdOn=()=>FOOD_LIVE&&!under18()&&ageKno
 async function fdAnswer(a){const n=Object.assign(clone(S.profile||{}),{food:Object.assign(fdP(),{ask:{a,at:new Date().toISOString(),v:FD_ASKV}}),updatedAt:new Date().toISOString()});try{await save(S.refs.profile,n);S.profile=n;return true}catch(e){toast(errMsg(e),true);return false}}
 const fdDays=()=>Object.keys(S.nutrition).filter(d=>((S.nutrition[d]||{}).food||[]).length);
 /* the choice, in Settings: the same two buttons, and a way to delete what has been logged */
-function fdSetHTML(){if(!FOOD_LIVE||under18())return '';const a=(fdAsk()||{}).a,n=fdDays().length;return `<section class="kc fdset"><div class="kch"><h3>${tr('Food log')}</h3></div><p>${tr('Save the food and drink I add, to show my carbs and protein for the day.')}</p>${ageKnown()?`<div class="tw n2" role="group" aria-label="${esc(tr('Food log'))}">${[['yes','Yes'],['no','No']].map(([k,l])=>`<button type="button" class="btn${a===k?' on':''}" aria-pressed="${a===k}" data-act="fdSet" data-v="${k}">${tr(l)}</button>`).join('')}</div>`:`<p class="mut">${tr('Add your date of birth first. The food log is for adults.')}</p>`}${n?`<button type="button" class="btn" style="align-self:flex-start" data-act="fdWipe">${tr('Delete my food log')}</button><p class="mut">${n} ${tr(n===1?'day logged':'days logged')}</p>`:''}</section>`}
+function fdSetHTML(){if(!FOOD_LIVE||under18())return '';const a=(fdAsk()||{}).a,n=fdDays().length;return `<section class="fdset cfl">${ageKnown()?`<label class="bpsw"><span>${tr('Food log')}<small>${tr('Save the food and drink I add, to show my carbs and protein for the day.')}</small></span><input type="checkbox" role="switch" data-act="fdSw" ${a==='yes'?'checked':''}><i aria-hidden="true"></i></label>`:`<div class="cfg"><span class="cft"><b>${tr('Food log')}</b><small>${tr('Add your date of birth first. The food log is for adults.')}</small></span></div>`}${n?`<div class="cfg"><span class="cft"><small>${n} ${tr(n===1?'day logged':'days logged')}</small></span><button type="button" class="linkbtn" data-act="fdWipe">${tr('Delete my food log')}</button></div>`:''}</section>`}
 async function fdWipe(){if(!(await confirmBox(tr('Delete every food you’ve logged? This can’t be undone.'),tr('Delete'),'danger')))return;for(const d of fdDays()){const c=S.nutrition[d];if(!(await setNDay(d,{food:[],typed:null,log:c.typed||null})))return}await fdPSave({fav:[],own:[]});toast(tr('Food log deleted'));render()}
 function fdLoad(){if(fdIdx)return Promise.resolve(true);if(fdWait)return fdWait;return fdWait=new Promise(res=>{const go=()=>{fdIdx=new Map();let o=0;for(const x of FOOD_DB)fdIdx.set(x[0],{o:o++,id:x[0],n:x[1],k:x[2],c:x[3],p:x[4],f:x[5],d:x[6]||0,por:x[7]||[],s:(x[1].toLowerCase()+' '+(x[8]||'')),top:!!x[7]});res(true)};if(typeof FOOD_DB!=='undefined')return go();const s=document.createElement('script');s.src='/food.js';s.onload=go;s.onerror=()=>{s.remove();fdWait=null;res(false)};document.head.append(s)})}
 const fdP=()=>Object.assign({fav:[],own:[],hideK:false},(S.profile&&S.profile.food)||{});
@@ -14162,7 +14186,10 @@ function vFuelU18(){const d=today(),day=classifyDay(d),ms=mainSession(d),R=isTar
    <section class="fc"><h3>${tr('Good habits')}</h3><ul><li>${tr('Have breakfast, lunch and dinner every day.')}</li><li>${tr('Take a drink with you and drink when you’re thirsty.')}</li><li>${tr('Worried about food or eating? Talk to an adult you trust or your GP.')}</li></ul></section>
    <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></span></button></div>`}
 /* the way in, on the Fuelling page */
-function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg()?targets(classifyDay(d).cls):null,on=fdOn();return `<button type="button" class="fte fent" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Food log')}${GL_IC.go}</span>${on&&L.length?`<b>${s.un.c.length?`<em>${tr('At least')}</em>`:''}${s.c}<i>${t?`${tr('of')} ${t.carb.join('–')} `:''}g ${tr('carbs')}</i></b>${fdPF(s)}`:`<span class="s">${tr(on?'Add what you eat and drink':'Turn it on to add what you eat and drink')}</span>`}</button>`}
+function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg()?targets(classifyDay(d).cls):null,on=fdOn();const M=FD_M.map(([k,l])=>[l,fdSum(L.filter(x=>x.m===k)).c,L.some(x=>x.m===k)]),top=Math.max(30,...M.map(x=>x[1]));
+  return `<button type="button" class="fent fbox" data-act="fdOpen" data-d="${esc(d)}"><span class="h">${tr('Food log')}${GL_IC.go}</span>${on&&L.length?`<span class="v"><b>${s.un.c.length?`<em>${tr('At least')}</em> `:''}${s.c}</b> ${t?`${tr('of')} ${t.carb.join('–')} `:''}g ${tr('carbs')}</span>`:`<span class="v s">${tr(on?'Add what you eat and drink':'Turn it on to add what you eat and drink')}</span>`}<span class="fbars" aria-hidden="true">${M.map(([l,c,a])=>`<span><i class="${a?'on':''}" style="height:${a?Math.max(8,Math.round(c/top*44)):8}px"></i>${tr(l)}</span>`).join('')}</span></button>`}
+/* one short line for each row; the full advice is inside */
+const fuelShort=(k,x)=>{const s=String(x);return /^Your normal meals are enough|your normal meals are enough/.test(s)?tr('Normal meals are enough'):/^Your next normal meal is usually enough/.test(s)?tr('Your next normal meal is usually enough'):/^A glass of water with your last meal/.test(s)?tr('A glass of water is usually enough'):''};
 
 /* ---------- fuel page ---------- */
 /* a low day can still have a short, hard session in it */
@@ -14206,8 +14233,8 @@ function vFuel(){
     {name:'Guidance low',values:days14.map(x=>targets(classifyDay(x).cls).carb[0]),cls:'mut',dash:true},
     {name:'Guidance high',values:days14.map(x=>targets(classifyDay(x).cls).carb[1]),cls:'mut',dash:true}],yMin:0}}
   const shortL=x=>oneLine(x).split(/(?<=[.;])\s/)[0].replace(/[.;]$/,'');/* the whole first sentence, never cut in the middle */
-  const strip=(()=>{const ds=Array.from({length:7},(_,k)=>addDays(t,k));return `<div class="strip fstrip">${ds.map(x=>{const c=classifyDay(x),T=targets(c.cls),m=mainSession(x);return `<button class="${x===d?'today':''}" data-act="fuelGo" data-d="${x}" aria-label="${esc(fmtDate(x,{weekday:'long'}))}: ${esc(CLS[c.cls].label)} day">${esc(fmtDate(x,{weekday:'short'}).slice(0,2))}<i class="${m?'done':'rest'}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i><b>${hasKg()?Math.round((T.carb[0]+T.carb[1])/2)+'g':tr({low:'Low',moderate:'Mod',high:'High',vhigh:'Max'}[c.cls])}</b></button>`}).join('')}</div>`})();
-  const step=(n,k,ti,tx)=>det('fs'+k,`<span class="fsn">${n}</span><span class="fst"><strong>${tr(ti)}</strong><span class="mut">${esc(shortL(tx))}</span></span>`,`<p>${esc(tx)}</p>`,false);
+  const strip=(()=>{const ds=Array.from({length:7},(_,k)=>addDays(t,k));return `<div class="strip fstrip">${ds.map(x=>{const c=classifyDay(x),T=targets(c.cls),m=mainSession(x);return `<button class="${x===d?'today':''}" aria-pressed="${x===d}" data-act="fuelGo" data-d="${x}" aria-label="${esc(fmtDate(x,{weekday:'long'}))}: ${esc(CLS[c.cls].label)} day">${esc(fmtDate(x,{weekday:'short'}).slice(0,3))}<b>${pd(x).getDate()}</b><i class="${m?'done':'rest'}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i></button>`}).join('')}</div>`})();
+  const step=(n,k,ti,tx)=>det('fs'+k,`<span class="cft fst"><b>${tr(ti)}</b><small class="mut">${esc(fuelShort(k,tx)||shortL(tx))}</small></span>`,`<p>${esc(tx)}</p>`,false);
   return `<div class="stack">
    <h1>${tr('Fuelling')}</h1>
    ${strip}
@@ -14217,9 +14244,8 @@ function vFuel(){
    ${fuelTip(day)}
    <p class="small mut fguide">${tr('These are a guide. If you only train a few days a week, aim for the lower end. If you have diabetes or another condition that affects what you eat, follow your care team’s advice.')}</p>
    ${fdCard(d)}
-   <div class="fsteps">${step(1,'b','Before',B.before)}${step(2,'d','During',B.during)}${step(3,'a','After',B.after)}${step(4,'h','Fluids',B.hyd)}</div>
-   ${det('fHow',tr('How we set your target'),carbHowHTML(day.cls))}
-   ${det('fMore',tr('Meal ideas'),`<div class="stack">
+   <div class="fsteps cfl">${step(1,'b','Before',B.before)}${step(2,'d','During',B.during)}${step(3,'a','After',B.after)}${step(4,'h','Fluids',B.hyd)}
+   ${det('fMore',`<span class="cft"><b>${tr('Meal ideas')}</b></span>`,`<div class="stack">
     <div class="row" style="gap:6px"><button class="btn sm" data-act="fuelNav" data-n="-1" aria-label="Previous day"><svg class="ar l" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></button><label class="sr" for="fuel_d">Date</label><input type="date" id="fuel_d" data-fueldate value="${esc(d)}" style="width:auto;flex:1;max-width:220px;min-height:40px"><button class="btn sm" data-act="fuelNav" data-n="1" aria-label="Next day"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></button>${d!==t?`<button class="btn sm ghost" data-act="fuelNav" data-n="0">Today</button>`:''}</div>
     <p class="small mut">${esc(day.overridden?`You set this day to ${CLS[day.cls].label.toLowerCase()} (suggested: ${CLS[day.auto].label.toLowerCase()}, ${day.why}).`:day.why)} ${plan.t.gkg[0]}–${plan.t.gkg[1]} g/kg carbohydrate${hasKg()?` × ${Math.min(CARB_KG,WKG())} kg`:''}; protein 1.4–1.8 g/kg, about 20–30 g per main meal.</p>${(()=>{const c=cycleNow(d);return c&&(c.phase==='luteal'||c.phase==='pre')?`<p class="small">${tr('Second half of your cycle: you may be hungrier and warmer than usual. A little extra carbohydrate and fluid can help.')}</p>`:''})()}
     <div class="fld"><label for="fuel_ov" class="small">Training-day level</label><select id="fuel_ov" data-fuelov>${[['','Automatic ('+CLS[day.auto].label+')'],['low','Low'],['moderate','Moderate'],['high','High'],['vhigh','Very high']].map(([v,l])=>`<option value="${v}" ${(plan.nd.override||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -14231,7 +14257,8 @@ function vFuel(){
     ${pats.length?`<div class="panel prose" style="max-width:none"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${pats.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><p class="small mut">Possible patterns from limited data, not a diagnosis. Make small changes and see how training responds.</p></div>`
       :`<div class="empty small"><p>No patterns to report. They appear once there are enough check-ins, reviews or nutrition logs to compare.</p></div>`}</div>`,false,tr('last 14 days'),'bEv')}</div>
    ${fuelHistHTML()}</div>`,false)}
-   <button class="smi" data-act="goSet" data-v="nutrition" data-from="fuel"><span class="stx"><b>${tr('Nutrition preferences')}</b><small>${tr('Meals, foods you like, allergies')}</small></span><span class="chev" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></span></button>
+   ${cfGo('data-act="goSet" data-v="nutrition" data-from="fuel"',tr('Nutrition preferences'),tr('Meals, foods you like, allergies'))}
+   ${det('fHow',`<span class="cft"><b>${tr('How we set your target')}</b></span>`,carbHowHTML(day.cls))}</div>
   </div>`;
 }
 function fuelPatterns(){
@@ -14292,24 +14319,21 @@ function hydrationSummary(h){
 function nutritionSettingsHTML(){return fdSetHTML()+nutPrefsHTML()}
 function nutPrefsHTML(){
   const P=NP();
-  const opt=(v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`;
-  return `<div class="section"><div class="hd"><h3>Nutrition preferences</h3></div>
-   <form id="nutForm" class="panel" novalidate>
-    <div class="fg2 fg3">
-     <div class="fld"><label for="nu_b">Breakfast time</label><input type="time" id="nu_b" name="breakfastTime" value="${esc(P.breakfastTime)}"></div>
-     <div class="fld"><label for="nu_l">Lunch time</label><input type="time" id="nu_l" name="lunchTime" value="${esc(P.lunchTime)}"></div>
-     <div class="fld"><label for="nu_d">Dinner time</label><input type="time" id="nu_d" name="dinnerTime" value="${esc(P.dinnerTime)}"></div>
-     <div class="fld"><label for="nu_t">Usual training time</label><select id="nu_t" name="trainingTime">${opt('morning','Morning',P.trainingTime)}${opt('lunchtime','Lunchtime',P.trainingTime)}${opt('evening','Evening',P.trainingTime)}</select></div>
-     <div class="fld"><label for="nu_p">Time to prepare meals</label><select id="nu_p" name="prep">${opt('5','About 5 minutes',P.prep)}${opt('15','About 15 minutes',P.prep)}${opt('30','30 minutes or more',P.prep)}</select></div>
-     <div class="fld"><label for="nu_f">Fuelling preference</label><select id="nu_f" name="fuelPref">${opt('food','Food-based',P.fuelPref)}${opt('sports','Sports products',P.fuelPref)}${opt('mixed','A mixture',P.fuelPref)}</select></div>
-    </div>
-    ${taHTML('likesta',{label:tr('Foods you like'),name:'likes',placeholder:tr('Start typing, e.g. oa for oats'),sel:P.likes.filter(k=>LIKES.some(o=>o[0]===k)),opts:LIKES.map(([k,l])=>[k,l,LIKE_ALIAS[k]||''])})}
-    <fieldset class="fld"><legend>Dietary requirements</legend><div class="chips">${RESTRICT.filter(x=>healthOn()||x[0]!=='nuts').map(([k,l])=>`<label class="chipc"><input type="checkbox" name="restrict" value="${k}" ${P.restrict.includes(k)?'checked':''}> ${l}</label>`).join('')}</div></fieldset>
-    <div class="fld"><label for="nu_dis">Foods you dislike</label><input id="nu_dis" name="dislikes" value="${esc(P.dislikes)}" placeholder="Comma-separated, e.g. salmon, chickpeas"></div>
-    ${healthOn()?`<div class="fld"><label for="nu_al">Other allergies or intolerances</label><input id="nu_al" name="allergies" value="${esc(P.allergies)}" placeholder="Comma-separated; meals containing these words are hidden"><span class="hint">Always check labels yourself: suggestions only filter by name.</span></div>`:''}
-    <div class="row"><label class="check"><input type="checkbox" name="fridge" ${P.fridge?'checked':''}> Fridge available at work</label><label class="check"><input type="checkbox" name="microwave" ${P.microwave?'checked':''}> Microwave available at work</label></div>
-    <p class="err" id="nuErr" hidden></p><button class="btn primary" type="submit" id="nuBtn" style="align-self:flex-start;font-size:15px">Save nutrition preferences</button>
-   </form></div>`;
+  const opt=(v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${esc(tr(l))}</option>`,fl=(id,l,x)=>`<div class="fld"><label for="${id}">${tr(l)}</label>${x}</div>`,al=healthOn();
+  setTimeout(()=>{const f=$('#nutForm');if(f)cfSums(f)},0);
+  return `<form id="nutForm" novalidate><div class="cfl">
+    ${cfRow('nuMeals',tr('Meal times'),[P.breakfastTime,P.lunchTime,P.dinnerTime].join(', '),'',`${fl('nu_b','Breakfast',`<input type="time" id="nu_b" name="breakfastTime" value="${esc(P.breakfastTime)}">`)}${fl('nu_l','Lunch',`<input type="time" id="nu_l" name="lunchTime" value="${esc(P.lunchTime)}">`)}${fl('nu_d','Dinner',`<input type="time" id="nu_d" name="dinnerTime" value="${esc(P.dinnerTime)}">`)}`)}
+    ${cfRow('nuTime',tr('Usual training time'),'','',`<select id="nu_t" name="trainingTime" aria-label="${esc(tr('Usual training time'))}">${opt('morning','Morning',P.trainingTime)}${opt('lunchtime','Lunchtime',P.trainingTime)}${opt('evening','Evening',P.trainingTime)}</select>`)}
+    ${cfRow('nuPrep',tr('Time to cook'),'','',`<select id="nu_p" name="prep" aria-label="${esc(tr('Time to cook'))}">${opt('5','5 minutes',P.prep)}${opt('15','15 minutes',P.prep)}${opt('30','30 minutes or more',P.prep)}</select>`)}
+    ${cfRow('nuFuel',tr('Fuel for training'),'','',`<select id="nu_f" name="fuelPref" aria-label="${esc(tr('Fuel for training'))}">${opt('food','Normal food',P.fuelPref)}${opt('sports','Drinks and gels',P.fuelPref)}${opt('mixed','A mixture',P.fuelPref)}</select>`)}
+    ${cfRow('nuLike',tr('Foods you like'),'','',taHTML('likesta',{label:tr('Foods you like'),name:'likes',placeholder:tr('Start typing, e.g. oa for oats'),sel:P.likes.filter(k=>LIKES.some(o=>o[0]===k)),opts:LIKES.map(([k,l])=>[k,l,LIKE_ALIAS[k]||''])}))}
+    ${cfRow('nuDiet',tr(al?'Diet and allergies':'Diet'),'','',`<fieldset class="fld"><legend class="sr">${tr('Diet')}</legend><div class="chips">${RESTRICT.filter(x=>al||x[0]!=='nuts').map(([k,l])=>`<label class="chipc"><input type="checkbox" name="restrict" value="${k}" ${P.restrict.includes(k)?'checked':''}> ${esc(tr(l))}</label>`).join('')}</div></fieldset>
+     ${al?`<div class="fld"><label for="nu_al">${tr('Other allergies or intolerances')}</label><input id="nu_al" name="allergies" value="${esc(P.allergies)}" placeholder="${esc(tr('e.g. sesame, prawns'))}"></div><p class="hint">${tr('Put a comma between each one. Meals with these words are hidden. Always check labels yourself, because meal ideas only filter by name.')}</p>`:''}`)}
+    ${cfRow('nuDis',tr('Foods you dislike'),'','',`<input id="nu_dis" name="dislikes" value="${esc(P.dislikes)}" aria-label="${esc(tr('Foods you dislike'))}" placeholder="${esc(tr('e.g. salmon, chickpeas'))}"><p class="hint">${tr('Put a comma between each one.')}</p>`)}
+    ${cfRow('nuWork',tr('At work'),'','',`<label class="bpsw"><span>${tr('Fridge')}</span><input type="checkbox" name="fridge" ${P.fridge?'checked':''}><i aria-hidden="true"></i></label><label class="bpsw"><span>${tr('Microwave')}</span><input type="checkbox" name="microwave" ${P.microwave?'checked':''}><i aria-hidden="true"></i></label>`)}
+    </div>${al?`<p class="hint">${tr('Always check labels yourself.')}</p>`:''}
+    <p class="err" id="nuErr" hidden></p><button class="btn primary block" type="submit" id="nuBtn">${tr('Save')}</button>
+   </form>`;
 }
 async function submitNut(form){
   const fd=new FormData(form), btn=$('#nuBtn'), er=$('#nuErr');
@@ -15014,7 +15038,7 @@ function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;dele
 /* ================= events ================= */
 const ACT={
   cmpOpen:el=>openCmp(el.dataset.id),cmpGo:el=>cmpGo(+el.dataset.v),cmpBack:()=>{const C=S.cmp;S.cmp=null;openHist(C.id);$('#sheetin').scrollTop=C.y||0},
-  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},fdWipe:()=>fdWipe(),
+  fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),fdSet:async el=>{if(await fdAnswer(el.dataset.v))render()},goCoach:()=>{location.hash='#coach'},fdWipe:()=>fdWipe(),fdSw:async el=>{const y=el.checked,ok=await fdAnswer(y?'yes':'no');if(!ok)el.checked=!y},
   term:el=>showTerm(el),
   weekFull:el=>openWeekOverview(el&&el.dataset.m||undefined),addKg:()=>openKg(),close:()=>sheetBack(),closeSheet:()=>sheetBack(),
   detail:el=>{const y=el.dataset.keep?S.detY:null;openDetail(el.dataset.id);if(y!=null)$('#sheetin').scrollTop=y},detMore:el=>{S.detY=$('#sheetin').scrollTop;S.detMore=true;S.detFor=el.dataset.id;S.sheetKind='detail';S.sheetCtx=el.dataset.id;showSheet(moreSessHTML(sessionById(el.dataset.id)));loadAudit(el.dataset.id)},detBack:el=>{const y=S.detY||0;S.detMore=false;openDetail(el.dataset.id);$('#sheetin').scrollTop=y},moreOpen:el=>moreOpen(el.dataset.k),homeDay:el=>{S.homeDay=el.dataset.d===today()?null:el.dataset.d;render();scrollTo(0,0)},
@@ -15232,7 +15256,7 @@ const DIRTY='#rvForm,#edForm,#evForm,#brForm,#prefForm,#profForm,#personForm,#ta
 for(const ev of ['input','change'])document.addEventListener(ev,e=>{const f=e.target.closest&&e.target.closest('#sheetin form');if(f&&f.matches(DIRTY)&&e.isTrusted)S.dirty=true},true);
 document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest&&e.target.closest('#sheetin form .pick button,#sheetin form [data-act=pick],#sheetin form [data-act=compSet],#sheetin form [data-act=rvKind]'))S.dirty=true},true);
 const busy=new WeakSet();
-document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(busy.has(f))return;busy.add(f);
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(busy.has(f))return;{const n=f.matches('#bpForm,#tbForm,#setupForm')&&f.querySelector('.nppill[data-act=bpStep]');if(n){n.click();return}}busy.add(f);
   try{const h={authForm:submitAuth,setupForm:submitSetup,fbForm:()=>fbSubmit(),fbCodeForm:()=>fbCode(),shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),kgForm:f=>saveKg(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
 function clockField(t){return t&&t.tagName==='INPUT'&&t.type!=='time'&&t.type!=='date'&&(t.hasAttribute('data-clock')||/\d:\d\d/.test(t.placeholder||''))}
 document.addEventListener('focusin',e=>{const t=e.target;if(clockField(t)&&t.inputMode!=='decimal')t.inputMode='decimal'});
