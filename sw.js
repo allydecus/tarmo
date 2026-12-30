@@ -3,7 +3,7 @@
    Supabase API calls are never cached. */
 const VERSION = 'tarmo-v1';
 const SHELL = ['/', '/index.html', '/app.js', '/config.js', '/manifest.webmanifest', '/icon-192.png?c=2', '/icon-512.png?c=2', '/icon-maskable-192.png?c=2', '/icon-maskable-512.png?c=2', '/apple-touch-icon.png?c=2',
-  'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Hanken+Grotesk:wght@500&display=swap', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
+  'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&display=swap', '/passo-sans-regular.woff', '/passo-sans-bold.woff', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
 });

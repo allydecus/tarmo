@@ -3407,7 +3407,7 @@ function pbHTML(){
   const chips=[['all','All time'],['12m','Last 12 months'],...years.map(y=>[y,y])];
   const recent=addDays(today(),-14);
   return `<div class="kc"><div class="kch"><h3>${tr('Personal bests')}</h3>${ddSel('pbPer',chips.map(([v,l])=>[v,tr(l)]),per,'Period')}</div>
-   ${rows.length?`<div class="pbscroll"><table class="pbt pb3"><thead><tr><th scope="col">${tr('Distance')}</th>${[1,2,3].map(n=>`<th scope="col">${pbMedal(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>{const T=pbTop3(all,per,x.D);return `<tr><th scope="row"><button type="button" data-act="sharePB" data-d="${x.D}" aria-label="${esc(`${tr(x.label)}: ${tr('share your best')}`)}"><span>${esc(tr(x.label).replace('Half marathon','Half'))}<i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></span></button>${x.b.date>=recent&&x.isAll?`<span class="pbnew">${tr('New')}</span>`:''}</th>${[0,1,2].map(k=>{const e=T[k];if(!e)return '<td><span class="mut">–</span></td>';const run=e.rid&&S.reviews.some(r=>r.id===e.rid),c=`<b>${fmtClock(e.sec)}${run?'<i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i>':''}</b><small>${e.date?esc(fmtDate(e.date,{day:'numeric',month:'short',year:'2-digit'})):tr('Entered')}</small>`;return `<td>${run?`<button type="button" data-act="hist" data-id="${esc(e.rid)}" aria-label="${esc(`${tr(x.label)} ${fmtClock(e.sec)}, ${tr('open this run')}`)}">${c}</button>`:`<span class="pbc">${c}</span>`}</td>`}).join('')}</tr>`}).join('')}</tbody></table></div>${UI.m(tr('Includes your best stretches inside longer runs. Tap a time to open the run, or a distance to share it.'))}`
+   ${rows.length?`<div class="pbl">${rows.map(x=>{const T=pbTop3(all,per,x.D);if(!T[0])return '';const dt=e=>e.date?esc(fmtDate(e.date,{day:'numeric',month:'short',year:'numeric'})):tr('Entered'),has=e=>e.rid&&S.reviews.some(r=>r.id===e.rid),go=e=>has(e)?'<i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i>':'',el=(e,c,h)=>has(e)?`<button type="button" class="${c}" data-act="hist" data-id="${esc(e.rid)}" aria-label="${esc(`${tr(x.label)} ${fmtClock(e.sec)}, ${tr('open this run')}`)}">${h}</button>`:`<div class="${c}">${h}</div>`;return `<div class="pbi"><div class="pbh"><div class="pd1"><span>${esc(tr(x.label))}${x.b.date>=recent&&x.isAll?` <span class="pbnew">${tr('New')}</span>`:''}</span><small>${dt(T[0])} · <button type="button" class="linkbtn pbsh" data-act="sharePB" data-d="${x.D}" aria-label="${esc(`${tr(x.label)}: ${tr('share your best')}`)}">${tr('Share')}</button></small></div>${el(T[0],'pb1',`<b>${fmtClock(T[0].sec)}</b>${go(T[0])}`)}</div>${T[1]?`<div class="pb2">${[1,2].filter(k=>T[k]).map(k=>el(T[k],'pbx',`${pbMedal(k+1)}<span class="v">${fmtClock(T[k].sec)}${go(T[k])}</span><small>${dt(T[k])}</small>`)).join('')}</div>`:''}</div>`}).join('')}</div>${UI.m(tr('Includes your best stretches inside longer runs. Tap a time to open the run.'))}`
      :`<div class="empty small"><p>${per==='all'?'No personal bests yet. They appear as runs sync from your watch, or when you log runs with distance and time.':'No efforts recorded in this period.'}</p></div>`}
    ${S.pbScan?`<p class="small mut">Checking runs… ${S.pbScan.done} of ${S.pbScan.total}</p>`:unscanned?`<div class="row" style="align-items:center;gap:10px"><button class="btn sm" data-act="pbScan">Add maps, analysis and PBs to synced runs</button><span class="small mut">${unscanned} run${unscanned===1?'':'s'} not checked yet</span></div>`:''}
 </div>`;
@@ -3970,7 +3970,7 @@ const numW=n=>(LANG==='it'?NUM_IT:NUM_EN)[n]||String(n), cap1=t=>String(t).charA
 const wrRide=()=>isTarmo(), wrIs=x=>wrRide()?x.type==='ride':isRun(x.type||'run'), wrHM=m=>{m=Math.round(m);return m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`};
 /* the colour of a day: the hardest thing in it. A long run or ride with hard efforts counts as hard */
 const wrEff=s=>s.type==='long'&&+s.finishKm>0&&isRun(s.type)?'dh':dotCls('completion' in s?revSess(s):s)||'dg';
-const WR_C={dh:'var(--hard)',dm:'var(--x-mod)',dl:'var(--c-long)',de:'var(--x-easy,var(--c-easy))',dg:'var(--wrgym)'},WR_L={dh:'Hard',dm:'Moderate',dl:'Long',de:'Easy',dg:'Gym'};
+const WR_C={dh:'var(--hard)',dm:'var(--x-mod)',dl:'var(--c-long)',de:'var(--x-easy,var(--c-easy))',dg:'var(--sup)'},WR_L={dh:'Hard',dm:'Moderate',dl:'Long',de:'Easy',dg:'Gym'};
 function weekFacts(a){
   const b=addDays(a,6),t=today(),over=b<t,ride=wrRide(),pl=allSessions().filter(s=>s.type!=='rest'&&!isRested(s)&&s.date>=a&&s.date<=b),ids=new Set(pl.map(s=>s.id));
   const rv=S.reviews.filter(r=>r.date>=a&&r.date<=b&&r.completion!=='rest'&&r.type!=='rest'&&doneish(r.completion||'done')),extra=rv.filter(r=>!r.sessionId||!ids.has(r.sessionId));
@@ -4003,10 +4003,7 @@ function weekHead(o){const it=LANG==='it',R=o.ride,one=R?(it?'uscita':'ride'):(i
 /* good weeks are on the brand colour, quiet ones on black */
 const weekGood=o=>o.mode==='week'&&(o.n?o.credit>=.5:o.k>0);
 function weekMark(o){const T=o.ride,off=o.mode!=='week'||!o.k&&!o.part.length&&!o.rv.length,n=o.n||o.k,k=o.k,lab=off?weekHead(o):o.n?`${k} ${tr('of')} ${n} ${tr('sessions done')}`:`${k} ${tr(k===1?'session':'sessions')} ${tr('done')}`,A=`role="img" aria-label="${esc(lab)}" class="wrm${off?' off':''}" data-n="${off?0:n}" data-k="${off?0:k}"`;
-  if(T){const r=78,g0=54,cx=100,cy=100,p=(deg,q=r)=>{const x=deg*Math.PI/180;return [(cx+q*Math.sin(x)).toFixed(2),(cy-q*Math.cos(x)).toFixed(2)]},arc=(x,y)=>{const s=p(x),e=p(y);return `M${s}A${r} ${r} 0 ${y-x>180?1:0} 1 ${e}`},from=g0/2-8,span=360-g0;
-    if(off)return `<svg viewBox="0 0 200 200" ${A}><path d="${arc(from,from+span)}" fill="none" stroke="currentColor" stroke-width="30" opacity=".2"/></svg>`;
-    const gap=n>1?Math.min(7,span/n*.22):0,w=(span-gap*(n-1))/n;return `<svg viewBox="0 0 200 200" ${A}>${Array.from({length:n},(_,i)=>`<path d="${arc(from+i*(w+gap),from+i*(w+gap)+w)}" fill="none" stroke="currentColor" stroke-width="30"${i<k?'':' opacity=".25"'}/>`).join('')}</svg>`}
-  if(off)return `<svg viewBox="0 0 200 200" ${A}><g fill="currentColor" opacity=".2"><rect x="0" y="100" width="100" height="100"/><rect x="50" y="0" width="100" height="100"/></g></svg>`;
+  if(off)return '';
   /* never fatter than in a six-session week: fewer sessions take the top steps of the same staircase */
   const W=200,H=200,m=Math.max(6,n),gap=Math.min(6,W/m*.16),w=(W-gap*(m-1))/m;return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" ${A}>${Array.from({length:n},(_,i)=>{const j=i+m-n,h=24+(H-24)*j/(m-1);return `<rect x="${(j*(w+gap)).toFixed(2)}" y="${(H-h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="currentColor"${i<k?'':' opacity=".25"'}/>`}).join('')}</svg>`}
 const wrBig=m=>wrHM(m).replace(/ (min|h)\b/g,' <small>$1</small>');
@@ -4100,7 +4097,7 @@ function weekSummaryHTML(){
 /* ================= share cards (PNG) ================= */
 function drawWordmark(g,x,y,sc,fg){
   /* the cycling app signs its cards with its own name: the amber broken ring and the word */
-  if(isTarmo()){g.save();const r=22*sc;g.strokeStyle='#F2A007';g.lineWidth=7*sc;g.beginPath();g.arc(x+r,y-r*0.6,r,-Math.PI/3+0.35,-Math.PI/3+2*Math.PI-0.35);g.stroke();g.fillStyle=fg;g.font=`700 ${Math.round(44*sc)}px 'Archivo','Bricolage Grotesque',system-ui,sans-serif`;g.textAlign='left';g.fillText('Tarmo',x+2*r+14*sc,y-r*0.6+15*sc);g.restore();return}
+  if(isTarmo()){g.save();const r=22*sc;g.strokeStyle='#F2A007';g.lineWidth=7*sc;g.beginPath();g.arc(x+r,y-r*0.6,r,-Math.PI/3+0.35,-Math.PI/3+2*Math.PI-0.35);g.stroke();g.fillStyle=fg;g.font=`700 ${Math.round(44*sc)}px 'Archivo','Tarmo Sans',system-ui,sans-serif`;g.textAlign='left';g.fillText('Tarmo',x+2*r+14*sc,y-r*0.6+15*sc);g.restore();return}
   g.save();g.translate(x,y-15*sc);g.scale(sc,sc);g.strokeStyle=fg;g.fillStyle=fg;g.lineWidth=10;
   [[20,40],[68,40],[192,40]].forEach(([cx,cy])=>{g.beginPath();g.arc(cx,cy,15,0,Math.PI*2);g.stroke()});
   g.fillRect(0,20,10,60);g.fillRect(78,20,10,40);
@@ -4122,7 +4119,7 @@ function drawRoute(g,route,bx,by,bw,bh,col,lw,outline){
 function shareCanvas(o,opt){
   opt=opt||{}; const style=opt.style||'card', story=opt.ratio==='story';
   const W=1080,H=story?1920:1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
-  const F=getComputedStyle(document.body).fontFamily||'system-ui,sans-serif', FD="'Bricolage Grotesque',system-ui,sans-serif";
+  const F=getComputedStyle(document.body).fontFamily||'system-ui,sans-serif', FD="'Tarmo Sans',system-ui,sans-serif";
   if(style==='card'){
     g.fillStyle='#0B0B0C';g.fillRect(0,0,W,H);
     const y0=story?200:0;
@@ -4197,7 +4194,7 @@ function openShare(o,name){
 function shareDraw(){
   const x=S.share; if(!x)return;
   /* the share card uses the display face: draw again once it has loaded */
-  if(!x._fontsReady&&document.fonts?.load){x._fontsReady=true;Promise.all([document.fonts.load('700 100px "Bricolage Grotesque"'),document.fonts.load('500 30px "Bricolage Grotesque"')]).then(()=>{if(S.share===x)shareDraw()}).catch(()=>{})}
+  if(!x._fontsReady&&document.fonts?.load){x._fontsReady=true;Promise.all([document.fonts.load('700 100px "Tarmo Sans"'),document.fonts.load('500 30px "Tarmo Sans"')]).then(()=>{if(S.share===x)shareDraw()}).catch(()=>{})}
   const opt={style:x.style,ratio:x.ratio,photo:x.photo};
   const key=x.style+'|'+x.ratio, useMap=x.style==='card'&&x.o.route&&x.map!==false;
   let c=useMap&&x.mapOK&&x.mapOK[key]?x.mapOK[key]:shareCanvas(x.o,opt);
@@ -5387,7 +5384,7 @@ function openMethods(){
   S.sheetKind='methods';
   showSheet(`<div class="bar"><span class="lbl">How Tarmo works</span><button class="btn sm ghost" data-act="close">Close</button></div>
     <h2>The evidence behind your plan</h2>
-    <div class="stack" style="margin-top:14px">${METHODS.map(([h,p])=>`<div><p class="lbl">${esc(tr(h))}</p><p style="margin-top:6px">${esc(tr(p))}</p></div>`).join('')}</div>
+    <div class="stack" style="margin-top:14px">${METHODS.map(([h,p])=>`<div class="mth"><h3>${esc(tr(h))}</h3><p>${esc(tr(p))}</p></div>`).join('')}</div>
     <div class="panel small" style="margin-top:18px"><p><strong>Not medical advice.</strong> Tarmo is a training tool, not a doctor or physiotherapist. Check with a GP before starting if you have a heart condition, chest pain, dizziness, a recent illness or injury, are pregnant, or haven’t exercised for a long time. Stop and get help for chest pain, fainting or pain that changes how you ride.</p></div>`);
 }
 function privacyHTML(){
@@ -5540,7 +5537,7 @@ function runDetail(r,maxLaps){const s=sessionById(r.sessionId), L=lapsOf(r), w=n
     coachNotes:(()=>{try{const C=coachNotes(r);return C?C.verdict+': '+C.paras.join(' '):undefined}catch(e){return undefined}})(),
     report:(()=>{try{const R=runReport(r);return R&&R.F.length?R.F.slice(0,6).map(f=>`${mmss(f.t)} ${f.text}`):undefined}catch(e){return undefined}})(),fuel:r.fuelLog?fuelSummary(r.fuelLog):(r.fuel||undefined),
     laps:L.length>1?L.slice(0,maxLaps).map((l,i)=>`${i+1} ${w.has(l)?'W':'R'} ${lapTxt(l)}`).concat(L.length>maxLaps?[`…${L.length-maxLaps} more laps`]:[]):undefined}}
-const AI_ICON='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 16v4l4-4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="7" y="8.5" width="3" height="3" style="fill:var(--brand)"/><rect x="11" y="8.5" width="3" height="3" style="fill:var(--chrome)"/></svg>';
+const AI_ICON='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 16v4l4-4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 8.5h9M7.5 11.8h5.5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>';
 function aiFab(){
   let b=document.getElementById('aiFab');
   if(!aiOn()||!S.profileLoaded){if(b)b.hidden=true;return}
@@ -5969,9 +5966,9 @@ function youWeekCardHTML(){
     <a class="btn sm ghost block" href="#analytics">${tr('See more of your progress')}</a></div>`;
 }
 const GUIDE_PLAN=[
- ['g_marks','Done, partly done and missed',()=>`<ul class="gmk"><li>${markIc('done',1)}<span><b>${tr('Done')}</b> ${tr('You did at least 80% of the planned time.')}</span></li><li>${markIc('part',1)}<span><b>${tr('Partly done')}</b> ${tr('You did less than 80%, or logged that you did part of it or stopped early.')}</span></li><li>${markIc('miss',1)}<span><b>${tr('Missed')}</b> ${tr('The day has passed and nothing was logged.')}</span></li></ul><p><b>${tr('Rested')}</b> ${tr('You chose to rest. It has no icon and isn’t counted as done or missed.')}</p><p>${tr('Gym, drills and races go by what you logged. If you do a session on another day, the icon stays on the day it was planned. On a day with two sessions, you get a tick when you’ve done everything due and a half circle when you’ve done some of it.')}</p><p>${tr('No icon means the session is still to come or it’s a rest day. The coloured dot shows effort: green easy, orange moderate, red hard, blue long run, grey gym and drills.')}</p>`],
+ ['g_marks','Done, partly done and missed',()=>`<ul class="gmk"><li>${markIc('done',1)}<span><b>${tr('Done')}</b> ${tr('You did at least 80% of the planned time.')}</span></li><li>${markIc('part',1)}<span><b>${tr('Partly done')}</b> ${tr('You did less than 80%, or logged that you did part of it or stopped early.')}</span></li><li>${markIc('miss',1)}<span><b>${tr('Missed')}</b> ${tr('The day has passed and nothing was logged.')}</span></li></ul><p><b>${tr('Rested')}</b> ${tr('You chose to rest. It has no icon and isn’t counted as done or missed.')}</p><p>${tr('Gym, drills and races go by what you logged. If you do a session on another day, the icon stays on the day it was planned. On a day with two sessions, you get a tick when you’ve done everything due and a half circle when you’ve done some of it.')}</p><p>${tr('No icon means the session is still to come or it’s a rest day. The coloured dot shows effort: green easy, yellow moderate, red hard, white support work.')}</p>`],
  ['g_build','Build your own session','Tap + on any day and choose Build your own, at the top. Add a warm-up, reps or hills with their recoveries, and a cool-down, then save it to that day. Saved sessions appear under the button, and on the You page under My rides, where you can reuse or remove them.'],
- ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is an easy or recovery run, blue a long run, orange a moderate one (steady, tempo and threshold runs), red a hard one (intervals, hills, tests and races) and grey gym, jumps, drills and mobility. Tempo and threshold runs still need an easy day either side. Today’s date is red.'],
+ ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is an easy, recovery or long run, yellow a moderate one (steady, tempo and threshold runs), red a hard one (intervals, hills, tests and races) and white support work: gym, jumps, drills and mobility. Tempo and threshold runs still need an easy day either side. Today’s date is red.'],
  ['g_key','Key session','The session that matters most for your goal that week, usually the hardest. You choose its day when you build a plan. Any second hard session goes two to four days away from it, and not next to the long run.'],
  ['g_double','Two sessions on one day','Gym and jump sessions get their own days unless you choose to pair them. If you do, lift after your key run, ideally three or more hours later: strength and running done close together blunt each other’s gains, and a gap of hours reduces that.'],
  ['g_tests','Fitness tests','A 3-minute and a 12-minute effort on separate days, each as far as you can on a flat route. Together they give your critical speed: the quickest pace you can hold before fatigue builds fast. After both, tap Update my paces from the tests on the session page. Tests come at the start, middle and end of a plan so you can see your progress.'],
@@ -6672,7 +6669,7 @@ const UI={
   m:t=>`<p class="m">${t}</p>`,
   /* bars with their figure on top, drawn at phone size so the words are never shrunk */
   bars:(V,o={})=>{const W=o.w||326,H=o.h||140,g=o.g||(V.length>8?6:18),n=V.length,m=Math.max(1,...V.map(v=>v.v)),bw=(W-g*(n-1))/n;return `<svg class="kch-svg" ${o.w?`width="${W}" height="${H}" `:''}viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(V.map(v=>v.a||`${v.x}: ${v.t}`).join(', '))}">${V.map((v,i)=>{const h=v.v>0?Math.max(3,(H-40)*v.v/m):0,x=i*(bw+g);return `${v.t!==''&&v.t!=null?`<text class="on" x="${(x+bw/2).toFixed(1)}" y="${(H-24-h).toFixed(1)}" text-anchor="middle"${n>8?' style="font-size:10.5px"':''}>${v.t}</text>`:''}<rect x="${x.toFixed(1)}" y="${(H-18-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${v.c||'var(--fitl)'}"${v.o?` opacity="${v.o}"`:''}/>${v.x?`<text x="${(x+bw/2).toFixed(1)}" y="${H-3}" text-anchor="middle"${v.on?' class="on"':''}>${v.x}</text>`:''}`}).join('')}</svg>`}};
-const CI_W5={sleepQ:['','very poor','poor','fair','good','excellent'],energy:['','very low','low','usual','good','excellent'],soreness:['','very sore','sore','a bit tired','good','fresh']},CI_COL={green:'var(--x-easy)',amber:'var(--x-mod)',red:'var(--bad)'},CI_LINES=[['Sleep','sleepQ','var(--violet)'],['Energy','energy','var(--teal)'],['Legs','soreness','var(--fg)']];
+const CI_W5={sleepQ:['','very poor','poor','fair','good','excellent'],energy:['','very low','low','usual','good','excellent'],soreness:['','very sore','sore','a bit tired','good','fresh']},CI_COL={green:'var(--x-easy)',amber:'var(--x-mod)',red:'var(--bad)'},CI_LINES=[['Sleep','sleepQ','var(--violet)'],['Energy','energy','var(--teal)'],['Legs','soreness','var(--brand-hi)']];
 const ciRowsHTML=c=>`<div class="kci">${CI_LINES.filter(([l,k])=>+c[k]).map(([l,k])=>`<span>${tr(l)}</span><span>${+c[k]} ${tr('of')} 5 · ${tr(CI_W5[k][Math.round(+c[k])]||'')}</span>`).join('')}</div>`;
 /* the week at a glance: the icon says how much of the day was done, the dot how hard it is. Tapping a day gives it in words */
 function homeStrip(){const t=today(),m=mondayOf(t),sel=S.homeDay||t;
@@ -6710,7 +6707,7 @@ const ltRow=(t,s,act)=>`<button type="button" class="ln1" ${act}><span><b>${t}</
 const ltC=s=>isTarmo()&&wrEff(s)==='dh'?'var(--hard)':WR_C[wrEff(s)];
 const ltName=s=>esc(shownTitle(s).split(' · ')[0]),ltSize=s=>wrIs(s)&&!isTarmo()&&+s.distanceKm?fmtKm(s.distanceKm)+' km':+s.durationMin?wrHM(+s.durationMin):'';
 /* the plan has one name everywhere. A plan built for an event takes the event's name */
-const ltPlan=()=>{let l=String(planMeta().label||'').replace(/ · \d+ [a-z]+$/i,'').trim();if(isTarmo()&&/^sportive or long ride$/i.test(l)){const e=raceS();l=e&&e.event&&e.title?String(e.title).split(' · ')[0]:tr('Sportive plan')}return l||tr('Your plan')};
+const ltPlan=()=>{let l=String(planMeta().label||'').replace(/ · \d+ [a-z]+$/i,'').trim();if(isTarmo()&&/^sportive or long ride$/i.test(l)){const e=raceS();l=e&&e.title?String(e.title).split(' · ')[0]:tr('Sportive plan')}return l||tr('Your plan')};
 const onPlan=()=>hasPlan()&&planMeta().source!=='free'&&currentWeek()<=planLen();
 const ltShape=s=>{const B=wkBlocks(s),t=B.reduce((a,b)=>a+b.sec,0);let x=0;return B.length?`<svg viewBox="0 0 200 60" preserveAspectRatio="none">${B.map(b=>{const w=b.sec/t*200,h=[10,18,32,46,58][Math.min(4,Math.round(b.lv))]||18,r=`<rect x="${x.toFixed(1)}" y="${60-h}" width="${Math.max(.8,w-1).toFixed(1)}" height="${h}" fill="#fff" opacity=".6"/>`;x+=w;return r}).join('')}</svg>`:''};
 const GYMART='<svg viewBox="0 0 200 60" preserveAspectRatio="none"><g fill="#fff" opacity=".6"><rect x="0" y="34" width="200" height="7"/><rect x="18" y="14" width="13" height="46"/><rect x="36" y="22" width="9" height="31"/><rect x="169" y="14" width="13" height="46"/><rect x="155" y="22" width="9" height="31"/></g></svg>';
@@ -6725,7 +6722,7 @@ const ltWeekBars=()=>{const V=wkBarVals(),mx=Math.max(isTarmo()?30:3,...V.filter
 const planVals=()=>planWeeksData().map((x,i)=>isTarmo()||!x.km?weekStats(i+1).ses.reduce((a,s)=>a+(+s.durationMin||0),0):x.km);
 /* one rule for both plan charts: finished, this week, still to come */
 const planBarsL=(past,now,next,o)=>{const v=planVals(),mx=Math.max(...v,1),cw=currentWeek();return ltBars(v.map((x,i)=>[Math.max(8,Math.round(x/mx*57)),i+1<cw?past:i+1===cw?now:next,i+1>cw?o||1:1]),200/v.length*.2)};
-const addArt=()=>{const A=isTarmo()?['var(--x-easy)','var(--x-mod)','var(--hard)','#A3A7AD']:['#2FD47A','#FF9500','#F2A007','#5AB4FF','#A3A7AD'],w=200/(A.length+1);return `<svg viewBox="0 0 200 60" preserveAspectRatio="none">${A.map((c,i)=>{const h=16+i*8;return `<rect x="${i*w}" y="${60-h}" width="${w-5}" height="${h}" fill="${c}"/>`}).join('')}</svg><i class="plus" style="left:${A.length/(A.length+1)*100}%">+</i>`};
+const addArt=()=>{const A=isTarmo()?['var(--x-easy)','#FFD21F','var(--hard)','#FFFFFF']:['#2FD47A','#FFD21F','#F2A007','#FFFFFF'],w=200/(A.length+1);return `<svg viewBox="0 0 200 60" preserveAspectRatio="none">${A.map((c,i)=>{const h=16+i*8;return `<rect x="${i*w}" y="${60-h}" width="${w-5}" height="${h}" fill="${c}"/>`}).join('')}</svg><i class="plus" style="left:${A.length/(A.length+1)*100}%">+</i>`};
 const addTile=()=>S.readonly?'':lt('ink',tr('Add a session'),`data-act="addRun" data-d="${today()}"`,`<p class="s">${tr('log or plan one')}</p>`,addArt());
 const ltEnd=()=>addDays(S.profile.startDate,planLen()*7-1);
 /* only an event the rider has set: never a fitness test or a race-pace session */
@@ -6764,7 +6761,7 @@ function todayTiles(){const t=today(),tm=sessionsOn(addDays(t,1)).filter(x=>x.ty
   const fig=gym&&st?ltBig(st.done,`${tr('of')} ${st.planned}`):ltBig(T?wrHM(R.reduce((a,r)=>a+(+r.durationSec||0)/60,0)):fmtKm(r1k(R.reduce((a,r)=>a+(+r.distanceKm||0),0))),pm?`${tr('of')} ${T?wrHM(pm):fmtKm(pm)+' km'}`:T?tr('ridden'):'km');
   const wk=lt('card',tr('This week'),`data-act="weekOv" data-m="${m}"`,fig,ltWeekBars());
   if(!P)return `<div class="lsw">${homeSwipe()}</div><div class="lg">${wk}${addTile()}</div>`;
-  const rd=race?race.d||race.date:ltEnd(),k=diffDays(t,rd),nm=race?T?(race.event&&race.title?esc(String(race.title).split(' · ')[0]):tr('Your event')):`${tr('Your')} ${esc(tr(race.n))}`:tr('Plan ends');
+  const rd=race?race.d||race.date:ltEnd(),k=diffDays(t,rd),nm=race?T?(race.title?esc(String(race.title).split(' · ')[0]):tr('Your event')):`${tr('Your')} ${esc(tr(race.n))}`:tr('Plan ends');
   return `<div class="lg">${lt('grey',tr('Tomorrow'),tm?`data-act="detail" data-id="${esc(tm.id)}"`:`data-act="homeDay" data-d="${addDays(t,1)}"`,tm?ltBig(tm.durationMin>=60?wrHM(tm.durationMin):tm.durationMin||'',`${tm.durationMin>=60||!tm.durationMin?'':'min '}${ltName(tm).toLowerCase()}`):ltBig(tr('Rest'),tr('day')),tm?wrIs(tm)?ltShape(tm):GYMART:'')}${wk}
    ${lt('brand',nm,'data-act="planOv"',k<1?ltBig(tr('Today'),''):ltBig(k,tr(k===1?'day to go':'days to go'))+`<p class="s">${esc(fmtDate(rd,{day:'numeric',month:'short'}))}</p>`,planBarsL('#fff',T?'#F2A007':'#141414','#fff',.38))}${addTile()}</div>`}
 function vHome(){const t=today();
@@ -7659,7 +7656,7 @@ function coachNotesHTML(r){
   const seen=F.length?`<p class="lbl">${tr('What happened')}</p>${UI.m(tr('Tap a time to see it on the chart'))}<ol class="rptlist">${F.map(f=>`<li><button type="button" class="rptt mono" data-act="anJump" data-t="${f.t}" aria-label="${esc(tr('Show on chart'))}: ${mmss(f.t)}">${mmss(f.t)}<small>${fmtKm(Math.round((f.km||0)*10)/10)} km</small></button><i class="k-${f.kind}"></i><span>${esc(f.text)}</span></li>`).join('')}</ol>`:'';
   const hl=hillRun(r)&&RL,hw=x=>hl&&!C.manual?hillWords(x):x;
   return hw(UI.card(tr('Coach’s feedback'),`<p class="cnh">${PB?esc(pbLine(PB)):nb(C.head||C.gist)}</p>
-    ${nx?`<p><b>${tr('Next time')}:</b> ${nx}</p>`:''}${hl?`<p class="mut">${tr('Pace is always slower uphill, so compare it with your other hill runs.')}</p>`:''}
+    ${nx?`<div class="nxt"><h4>${tr('Next time')}</h4><p>${nx.charAt(0).toUpperCase()+nx.slice(1)}</p></div>`:''}${hl?`<p class="mut">${tr('Pace is always slower uphill, so compare it with your other hill runs.')}</p>`:''}
     ${RL?UI.figs([[tr('Reps'),(p=>p.length?fmtClock(Math.round(avg(p))):null)(RL.map(x=>x.pace).filter(Boolean)),'/km'],nS?[tr('On target'),`${sc.filter(q=>q&&q.off===0).length} ${tr('of')} ${nS}`]:null,hrs.length?[tr('Heart rate'),Math.round(avg(hrs)),'bpm',tr('in the reps')]:null],3):r.an&&(C.chips||[]).length?`<div class="cnchips">${C.chips.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
     ${UI.fold('cn',tr('More detail'),tr(F.length?'What happened, heart rate and recovery':'Splits, heart rate and recovery'),`${C.keep?`<p class="cnl ok"><i aria-hidden="true">✓</i><span>${nb(C.keep)}</span></p>`:''}${more}${seen}`)}
     ${isGarmin(r)?garminNote('Insights derived in part from Garmin device-sourced data.'):''}`,{c:'cnotes',r:pbP||C.badge==='Partly done'&&r.sessionId&&sessionById(r.sessionId)?pbP:`<span class="kpill cnv ${C.badge==='Spot on'?'ok':good?'':'warn w'}">${tr(C.badge||C.verdict)}</span>`}))}
@@ -8718,7 +8715,7 @@ const ticon=k=>`<svg viewBox="0 0 32 32" width="38" height="38" aria-hidden="tru
 const LOCS=[['','Anywhere'],['road','Road'],['track','Track'],['treadmill','Treadmill'],['trail','Trail'],['hills','Hills']];
 const TIMES=[[0,'Any time'],[30,'≤ 30 min'],[45,'≤ 45 min'],[60,'≤ 60 min'],[90,'≤ 90 min']];
 /* session tiles: one fixed colour per session type, a Bauhaus background shape and an original runner figure built from a circle and bars */
-const KE='var(--c-easy)',KL='var(--c-long)',KH='var(--hardc,#F2A007)',KG='var(--mut)';
+const KE='var(--c-easy)',KL='var(--c-long)',KH='var(--hardc,#F2A007)',KG='var(--sup)';
 const TILE={easy:[KE,'ring'],long:[KL,'road'],tempo:[KH,'bars2'],intervals:[KH,'bars4'],hills:[KH,'tri'],fartlek:[KH,'dots'],progression:[KH,'steps'],
   strength:[KG,'dumbbell'],plyo:[KG,'arcs'],mobility:[KG,'arc'],drills:[KG,'dashes'],race:[KH,'chequer'],speed:[KH,'chev'],racepace:[KH,'even'],parkrun:[KE,'arc']};
 /* the runner's pose follows how hard the session is: a relaxed jog, a steady stride, a full sprint, or leaning into a hill */
@@ -8791,7 +8788,7 @@ function footKey(s,kind){if(kind==='cross')return /^(swim|dwr|row)$/.test(s.cros
 function shapeBars(B,H){H=H||50;if(SXP[B])return `<svg class="sxs" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="${SXP[B]}"/></svg>`;
   /* short bursts keep a width you can see, everything is scaled to fit, and the bars run edge to edge */
   const mn=1.5,S0=B.reduce((a,b)=>a+b[0],0),V=B.map(b=>Math.max(b[0]/S0*100,B.length>1?mn:0)),k=100/V.reduce((p,q)=>p+q,0),g=B.length>1?.9:0;let x=0;
-  return `<svg class="sxs" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${B.map(([,l,c],i)=>{const W=V[i]*k,r=`<rect ${c?`style="fill:${c}" `:''}x="${x.toFixed(2)}" y="${(H*(1-l)).toFixed(1)}" width="${(W-(i<B.length-1?Math.min(g,W*.35):0)).toFixed(2)}" height="${(H*l).toFixed(1)}"/>`;x+=W;return r}).join('')}</svg>`}
+  return `<svg class="sxs" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${B.map(([,l,c,o],i)=>{const W=V[i]*k,r=`<rect ${c?`style="fill:${c};opacity:${o||1}" `:''}x="${x.toFixed(2)}" y="${(H*(1-l)).toFixed(1)}" width="${(W-(i<B.length-1?Math.min(g,W*.35):0)).toFixed(2)}" height="${(H*l).toFixed(1)}"/>`;x+=W;return r}).join('')}</svg>`}
 /* the name and the shape only: what the session is comes on its own page */
 function tileX(cls,name,line,shape,attrs,tag){return `<button class="tx ${cls}${tag?' big':''}" ${attrs}>${tag?`<em>${esc(tag)}</em>`:''}<b class="tn${name.length>13&&!tag?' ln':''}">${esc(name)}</b>${typeof shape==='string'&&!SXP[shape]?`<svg class="sxg" viewBox="0 26 150 104" aria-hidden="true"><g fill="currentColor" stroke="currentColor" stroke-width="0">${TSHAPE[shape]||''}</g></svg>`:shapeBars(shape)}</button>`}
 /* the type that suits the day best: easy next to a hard day or in a lighter week, otherwise what this phase of the plan is for */
@@ -8903,6 +8900,9 @@ function libCardHTML(o,L){
     ${run?wkMiniHTML(x):''}
     ${run?libLoadHTML(x):''}<span class="lcw">${esc(o.why||o.it.g)}</span></button>`;
 }
+/* the choices on a page of sessions, as drop-downs */
+const libDD=(k,opts,cur,label)=>`<label class="ddl"><span class="sr-only">${esc(tr(label))}</span><select data-libdd="${k}">${opts.map(([v,l])=>`<option value="${esc(String(v))}" ${String(cur)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></label>`;
+function libPickDD(t){const k=t.dataset.libdd,v=t.value;if(k==='sub'){S.lib.sub=v||null;return openRideTile(S.lib.tile)}S.lib[k]=k==='time'||k==='lv'?+v:v;openLibTile(S.lib.tile)}
 function openLibTile(k,date){
   const t=LIB[k]; if(!t)return;
   if(t.event){const d=date||S.lib?.date||today();closeSheet();return t.event==='parkrun'?openEvent(null,evDraft('parkrun',addDays(d,(5-dowIdx(d)+7)%7))):openEvent(null,evDraft('race',d))}
@@ -8914,17 +8914,10 @@ function openLibTile(k,date){
   const bfs=[...new Set(all.map(o=>o.bf))].filter(Boolean);
   const view=L.view||'you', wk=gym?'':libWeek(L.date), mine=view==='you'?items.filter(o=>(!wk||libFits(o.x,wk))&&(gym||!addOver(o.x,L.date)&&!ageAdd(Object.assign({},o.x,{date:L.date,id:swapOf()?.id})))):items, picks=view==='you'&&(items.length>3||mine.length<items.length);
   const shown=picks?(mine.length>3?libPicks(mine):mine):view==='you'||view==='all'?items:items.filter(o=>o.bf===view);
-  const nf=(L.loc?1:0)+(L.time?1:0)+(L.lv?1:0);
   S.sheetKind='lib';
   showSheet(`<div class="bar">${L.home?`<span class="lbl">${esc(fmtDate(L.date,{weekday:'short',day:'numeric',month:'short'}))}</span>`:`<button class="btn sm ghost" data-act="libBack">← ${tr('All types')}</button>`}<button class="btn sm ghost" data-act="close">Close</button></div>
    <h2 class="libh">${esc(tr(t.label))}</h2> <p class="small mut libsub">${esc(tr(t.blurb).replace(/\.?$/,'.'))}${bfLine(all.map(o=>BF[o.bf]?.l))}</p>
-   <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start;margin:12px 0 4px">
-    <div class="chips">${[['you',tr('For you')],...(bfs.length>1?bfs.map(b=>[b,tr(BF[b].l)]):[]),['all',tr('All')]].map(([v,l])=>`<button class="chipc ${view===v?'on':''}" data-act="libView" data-v="${v}" aria-pressed="${view===v}">${esc(l)}</button>`).join('')}</div>
-    <button class="btn sm ghost" data-act="libFilt" aria-expanded="${!!L.filt}" style="flex:none">${tr('Filters')}${nf?` · ${nf}`:''}</button></div>
-   ${L.filt?`<div class="stack" style="gap:10px;margin:8px 0 12px">
-    ${gym?'':`<div class="chips">${LOCS.map(([v,l])=>`<button class="chipc ${L.loc===v?'on':''}" data-act="libLoc" data-v="${v}" aria-pressed="${L.loc===v}">${l}</button>`).join('')}</div>
-    <div class="chips">${TIMES.map(([v,l])=>`<button class="chipc ${L.time===v?'on':''}" data-act="libTime" data-v="${v}" aria-pressed="${L.time===v}">${l}</button>`).join('')}</div>`}
-    <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="group" aria-label="How hard">${[[-1,'Easier'],[0,'Standard'],[1,'Harder']].map(([v,l])=>`<button data-act="libLv" data-v="${v}" aria-pressed="${L.lv===v}">${l}</button>`).join('')}</div></div>`:''}
+   <div class="ddr ldd">${libDD('view',[['you',tr('For you')],...(bfs.length>1?bfs.map(b=>[b,tr(BF[b].l)]):[]),['all',tr('All sessions')]],view,'Show')}${gym?'':libDD('loc',LOCS.map(([v,l])=>[v,tr(l)]),L.loc,'Where')+libDD('time',TIMES.map(([v,l])=>[v,tr(l)]),L.time,'How long')}${libDD('lv',[[-1,tr('Easier')],[0,tr('Standard')],[1,tr('Harder')]],L.lv,'How hard')}</div>
    ${shown.length?`<div class="lcards">${shown.map(o=>libCardHTML(o,L)).join('')}</div>
      ${picks?`<button class="lall" data-act="libView" data-v="all"><span>${tr('See all')} ${items.length} ${tr('sessions')}</span><span class="mut"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></span></button>`:''}`
      :picks&&items.length?`<div class="empty small"><p>${wk?tr(LIBWK[wk]):tr(swapOf()?'These would all add too much to this week. Pick a shorter run, or keep the one you have.':'These would all add too much to this week. A short easy run or support work would suit it best. To do one instead of a planned session, open that session and choose Swap.')}</p>${wk==='taper'||k==='easy'?'':`<button class="btn sm" data-act="libTile" data-k="easy" data-d="${esc(L.date)}">${tr('Easy run')}</button>`}</div>
@@ -10452,10 +10445,10 @@ function stkMonthCell(F,h,y,mi,t){const id=`m${y}-${String(mi+1).padStart(2,'0')
   return stkCellX(id,false,tr('Missed'),`${mon} ${y} · ${tr('gone for good')}`)}
 function openStickers(cat){stkSeen();stkDefs();const h=stkSaved(),c=cat||S.stkCat||'core',t=today(),y=+t.slice(0,4),mi=+t.slice(5,7)-1;S.stkCat=c;S.sheetKind='stickers';
   const pack=['monthly','yearly','days','secret'].includes(c)?c:'core',n=STK.filter(x=>h[x[0]]).length,F=stkFacts();
-  const packs=[['core',`${tr('Core')} ${n}/${STK.length}`],['monthly',tr('Monthly')],['yearly',`${y} ${tr('pack')}`],['days',tr('Days out')],['secret',tr('Secret')]];
+  /* one list: the core stickers by kind, then the other packs */
+  const cur=pack==='core'?(c==='all'?'core':c):pack,op=([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${esc(l)}</option>`,pick=`<label class="stksel ddl"><span class="sr-only">${tr('Show')}</span><select id="stkSel"><optgroup label="${esc(tr('Core'))}">${[['core',`${tr('All core stickers')} · ${n} ${tr('of')} ${STK.length}`],...STK_CATS.map(([k,l])=>[k,tr(l)])].map(op).join('')}</optgroup><optgroup label="${esc(tr('More packs'))}">${[['monthly',tr('Monthly')],['yearly',`${y} ${tr('pack')}`],['days',tr('Days out')],['secret',tr('Secret')]].map(op).join('')}</optgroup></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></label>`;
   let body='';
-  if(pack==='core'){body=`<label class="stksel ddl"><span class="sr-only">${tr('Show')}</span><select id="stkSel">${[['core','All categories'],...STK_CATS].map(([k,l])=>`<option value="${k}"${(c===k||c==='all'&&k==='core')?' selected':''}>${tr(l)}</option>`).join('')}</select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></label>`+
-    STK_CATS.filter(([k])=>c==='core'||c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}
+  if(pack==='core'){body=STK_CATS.filter(([k])=>c==='core'||c==='all'||c===k).map(([k,l])=>{const L=STK.filter(x=>x[1]===k);return `<div class="stkcat"><b>${tr(l)}</b><span class="mut">${L.filter(x=>h[x[0]]).length} ${tr('of')} ${L.length}</span></div><div class="stkgrid">${L.map(x=>stkCell(x,h)).join('')}</div>`}).join('')}
   else if(pack==='monthly'){const M=stkMon(mi,y),id=`m${y}-${t.slice(5,7)}`,p=stkProgM(F,y,mi),over=stkOver(y,mi,t),left=diffDays(t,STK_LAST[mi]?`${t.slice(0,8)}${STK_LAST[mi]}`:stkLastDay(y,mi));
     body=`<div class="panel stkdrop"><div class="stkdropart">${stickerSVG(id,!h[id])}</div><div><p class="lbl">${tr(fmtDate(t,{month:'long'}))} ${tr('drop')} · ${h[id]?tr('collected'):over?`${tr('Finished on')} ${STK_LAST[mi]} ${fmtDate(t,{month:'long'})}`:left?`${left} ${tr(left===1?'day left':'days left')}`:tr('last day')}</p><b class="stkdropname">${esc(tr(M[0]))}</b><p class="small mut">${esc(tr(M[1]))}. ${over?'':tr('Only earnable this month.')}</p><span class="stkbar"><i style="width:${Math.round(100*p.have/p.need)}%"></i></span><p class="small mut">${p.have} ${tr('of')} ${p.need}</p></div></div>`;
     const yrs=[y,...[...new Set(Object.keys(h).filter(k=>/^m\d{4}-/.test(k)).map(k=>+k.slice(1,5)))].filter(v=>v<y).sort((a,b)=>b-a)];
@@ -10467,7 +10460,7 @@ function openStickers(cat){stkSeen();stkDefs();const h=stkSaved(),c=cat||S.stkCa
     body=`<p class="small mut" style="margin:2px 0 0">${tr('Get out on the day, any year, and it is yours.')}</p><div class="stkcat"><b>${tr('Days out')}</b><span class="mut">${STK_DAY.filter(x=>h[x[0]]).length} ${tr('of')} ${STK_DAY.length}</span></div><div class="stkgrid">${[...STK_DAY].sort((a,b)=>nx(a).localeCompare(nx(b))).map(x=>h[x[0]]?stkCellX(x[0],true,tr(x[1]),fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'})):stkCellX(x[0],false,tr(x[1]),nx(x)===t?tr('Today'):fmtDate(nx(x),{day:'numeric',month:'short'}))).join('')}</div>`}
   else{const found=STK_SECRET.filter(x=>h[x[0]]);body=`<div class="stkcat"><b>${tr('Secret')}</b><span class="mut">${found.length} ${tr('of')} ${STK_SECRET.length} ${tr('found')}</span></div><div class="stkgrid">${found.map(x=>stkCellX(x[0],true,tr(x[1]),fmtDate(h[x[0]],{day:'numeric',month:'short',year:'numeric'}))).join('')}${STK_SECRET.slice(found.length).map(()=>`<div class="stkcell lk"><svg class="stk" viewBox="-14 -14 268 268" aria-hidden="true"><g filter="url(#sklock)"><circle cx="120" cy="120" r="96" fill="#000"/></g>${skT(120,138,46,'?','a','var(--sklq)')}</svg><b>${tr('Secret')}</b><small>${tr('Not shown until earned')}</small></div>`).join('')}</div>`}
   showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
-   <h2>${tr('Your stickers')}</h2><div class="stkchips stkpacks">${packs.map(([k,l])=>`<button type="button" class="${pack===k?'on':''}" data-act="stkCat" data-v="${k}">${esc(l)}</button>`).join('')}</div>${body}`);stkFit($('#sheet'))}
+   <h2>${tr('Your stickers')}</h2>${pick}${body}`);stkFit($('#sheet'))}
 function openStkOne(id,fresh){stkDefs();const x=stkDef(id),h=stkSaved();if(!x)return;S.sheetKind='stkone';
   showSheet(`<div class="bar"><span class="lbl">${tr(fresh?'New sticker':'Sticker')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
    <div class="stkbig">${stickerSVG(id)}</div><h2 style="text-align:center">${esc(tr(x[2]))}</h2>
@@ -10688,7 +10681,7 @@ async function submitSetup_P(form){
 /* ---------- dashboard ---------- */
 /* ---------- plan ---------- */
 
-const SKEY=[['Hard','--c-int'],['Long','--c-long'],['Easy','--c-easy'],['Gym','--c-str']];
+const SKEY=[['Hard','--c-int'],['Moderate','--x-mod'],['Easy','--c-easy'],['Support work','--c-str']];
 const skeyHTML=()=>`<div class="skey" aria-label="${esc(tr('Session colours'))}">${SKEY.map(([l,c])=>`<span><i style="background:var(${c})"></i>${tr(l)}</span>`).join('')}</div>`;
 /* ================= plan overview: every week as a bar, split into easy, moderate and hard (the same colours as Progress) ================= */
 function planWeeksData_P(){
@@ -11835,6 +11828,7 @@ function exPlay(el){
 }
 /* ================= workout profile: the shape of a run at a glance ================= */
 const WK_LV={0:['Recovery','--c-easy',0.24,0.5],1:['Easy','--c-easy',0.38,1],2:['Moderate','--x-mod',0.58,1],3:['Threshold','--c-thr',0.78,1],4:['Hard','--c-int',1,1]};
+const oneCol=(L,c)=>{const most=Math.max(0,...L.map(b=>b.lv)),sc=c==='dh'?'--c-int':c==='dm'?'--x-mod':'--c-easy';L.forEach(b=>{b.sc=sc;b.dim=sc!=='--c-easy'&&b.lv<=2&&b.lv<most});return L};
 function wkBlocks_P(s){
   if(!isRun(s.type))return [];
   const P=planMeta().paces||{}, top=k=>paceSec((P[k]||[])[1]), ez=top('easy')||315;
@@ -11862,22 +11856,22 @@ function wkBlocks_P(s){
   if(T&&es&&Math.abs(T-sum)<sum*0.25&&es+T-sum>es*0.5)E.forEach(b=>{b.sec*=(es+T-sum)/es});
   /* the working part of a tempo run is moderate, whatever its height on the chart */
   if(isTempo(s))out.forEach(b=>{if(b.lv===3||b.lv===4)b.mod=1});
-  /* a long run is blue here too, as it is in the lists */
-  if(s.type==='long')out.forEach(b=>{if(b.lv===1&&/^Run/.test(b.t))b.lng=1});
+  /* one colour for the whole session: its effort. The easy parts are the same colour, lower and fainter */
+  oneCol(out,dotCls(s));
   return out.filter(b=>b.sec>0);
 }
-const wkCol=b=>b.lng?'--c-long':b.mod?'--x-mod':(WK_LV[b.lv]||WK_LV[1])[1];
+const wkCol=b=>b.sc||(WK_LV[b.lv]||WK_LV[1])[1],wkOp=b=>b.dim?.38:b.lv===0?.5:1;
 function wkSVG(bl,mini){
   const W=600, H=mini?28:96, tot=bl.reduce((a,b)=>a+b.sec,0)||1, minW=mini?2.2:3.2, gap=mini?0.8:1.4;
   let ws=bl.map(b=>Math.max(minW,b.sec/tot*W)); const sc=(W-gap*(bl.length-1))/ws.reduce((a,b)=>a+b,0); ws=ws.map(w=>w*sc);
   let x=0; const r=bl.map((b,i)=>{const L=WK_LV[b.lv]||WK_LV[1], h=Math.max(3,L[2]*(H-(mini?2:6))), y=H-h, w=ws[i];
-    const el=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${mini?1:2}" style="fill:var(${wkCol(b)});opacity:${L[3]}"${mini?'':` data-act="wkTap" data-i="${i}" tabindex="0"`}>${mini?`<title>${esc(b.t)}</title>`:''}</rect>`;x+=w+gap;return el}).join('');
+    const el=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${mini?1:2}" style="fill:var(${wkCol(b)});opacity:${wkOp(b)}"${mini?'':` data-act="wkTap" data-i="${i}" tabindex="0"`}>${mini?`<title>${esc(b.t)}</title>`:''}</rect>`;x+=w+gap;return el}).join('');
   return `<svg class="wk${mini?' mini':''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc((mini?'Workout shape: ':'Workout profile: ')+bl.map(b=>b.t).join('; '))}">${r}</svg>`;
 }
 /* a page doesn't repeat its own title as its first heading */
 function dupHead(h,t){const m=/<div class="hd"><h3>([^<]*)<\/h3><\/div>/.exec(h),n=x=>x.toLowerCase().replace(/\b(your|preferences|recent)\b/g,'').trim();return m&&m.index<140&&n(m[1])===n(t)?h.replace(m[0],m[0].replace('class="hd"','class="hd sr-only"')):h}
 /* one entry per colour, so a key never shows the same colour twice */
-const wkKey=bl=>`<div class="wkkey">${wkLv(bl).map(l=>`<span><i style="background:var(${wkCol(bl.find(b=>b.lv===l)||{lv:l})})"></i>${tr(WK_LV[l][0])}</span>`).join('')}</div>`;
+const wkKey=bl=>`<div class="wkkey">${wkLv(bl).map(l=>`<span><i style="background:var(${wkCol(bl.find(b=>b.lv===l)||{lv:l})});opacity:${wkOp(bl.find(b=>b.lv===l)||{lv:l})}"></i>${tr(WK_LV[l][0])}</span>`).join('')}</div>`;
 function wkLv(bl){const u=[...new Set(bl.map(b=>Math.max(1,b.lv)))].sort();return u.includes(3)&&u.includes(4)?u.filter(l=>l!==3):u}
 function wkChartHTML(s,compact){
   const bl=wkBlocks(s).filter(b=>Number.isFinite(b.sec)&&b.sec>0); if(bl.length<1)return '';
@@ -11974,11 +11968,11 @@ function heroNums_P(s,noKm){const run=isRun(s.type),n=(s.exercises||[]).length;r
 /* in a lighter week the block word on a gym session (building, strength, heavy) would contradict it, so it is left off */
 const shownTitle=s=>{const t=String(s.title||'');return !isRun(s.type)&&libWeek(s.date)==='recovery'?t.replace(/ · (building|strength|heavy)$/,''):t};
 /* every chart block takes its own effort colour: easy parts green, only the hard parts red. A long run's steady part stays blue */
-const blkCol=(s,lv)=>!wrIs(s)?'':lv>=3?isTempo(s)?'var(--x-mod)':'var(--hard)':lv===2?'var(--x-mod)':!isTarmo()&&s.type==='long'?'var(--c-long)':'var(--x-easy,var(--c-easy))';
+const blkCol=s=>!wrIs(s)?'':({dh:'var(--hard)',dm:'var(--x-mod)'})[dotCls(s)]||'var(--x-easy,var(--c-easy))';
 function heroHTML(s,o){o=o||{};const t=shownTitle(s),c=t.indexOf(' · '),a=c<0?t:t.slice(0,c),b=c<0?'':t.slice(c+3),show=b&&!/^[\d.,]+ ?(km|mi|min)$/.test(b),nk=show&&/^[\d.,]+ ?km\b/.test(b),id=s.id||'lib';
   const B=wkBlocks(s).filter(x=>Number.isFinite(x.sec)&&x.sec>0),ok=B.length&&B.reduce((q,x)=>q+x.sec,0)<=36000,H=o.h||'h2',foot=ok?null:footKey(s,o.kind||sessionKind(s)),flat=typeof foot==='string';
   if(ok){(S.wkCache||(S.wkCache={}))[id]=B;(S.wkSes||(S.wkSes={}))[id]=s}
-  return `<div class="hx ${solidCls(s)}${o.sm?' sm':''}${flat?' hxf':ok||foot?'':' hxnone'}">${o.kick?`<p class="hxk">${o.kick}</p>`:''}<${H} class="sesst">${esc(a)}</${H}>${show?`<p class="hxr">${esc(b.charAt(0).toUpperCase()+b.slice(1))}</p>`:''}${o.nums!==false&&heroNums(s,nk)?`<p class="hxn">${esc(heroNums(s,nk))}</p>`:''}${ok?`<div class="hxs${o.sm?'':' chartx'}" data-title="${esc(tr('Ride shape'))}" data-wk="${esc(id)}" data-sid="${esc(id)}">${shapeBars(B.map(x=>[x.sec,(WK_LV[x.lv]||WK_LV[1])[2],blkCol(s,x.lv)]),60)}</div>`:flat?footWide(foot):foot?`<div class="hxs">${shapeBars(foot,60)}</div>`:''}</div>`}
+  return `<div class="hx ${solidCls(s)}${o.sm?' sm':''}${flat?' hxf':ok||foot?'':' hxnone'}">${o.kick?`<p class="hxk">${o.kick}</p>`:''}<${H} class="sesst">${esc(a)}</${H}>${show?`<p class="hxr">${esc(b.charAt(0).toUpperCase()+b.slice(1))}</p>`:''}${o.nums!==false&&heroNums(s,nk)?`<p class="hxn">${esc(heroNums(s,nk))}</p>`:''}${ok?`<div class="hxs${o.sm?'':' chartx'}" data-title="${esc(tr('Ride shape'))}" data-wk="${esc(id)}" data-sid="${esc(id)}">${shapeBars(B.map(x=>[x.sec,(WK_LV[x.lv]||WK_LV[1])[2],blkCol(s),wkOp(x)]),60)}</div>`:flat?footWide(foot):foot?`<div class="hxs">${shapeBars(foot,60)}</div>`:''}</div>`}
 /* ---- one "More information" row in place of a long list: it opens a page of its own, with a back arrow to the same spot ---- */
 function moreBtn(act,data,sub){return `<button class="moreb" data-act="${act}" ${data||''}><span><b>${tr('More information')}</b>${sub?`<small>${esc(sub)}</small>`:''}</span><i aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></button>`}
 function moreBox(k,html,sub,from){(S.moreH||(S.moreH={}))[k]={html,from};return moreBtn('moreOpen',`data-k="${k}"`,sub)}
@@ -12186,7 +12180,7 @@ function ciBoxHTML(){if(S.readonly||isTarmo()&&route()==='x')return '';const T=t
 /* sleep, energy and legs on one chart, all scored the same way */
 function feltHTML_P(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times and this chart appears.')));
   const a=ci[0].date,n=diffDays(a,ci[ci.length-1].date)+1,by={};ci.forEach(c=>by[c.date]=c);const D=Object.keys(by).sort();
-  S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',0],['Energy','energy','nrg',-.06],['Legs','soreness','fg',.06]].map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+o:null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:0,area:0,h:170,fmtY:v=>Math.round(v)};
+  S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',0],['Energy','energy','nrg',-.06],['Legs','soreness','lgs',.06]].map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+o:null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:0,area:0,h:170,fmtY:v=>Math.round(v)};
   return UI.chart(tr('How you’ve felt'),`${UI.key(CI_LINES.map(([l,k,c])=>[c,tr(l),'ln']))}<div class="chart" data-chart="afelt"></div>${UI.m(tr('5 is always the best score.'))}`)}
 /* the back button at the top of a page opened over another: it names the page it returns you to */
 const shBack=()=>`<button class="btn sm ghost" data-act="close">← ${esc(pageName())}</button>`;
@@ -12723,7 +12717,7 @@ function openHist_P(id){
 /* ---------- which plan session a run counts as: shown on the run, changed by hand ---------- */
 function pairRowHTML(r,s){
   if(S.readonly||r.type!=='ride'&&!isRun(r.type||'run')||r.completion==='rest'||!doneish(r.completion))return '';
-  return `<div class="pairrow"><div><p class="lbl">${tr('Plan session')}</p><p class="pv"><span class="pdot ${s?dotCls(s)||'dg':'dg'}"></span>${s?esc(s.title):tr('Extra ride, not paired')}</p></div><button class="btn sm" data-act="pairOpen" data-id="${esc(r.id)}">${tr(s?'Change':'Pair')}</button></div>`}
+  return `<div class="pairrow"><div><p class="lbl">${tr('Plan session')}</p><p class="pv"><span class="pdot ${s?dotCls(s)||'dg':'dn'}"></span>${s?esc(s.title):tr('Extra ride, not paired')}</p></div><button class="btn sm" data-act="pairOpen" data-id="${esc(r.id)}">${tr(s?'Change':'Pair')}</button></div>`}
 function pairChoices(r){
   const near=allSessions().filter(x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&x.date<=today()&&Math.abs(diffDays(x.date,r.date))<=3);
   const same=near.filter(x=>x.date===r.date), other=near.filter(x=>x.date!==r.date&&(!reviewFor(x.id)||x.id===r.sessionId)).sort((a,b)=>Math.abs(diffDays(a.date,r.date))-Math.abs(diffDays(b.date,r.date))||a.date.localeCompare(b.date));
@@ -14796,7 +14790,7 @@ function pmcHTML(compact){
 
 /* ================= charts ================= */
 function drawCharts(){$$('.chart[data-chart]').forEach(el=>{const sp=S.charts[el.dataset.chart];if(!sp)return;el.innerHTML='';const w=el.clientWidth||320,h=cxRoom(el),q=h?Object.assign({},sp,{h}):sp;el.innerHTML=sp.type==='pmc'?pmcSVG(q,w):chartSVG(q,w);if(h&&q._g)sp._g=q._g})}
-const COL={slp:'var(--violet)',nrg:'var(--teal)',fat:'var(--fatigue)',fit:'var(--tfit)',acc:'var(--fitl)',mut:'#4a4a4a',fg:'var(--fg)',long:'var(--c-long)',hard:'var(--hardc,#F2A007)',easy:'var(--c-easy)'};
+const COL={lgs:'var(--brand-hi)',slp:'var(--violet)',nrg:'var(--teal)',fat:'var(--fatigue)',fit:'var(--tfit)',acc:'var(--fitl)',mut:'#4a4a4a',fg:'var(--fg)',long:'var(--c-long)',hard:'var(--hardc,#F2A007)',easy:'var(--c-easy)'};
 function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
 /* touch or point at any chart to read the exact figure for that day or week */
 function chTip(el,cx){const sp=S.charts[el.dataset.chart];if(!sp||!sp._x||!sp.series)return;const svg=el.querySelector('svg');if(!svg)return;const x=cx-svg.getBoundingClientRect().left;let k=0;sp._x.forEach((v,i)=>{if(Math.abs(v-x)<Math.abs(sp._x[k]-x))k=i});
@@ -15191,7 +15185,7 @@ document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return
   const f=d.length<=4?d.slice(0,-2)+':'+d.slice(-2):d.slice(0,-4)+':'+d.slice(-4,-2)+':'+d.slice(-2);
   if(f!==v){t.value=f;try{t.setSelectionRange(f.length,f.length)}catch(x){}}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='rv_date'){const m=$('#rvMetaL');if(m&&isDate(t.value))m.textContent=fmtDate(t.value,{weekday:'short',day:'numeric',month:'short'});return}if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='rv_date'){const m=$('#rvMetaL');if(m&&isDate(t.value))m.textContent=fmtDate(t.value,{weekday:'short',day:'numeric',month:'short'});return}if(t.id==='stkSel'){openStickers(t.value);return}if(t.dataset&&t.dataset.libdd){libPickDD(t);return}if(t.dataset&&t.dataset.cyedit){const old=t.dataset.s,C0=cyc(),oe=(C0.ends||{})[old]||'';let ns=old,ne=oe;if(t.dataset.cyedit==='start')ns=t.value;else ne=t.value;if(!ns)return;const er=cycCheck(C0,old,ns,ne);if(er){toast(er,true);openCycle();return}S.cycSel=ns;S.cycM=ns.slice(0,7)+'-01';cycEdit(C=>{C.starts=[...new Set([...(C.starts||[]).filter(x=>x!==old),ns])].sort();const E=Object.assign({},C.ends);delete E[old];if(ne)E[ns]=ne;C.ends=E});return}if(t.dataset&&t.dataset.cycbase){const f=t.dataset.cycbase,v=Math.round(+t.value),[lo,hi]=f==='baseLen'?[15,60]:[1,10];if(v>=lo&&v<=hi)cycEdit(C=>{C[f]=v});else toast(tr('Choose a number between')+` ${lo} `+tr('and')+` ${hi}.`,true);return}if(t.dataset&&t.dataset.kit!=null){kitToggle(t);return}if(t.dataset&&t.dataset.rem){remToggle(t);return}if(t.hasAttribute&&t.hasAttribute('data-voice')){VKEY=t.value;try{localStorage.setItem('tarmo-voice',VKEY)}catch(e){}say('Rep three of eight. Hold three thirty per kilometre.');return}if(t.name==='painLvl'){const m=t.closest('form')?.querySelector('[data-painmore]');if(m)m.hidden=t.value==='none'}
   if(t.dataset&&t.dataset.bp&&S.bp){S.bp[t.dataset.bp]=t.value;if(t.dataset.bp==='gym'){S.bp.gymSet=1;S.bp.gymAuto=0}else if(t.dataset.bp==='experience')bpGymDefault(S.bp);S.bpPreview=null;const pv=$('#bpPrev');if(pv)pv.innerHTML='';S.bpTouched=1;if(t.dataset.bp==='curKm'&&!isTarmo()){S.bp.curTime='';S.bp.fromResult=''}if(['goal','raceDate','start','curKm','approach','experience','injury','ultraKm','trackKm','xcKm','trailKm','gap','recFrom','gym','crossWk','drillsWk','gymPlace','gplace','strength','place'].includes(t.dataset.bp)){const bf=$('#bpFields');if(bf){bf.innerHTML=builderFields();const n=$('#bp_'+t.dataset.bp);n&&n.focus()}const ml=$('#bpModeL');if(ml)ml.innerHTML=bpModeLine()}}
   if(t.hasAttribute&&t.hasAttribute('data-evkind'))evKindSwitch(t);
   if(t.dataset&&t.dataset.bpinj&&S.bp){const L=new Set(S.bp.injAreas||[]);if(t.checked)L.add(t.dataset.bpinj);else L.delete(t.dataset.bpinj);S.bp.injAreas=[...L];S.bpTouched=1}
@@ -15840,10 +15834,12 @@ function seasonRacesHTML(){
 function rideBars(s){const r=rideOf(s);if(!r)return [];return flatSteps(r.s).map(x=>{const z=zoneOf(x);return {min:x[0],lv:z.lv,t:(x[2]&&x[2].t)||z.n}})}
 function rideShapeHTML(s,mini){
   const B=rideBars(s); if(!B.length)return '';
+  /* one colour for the whole ride: its effort. The easier parts are the same colour, lower and fainter */
+  const mx=Math.max(0,...B.map(b=>b.lv)),TOP=mx>=3?3:mx>=2?2:0,EC=mx>=3?'hd':mx>=2?'md':'en';
   const tot=B.reduce((a,b)=>a+b.min,0), H=[.22,.36,.6,.8,.92,1];
-  const bars=B.map(b=>{const h=H[Math.min(5,Math.floor(b.lv))]+(b.lv%1?0.08:0);return `<i class="${b.lv>=3?'hd':b.lv>=2?'md':b.lv>=1?'en':''}" style="flex:${Math.max(b.min/tot*100,.35).toFixed(2)};height:${Math.round(h*100)}%" title="${esc(fmtDur(b.min)+' '+b.t)}"></i>`}).join('');
+  const bars=B.map(b=>{const h=H[Math.min(5,Math.floor(b.lv))]+(b.lv%1?0.08:0);return `<i class="${EC}${EC!=='en'&&b.lv<TOP?' lo':''}" style="flex:${Math.max(b.min/tot*100,.35).toFixed(2)};height:${Math.round(h*100)}%" title="${esc(fmtDur(b.min)+' '+b.t)}"></i>`}).join('');
   if(mini)return `<span class="rshape mini" aria-hidden="true">${bars}</span>`;
-  const has=k=>B.some(b=>(b.lv>=3?2:b.lv>=2?1:0)===k),key=[['en','Easy',0],['md','Moderate',1],['hd','Hard',2]].filter(k=>has(k[2])).map(k=>`<span><i class="rk ${k[0]}"></i>${tr(k[1])}</span>`).join('');
+  const key=(TOP?[[EC,EC==='hd'?'Hard':'Moderate'],...(B.some(b=>b.lv<TOP)?[[EC+' lo','Easier']]:[])]:[['en','Easy']]).map(k=>`<span><i class="rk ${k[0]}"></i>${tr(k[1])}</span>`).join('');
   const body=`<div class="rshape" role="img" aria-label="${esc('Ride shape, '+fmtMin(tot))}">${bars}</div><div class="rax"><span>0</span><span>${Math.round(tot/2)} min</span><span>${Math.round(tot)} min</span></div><div class="wkkey">${key}</div>`;
   if(s.inBuilder)return body;
   return `<div class="chartx rsx" data-title="${esc(tr('Ride shape'))}"><p class="lbl cxcap">${tr('Ride shape')}</p>${body}</div>`;
@@ -15882,7 +15878,7 @@ function structureHTML(s,o){return isRide(s)?rideBodyHTML(s,o):structureHTML_P(s
 /* plan cards and library cards use the same grey shape */
 function wkBlocks(s){
   if(!isRide(s))return wkBlocks_P(s);
-  return rideBars(s).map(b=>({sec:b.min*60,lv:b.lv<1?0:b.lv<2?1:b.lv<3?2:b.lv<4?3:4,t:`${fmtDur(b.min)} ${b.t}`}));
+  return oneCol(rideBars(s).map(b=>({sec:b.min*60,lv:b.lv<1?0:b.lv<2?1:b.lv<3?2:b.lv<4?3:4,t:`${fmtDur(b.min)} ${b.t}`})),dotCls(s));
 }
 
 /* ================= Tarmo: sending rides to a GPS device through intervals.icu ================= */
@@ -15946,7 +15942,7 @@ function openRideTile(k,date){
   const kinds=G[2].filter(x=>RIDES.some(r=>rk(r)===x)), on=S.lib.sub&&kinds.includes(S.lib.sub)?[S.lib.sub]:kinds;
   const all=RIDES.filter(r=>on.includes(rk(r))), okR=r=>{const x=rideSession(r,S.lib.date);return !addOver(x,S.lib.date)&&!ageAdd(Object.assign({},x,{id:swapOf()?.id}))}, lvl=all.filter(r=>r.l===lv), mine=lvl.filter(okR), rest=all.filter(r=>!mine.includes(r));
   const show=S.lib.all||G[0]==='pedal'?all:mine, cnt=x=>show.filter(r=>rk(r)===x).length;
-  const chips=kinds.length>1&&show.length?`<div class="chips tchips">${[[null,tr('All')],...kinds.map(x=>[x,tr(TSUBL[x]||TKIND[x])])].map(([v,l])=>`<button type="button" class="chipc${(S.lib.sub||null)===v?' on':''}" data-act="tSub" data-v="${v||''}" aria-pressed="${(S.lib.sub||null)===v}">${esc(l)} <span class="mut">${v?cnt(v):kinds.reduce((a,x)=>a+cnt(x),0)}</span></button>`).join('')}</div>`:'';
+  const chips=kinds.length>1&&show.length?`<div class="ddr ldd">${libDD('sub',[['',tr('All types')],...kinds.map(x=>[x,tr(TSUBL[x]||TKIND[x])])],S.lib.sub||'','Show')}</div>`:'';
   const groups=on.map(x=>[x,show.filter(r=>rk(r)===x)]).filter(g=>g[1].length);
   showSheet(`<div class="bar">${S.lib.home?`<span class="lbl">${esc(fmtDate(S.lib.date,{weekday:'short',day:'numeric',month:'short'}))}</span>`:`<button class="btn sm ghost" data-act="tBack">← ${tr(swapOf()?'Swap your session':'Add a session')}</button>`}${S.lib.home?`<button class="btn sm ghost" data-act="close">${tr('Close')}</button>`:''}</div>
    <h2 class="libh">${esc(tr(G[1]))}</h2><p class="small mut libsub">${G[0]==='pedal'?tr('Short sessions to make your pedalling smoother. Each one is a full ride with a warm-up.'):S.lib.all?tr('All levels'):`${tr('For you')}: ${tr(TLVL[lv]).toLowerCase()}`}${G[0]==='pedal'?'':'.'+bfLine(show.map(r=>TBF[r.bf]))}</p>${chips}
@@ -16718,7 +16714,7 @@ YR.acts=()=>S.reviews.filter(r=>r.type==='ride'&&doneish(r.completion)&&isDate(r
 const tFeltOn=()=>S.feltOn||(S.feltOn=[1,1,1]);
 function feltHTML(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times and this chart appears.')));
   const by={};ci.forEach(c=>by[c.date]=c);const D=Object.keys(by).sort(),O=tFeltOn(),n=O.filter(Boolean).length;
-  S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',-.06],['Energy','energy','nrg',0],['Legs','soreness','fg',.06]].filter((_,i)=>O[i]).map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+(n>1?o:0):null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:n===1?1:0,area:0,h:170,fmtY:v=>Math.round(v)};
+  S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',-.06],['Energy','energy','nrg',0],['Legs','soreness','lgs',.06]].filter((_,i)=>O[i]).map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+(n>1?o:0):null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:n===1?1:0,area:0,h:170,fmtY:v=>Math.round(v)};
   return UI.chart(tr('How you’ve felt'),`<div class="fftog" role="group" aria-label="${esc(tr('Lines on the chart'))}">${CI_LINES.map(([l,k,c],i)=>`<button type="button" data-act="tFelt" data-v="${i}" aria-pressed="${!!O[i]}"><i style="background:${c}"></i>${tr(l)}</button>`).join('')}</div><div class="chart" data-chart="afelt"></div>${UI.m(tr('5 is always the best score.'))}`)}
 Object.assign(ACT,{tFelt:el=>{const O=tFeltOn(),i=+el.dataset.v;if(O[i]&&O.filter(Boolean).length===1)return;O[i]=O[i]?0:1;const y=scrollY;render();scrollTo(0,y)}});
 
@@ -17217,7 +17213,7 @@ function tDose(e){const side=/one-arm|dumbbell row|shoulder press|dead bug|bird 
 
 /* ================= Tarmo: solid colour sessions, ride tiles and the opening page ================= */
 const isLongR=r=>r.k==='endurance'&&(rideMin(r)>=150||/long ride/i.test(r.n)), rk=r=>isLongR(r)?'long':r.k;
-/* how hard a ride is, in three steps, the same everywhere: easy green, moderate blue, hard red. Long rides are easy */
+/* how hard a ride is, in three steps, the same everywhere: easy green, moderate yellow, hard red. Long rides are easy */
 function tEff(s){if(s.kind==='event')return 2;if(s.openers)return 0;const z=rideZoneMin(s);if(z[2]>0||['anaerobic','sprints','vo2short','vo2long','racesim','test'].includes(s.kind))return 2;return z[1]>0?1:0}
 const tEffVar=s=>['--x-easy','--x-mod','--hard'][tEff(s)];
 const dotCls_T=dotCls;dotCls=function(s){return isRide(s)?s.eff?s.eff:s.kind==='pedal'?'dg':['de','dm','dh'][tEff(s)]:dotCls_T(s)};
@@ -17281,7 +17277,7 @@ function openDetail(id,refresh){
 GUIDE_PLAN.length=0;
 GUIDE_PLAN.push(
  ['g_build','Build your own session','Tap + on any day and choose Build your own, at the top. Add a warm-up, efforts with their recoveries, and a cool-down, then save it to that day. Saved sessions appear under the button, and on the You page under My rides, where you can reuse or remove them.'],
- ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is easy, blue is moderate (steady and tempo rides), red is hard, and grey is gym and drills. A dashed ring means a session was missed. Tempo rides still need an easy day either side.'],
+ ['g_colours','Session colours','Each session has a coloured dot, on the plan and on the week strip. Green is easy, yellow is moderate (steady and tempo rides), red is hard, and white is support work: gym and drills. A dashed ring means a session was missed. Tempo rides still need an easy day either side.'],
  ['g_key','Key rides','The harder rides of the week matter most for your goal. Plans put them on Tuesday and Thursday, with the long ride at the weekend.'],
  ['g_double','Two sessions on one day','A strength session may share a day with an endurance ride. It does not go on the same day as a harder ride when you build a plan.'],
  ['g_tests','Fitness tests','With a power meter the test is 20 minutes as hard as you can hold, and your FTP is 95% of the average. With a heart-rate strap it is a 30-minute test, and with neither it is a talk test. A plan starts with a test when that number is missing, and may repeat it in a lighter week.'],
