@@ -13735,7 +13735,7 @@ function classifyDay(date){
   /* only what is planned or done counts. A run you often add yourself is not counted until you do it */
   let auto='low',why='Rest day';const mins=Math.round(items.reduce((a,x)=>a+x.mins,0)),hardM=Math.round(items.reduce((a,x)=>a+(x.hard?x.mins:0),0));
   if(items.length){
-    auto=carbLevel(mins,hardM);const done=items.every(x=>x.src==='done');why=`${items.map(x=>x.label).join(' + ')}, ${mins} min${items.length>1?' in total':''}${hardM?', with hard work in it':''}`;
+    auto=carbLevel(mins,hardM);if(items.every(isGymS)&&(auto==='high'||auto==='vhigh'))auto='moderate';/* a day with only gym stops at Moderate */const done=items.every(x=>x.src==='done');why=`${items.map(x=>x.label).join(' + ')}, ${mins} min${items.length>1?' in total':''}${hardM?', with hard work in it':''}`;
     const km=items.reduce((a,x)=>a+(x.src==='done'?x.km:0),0);
     if(done)why+=` · from your device${km?`, ${fmtKm(Math.round(km*10)/10)} km`:''}`;
     else{const hb=items.find(x=>x.src==='habit');why+=hb?` · includes the run you usually add on ${fmtDate(date,{weekday:'long'})}s (about ${hb.mins} min)`:' · from your plan; it updates once you’ve done it'}
@@ -14048,7 +14048,7 @@ function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=hasKg
 /* a low day can still have a short, hard session in it */
 const fuelTip=day=>day.cls==='low'&&day.hardM?`<p class="ftip"><b>${tr('Eat some carbs before and after your hard session')}</b>${tr('Try a banana or toast and jam 30 to 60 minutes before, then a normal meal with carbs afterwards.')}</p>`:'';
 function carbHowHTML(now){const W=[50,70,90,110],R=[['low','Rest, or under 60 min with nothing hard'],['moderate','60 to 89 min with nothing hard, or under 75 min on a day with a hard session'],['high','90 min or more, or 75 min or more on a day with a hard session'],['vhigh','4 hours or more']];
-  return `<div class="stack chow"><p>${tr('We add up every session that day, with warm-ups, cool-downs and gym. Gym on its own doesn’t make it a hard day. These are our own cautious limits.')}</p>
+  return `<div class="stack chow"><p>${tr('We add up every session that day, with warm-ups, cool-downs and gym. A day with only gym never goes above Moderate. These are our own cautious limits.')}</p>
    <dl>${R.map(([k,x])=>`<div${k===now?' class="on"':''}><dt>${tr(CLS[k].label)}</dt><dd>${tr(x)}</dd></div>`).join('')}</dl>
    <div class="cht"><table><caption>${tr('Carbs a day, in grams')}</caption><thead><tr><th scope="col">${tr('Weight')}</th>${CLS_O.map(k=>`<th scope="col"${k===now?' class="on"':''}>${tr(CLS[k].label)}</th>`).join('')}</tr></thead><tbody>${W.map(w=>`<tr><th scope="row">${w} kg</th>${CLS_O.map(k=>`<td${k===now?' class="on"':''}>${targets(k,w).carb.join('–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
    <p class="small mut">${tr('We don’t use more than 90 kg in the sum. That’s our own cautious limit.')}</p></div>`}
