@@ -7119,7 +7119,7 @@ function fitRepsToSession(list,s){if(!list||list.length<3)return list;
 /* the planned reps of a session, in order: length (km or seconds) and target pace */
 function plannedRunReps(s){if(!s)return [];const out=[],T0=s.reps&&!paceSec(s.paceMin)?repTarget(s):null;const pc=x=>{const a=paceSec(x.paceMin),b=paceSec(x.paceMax)||a;return a?(a+b)/2:T0?(T0[0]+T0[1])/2:null},rg=x=>{const a=paceSec(x.paceMin),b=paceSec(x.paceMax)||a;return !a&&T0?T0:a&&!s.hills&&!/hill/i.test(s.title||'')?[Math.min(a,b),Math.max(a,b)]:null};
   for(const x of buildSteps(s)){if(x.kind==='repeat'){for(let i=0;i<x.count;i++)x.steps.forEach(y=>{if(y.kind==='work')out.push({km:y.distKm||null,sec:y.durSec||null,pace:pc(y),tg:rg(y)})})}
-    else if(x.kind==='run'&&!x.rec&&(x.distKm||x.durSec)&&buildSteps(s).filter(z=>z.kind==='run'&&!z.rec).length>=2)out.push({km:x.distKm||null,sec:x.durSec||null,pace:pc(x),tg:rg(x)})}
+    else if(x.kind==='run'&&!x.rec&&!/warm|cool/i.test(x.label||x.name||'')&&(x.distKm||x.durSec)&&buildSteps(s).filter(z=>z.kind==='run'&&!z.rec).length>=2)out.push({km:x.distKm||null,sec:x.durSec||null,pace:pc(x),tg:rg(x)})}
   return out}
 /* line the watch laps up with the planned reps in order, so warm-up, recoveries, cool-down and strides are left out */
 function alignLaps(L,W){const M=L.length,N=W.length;if(N<2||M<N)return null;
@@ -7132,7 +7132,7 @@ function alignLaps(L,W){const M=L.length,N=W.length;if(N<2||M<N)return null;
   const good=pick.filter(([i,j])=>cost(W[i],L[j])<=0.5);
   return good.length>=Math.max(2,Math.ceil(N*0.6))?good:null}
 /* when each lap starts and ends on the run's own clock: placed by distance, so a stop or a rounded lap time can't push the later reps out of line */
-function lapTimes(r,L){const an=r.an,tot=L.reduce((a,l)=>a+(l.km||0),0),ok=an&&an.tm&&an.dist>0&&L.every(l=>l.km>0)&&Math.abs(tot*1000/an.dist-1)<=0.03,f=ok?an.dist/1000/tot:1;let t=0,d=0;
+function lapTimes(r,L){const an=r.an,tot=L.reduce((a,l)=>a+(l.km||0),0),ok=an&&an.tm&&an.dist>0&&L.every(l=>l.km>0||l.sec<=600)&&L.some(l=>l.km>0)&&Math.abs(tot*1000/an.dist-1)<=0.03,f=ok?an.dist/1000/tot:1;let t=0,d=0;
   return L.map(l=>{const a=ok?Math.round(anTAtKm(an,d*f)):t;t+=l.sec;d+=l.km||0;return [a,ok?Math.round(anTAtKm(an,d*f)):t]})}
 /* ---------- hill laps: only the climbs are reps, the way down is recovery ----------
    Up and down laps are often the same length, so length alone can't tell them apart. The height can. */
@@ -7156,17 +7156,45 @@ function pairLaps(L,W,hill){const N=W.length,w=W[0];if(N<2||!W.every(x=>!x.pace&
   if(C.length<2*N-1)return null;const st=C.find((c,k)=>C[k+1]===c+1);if(st==null)return null;const run=[];for(let i=st;i<L.length&&fit(L[i]);i++)run.push(i);if(run.length<2*N-1)return null;
   const A=run.filter((_,k)=>k%2===0).slice(0,N),B=run.filter((_,k)=>k%2===1).slice(0,N),v=G=>{const q=G.filter(i=>L[i].km>.03);return q.length?q.reduce((a,i)=>a+L[i].km,0)/q.reduce((a,i)=>a+L[i].sec,0):0};
   return !hill&&B.length===N&&v(B)>v(A)*1.05?B:A.length===N?A:null}
+/* One continuous quick block with nothing but a warm-up and cool-down around it, such as 5 km at tempo on the track.
+   It isn't reps, however many times the lap button was pressed, and the easy running around it isn't fading. */
+const stopSec=an=>(an&&an.splits||[]).reduce((a,x)=>a+(x.stop||0),0);
+function contBlock(r){const an=r.an;if(!an||!an.x||!an.tm||an.x.length<40||!isRun(r.type||'run')||stopSec(an)>=60)return null;return memo('cb|'+r.id+'|'+(r.updatedAt||'')+'|'+an.dist,()=>contBlockRaw(r))}
+function contBlockRaw(r){const an=r.an,X=an.x,T=an.tm,n=X.length,h=3,P=X.map((_,i)=>{const a=Math.max(0,i-h),b=Math.min(n-1,i+h);return X[b]>X[a]?(T[b]-T[a])/(X[b]-X[a]):null});if(P.some(v=>v==null))return null;
+  const mean=(a,b)=>(T[b]-T[a])/(X[b]-X[a]),S=P.slice().sort((a,b)=>a-b);let cut=null,gap=0;/* the pace that best splits the run into quick and easy */
+  for(let i=Math.ceil(n*.15);i<n*.95;i++){const a=avg(S.slice(0,i)),b=avg(S.slice(i)),g=i*(n-i)*(b-a)**2;if(g>gap){gap=g;cut=(a+b)/2}}
+  if(cut==null)return null;const runs=[];let s0=-1;for(let i=0;i<=n;i++){const q=i<n&&P[i]<cut;if(q&&s0<0)s0=i;if(!q&&s0>=0){const L=runs[runs.length-1];if(L&&X[s0]-X[L[1]]<=.12)L[1]=i-1;else runs.push([s0,i-1]);s0=-1}}
+  if(!runs.length)return null;const len=([a,b])=>X[b]-X[a],B=runs.slice().sort((a,b)=>len(b)-len(a))[0],all=runs.reduce((a,q)=>a+len(q),0);let [a,b]=B;
+  if(len(B)<2||len(B)<all*.8)return null;const rest=(T[n-1]-T[0]-(T[b]-T[a]))/((X[n-1]-X[0]-len(B))||1),pc=mean(a,b);if(X[n-1]-X[0]-len(B)<.8||rest<pc*1.1)return null;
+  const inn=P.slice(a+h,b-h+1),sd=Math.sqrt(avg(inn.map(v=>(v-pc)**2)))/pc;if(inn.length<10||sd>.07)return null;const md=Math.floor((a+b)/2);if(Math.abs(mean(a,md)/mean(md,b)-1)>.045)return null;/* a run that keeps getting quicker is a progression, not a block */
+  let km=len(B),sec=T[b]-T[a],d0=X[a],exact=0;/* the watch's own laps give the exact distance when they line up */
+  const L=lapsOf(r);if(L.length>=2&&!autoLaps(L)){let d=0;const E=[0,...L.map(l=>d+=l.km||0)],near=v=>E.reduce((q,x,i)=>Math.abs(x-v)<Math.abs(E[q]-v)?i:q,0),i=near(X[a]),j=near(X[b]);if(j>i&&Math.abs(E[i]-X[a])<.2&&Math.abs(E[j]-X[b])<.2){km=E[j]-E[i];sec=L.slice(i,j).reduce((q,l)=>q+l.sec,0);d0=E[i];exact=1}}
+  const at=x=>{let i=X.findIndex(v=>v>=x);if(i<1)return T[Math.max(0,i<0?n-1:0)];return T[i-1]+(x-X[i-1])/((X[i]-X[i-1])||1)*(T[i]-T[i-1])},N=Math.max(2,Math.floor(km+.05)),st=km/N,ks=Array.from({length:N},(_,k)=>Math.round((at(d0+st*(k+1))-at(d0+st*k))/st));
+  return {type:'tempo',found:1,exact,N,tg:null,ks,i0:Math.round(d0),pace:Math.round(sec/km),on:null,km:Math.abs(km-Math.round(km))<=.06?Math.round(km):Math.round(km*10)/10,sec:Math.round(sec),around:X[a]-X[0]<.3?'before easier running':X[n-1]-X[b]<.3?'after easier running':'with easier running either side'}}
+/* the lap button gives an exact time. Without it the edges are read from the pace, so say about */
+const blockTxt=B=>B.exact?`${fmtKm(B.km)} km in ${fmtClock(B.sec)}, at ${fmtClock(B.pace)}/km`:`About ${fmtKm(B.km)} km at ${fmtClock(B.pace)}/km`;
+/* quick, slow, quick, slow on the flat, but the reps couldn't be picked out: say so rather than call the pace even */
+function unclearReps(r){const an=r.an;if(!an||!an.x||!an.tm||an.x.length<40||r.planned||!isRun(r.type||'run')||an.dist>0&&(anGain(an)||0)/(an.dist/1000)>=12)return false;const s=r.sessionId?sessionById(r.sessionId):null,k=s?sessionKind(s):'';if(['easy','long','race','threshold','progression'].includes(k)&&!(s&&+s.reps>=2))return false;
+  const R=repsOf(r);if(R&&R.list.length>=2||contBlock(r))return false;const X=an.x,T=an.tm,n=X.length,P=X.map((_,i)=>{const a=Math.max(0,i-1),b=Math.min(n-1,i+1);return X[b]>X[a]?(T[b]-T[a])/(X[b]-X[a]):null}).filter(Boolean),S=P.slice().sort((a,b)=>a-b);let cut=0,gap=0,qa=0,sl=0;
+  for(let i=Math.ceil(n*.12);i<n*.95;i++){const a=avg(S.slice(0,i)),b=avg(S.slice(i)),g=i*(P.length-i)*(b-a)**2;if(g>gap){gap=g;cut=(a+b)/2;qa=a;sl=b}}
+  if(!cut||qa>sl*.85)return false;let c=0,on=false,q=0;P.forEach(v=>{const f=v<cut;if(f)q++;if(f&&!on)c++;on=f});return q/P.length>=.12&&c>=(q/P.length>=.4?2:3)}
+/* reps of one length with the watch paused in between: there are no recovery laps, only stops */
+function pausedReps(r,L){if(L.length<4||autoLaps(L)||!r.an)return null;const pc=l=>l.km>.05?l.sec/l.km:9999;let best=null;for(let i=0;i<L.length;i++){let j=i;while(j+1<L.length&&Math.abs((L[j+1].km||0)/(L[i].km||1)-1)<=.1&&Math.abs(pc(L[j+1])/pc(L[i])-1)<=.15)j++;if(j-i>=3&&(!best||j-i>best[1]-best[0]))best=[i,j]}
+  if(!best)return null;const [i,j]=best,out=L.filter((_,k)=>(k<i||k>j)&&_.km>.3);if(stopSec(r.an)<(j-i)*15||out.length&&Math.min(...out.map(pc))<pc(L[i])*1.08)return null;return L.map((_,k)=>k).slice(i,j+1)}
 function repsOf(r){
   const an=r.an;if(r.planned){const M=matchPlanned(r);if(M)return {src:'plan',list:M}}
   const ss=r.sessionId?sessionById(r.sessionId):null;
+  if(!isTarmo()&&!(ss&&plannedRunReps(ss).length>=2)&&contBlock(r))return null;
   if(ss&&contType(ss)&&contType(ss).type!=='prog')return null;
   const AL=autoLaps(lapsOf(r));
   {const L=lapsOf(r),hill=ss?!!ss.hills||sessionKind(ss)==='hills'||/hill/i.test(ss.title||''):/hill|kenyan/i.test(r.title||''),easy=ss&&['easy','long','tempo','progression','race'].includes(sessionKind(ss));
-    if(!AL&&!easy&&L.length>=5){let idx=hill||!ss?climbLaps(r,L):null;const up=!!idx;if(!idx&&ss&&!isTarmo())idx=pairLaps(L,plannedRunReps(ss),hill);
+    if(!AL&&!easy&&L.length>=5){let idx=climbLaps(r,L);if(idx&&!hill&&ss){const w=plannedRunReps(ss);if(!w.length||Math.abs(idx.length-w.length)>1||w[0].sec&&Math.abs(L[idx[0]].sec/w[0].sec-1)>.25)idx=null}const up=!!idx;if(!idx&&ss&&!isTarmo())idx=pairLaps(L,plannedRunReps(ss),hill);
       if(idx){const at=lapTimes(r,L);return {src:'laps',up,list:idx.map((j,i)=>{const l=L[j];return {i,li:j,t:at[j][0],t1:at[j][1],km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null}})}}}}
   if(ss&&!['easy','long','tempo','progression','race'].includes(sessionKind(ss))){const W=plannedRunReps(ss),L=lapsOf(r);if(W.length>=2&&L.length>W.length&&!(AL&&!W.every(x=>Math.abs((x.km||0)-L[0].km)<0.02))){const idx=alignLaps(L,W);if(idx){const at=lapTimes(r,L);
     return {src:'laps',list:idx.map(([w,j],i)=>{const l=L[j];return {i,t:at[j][0],t1:at[j][1],km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null,tg:W[w].tg||undefined}})}}}}
+  {const L=lapsOf(r),idx=ss&&['easy','long','tempo','progression','race'].includes(sessionKind(ss))?null:pausedReps(r,L);if(idx){const at=lapTimes(r,L);return {src:'laps',list:idx.map((j,i)=>{const l=L[j];return {i,li:j,t:at[j][0],t1:at[j][1],km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null}})}}}
   const w=AL?[]:workLaps(r);
+  if(!ss&&w.length>=2&&w.every(l=>l.sec<=30)&&w.reduce((a,l)=>a+(l.km||0),0)<(+r.distanceKm||0)*.12)return null;
   if(w.length>=2){const L=lapsOf(r),LT=lapTimes(r,L),at=new Map();L.forEach((l,i)=>at.set(l,LT[i]));
     return {src:'laps',list:fitRepsToSession(w.map((l,i)=>({i,t:at.get(l)[0],t1:at.get(l)[1],km:l.km||null,sec:l.sec,pace:l.km>0.05?Math.round(l.sec/l.km):null,hr:l.hr||null})),ss)}}
   const steady=r.sessionId&&['easy','long','tempo','progression','race'].includes(sessionKind(sessionById(r.sessionId)));
@@ -7247,7 +7275,7 @@ function runReport(r){
   const add=(kind,t,text)=>F.push({kind,t:Math.round(t||0),km:anKmAtT(an,t||0),text});
   const easyDay=s?['easy','long','recovery'].includes(s.type):(r.rpe&&r.rpe<=4);
   let plan=null, head='';
-  const CB=mainBlock(s,an), cont=CB&&CB.type!=='finish', clm=an.dist>0&&an.splits.reduce((a,x)=>a+Math.max(0,x.el||0),0)/(an.dist/1000)>=12;
+  const CB=mainBlock(s,an)||(easyDay||R&&R.list.length>=3?null:contBlock(r)), cont=CB&&CB.type!=='finish', clm=an.dist>0&&an.splits.reduce((a,x)=>a+Math.max(0,x.el||0),0)/(an.dist/1000)>=12;
   if(R&&R.list.length>=2){
     const L=R.list.filter(x=>x.pace), p1=L[0]?.pace, pn=L[L.length-1]?.pace;
     const tgx=x=>x.tg||tg, anyT=L.some(x=>tgx(x)), sc=anyT?L.map(x=>repScore(x.pace,tgx(x))):[], on=sc.filter(x=>x&&x.off===0).length, slow=sc.filter(x=>x&&x.off>0).length, varied=R.src==='plan'&&new Set(L.map(x=>(x.tg||[0]).join())).size>1;
@@ -7266,8 +7294,8 @@ function runReport(r){
       if(mid&&end&&end<mid*0.98&&!(easyDay&&(E=>E&&!E.ok)(hrEasy(r))))add('good',an.tm[Math.floor(n*0.8)],`Strong finish: the last fifth was ${Math.round(mid-end)} s/km quicker than the middle of the run.`);
       else if(mid&&end&&end>mid*1.04&&an.dist>5000)add('warn',an.tm[Math.floor(n*0.8)],`Pace dropped in the last fifth, ${Math.round(end-mid)} s/km slower than the middle.`)}
     const fast=sp.length?sp.reduce((a,b)=>b.sec<a.sec?b:a):null;if(fast&&sp.length>=3&&!easyDay&&fast.sec<avg(sp.map(x=>x.sec))*0.98){const k=an.splits.indexOf(fast);add('good',anTAtKm(an,k),`Quickest kilometre: number ${k+1} in ${fmtClock(fast.sec)}.`)}
-    head=CB&&CB.type==='finish'?(()=>{const e=sp.slice(0,-CB.N);if(!s||!s.paceMin||!e.length)return '';const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a;return `${e.filter(x=>x.sec>=a-5&&x.sec<=b+5).length} of ${e.length} easy kilometres in range, then the ${CB.N} km finish at ${fmtClock(CB.pace)}/km${CB.on>=CB.N-1?' (on target)':''}.`})():cont?`${CB.type==='prog'?`${CB.on} of ${CB.blocks.length} blocks`:`${CB.on} of ${CB.N} tempo kilometres`} in the target range.`:s&&s.paceMin?(()=>{const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a,m=sp.filter(x=>x.sec>=a-5&&x.sec<=b+5).length;return sp.length?`${m} of ${sp.length} kilometres in the target range (${s.paceMin}–${s.paceMax}/km).`:''})():'';
-    if(!head)head=`${fmtKm(r1k(r.distanceKm)||Math.round(an.dist/10)/100)} km at ${fmtClock(runNums(r).pace)}/km.`;
+    head=CB&&CB.type==='finish'?(()=>{const e=sp.slice(0,-CB.N);if(!s||!s.paceMin||!e.length)return '';const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a;return `${e.filter(x=>x.sec>=a-5&&x.sec<=b+5).length} of ${e.length} easy kilometres in range, then the ${CB.N} km finish at ${fmtClock(CB.pace)}/km${CB.on>=CB.N-1?' (on target)':''}.`})():cont&&CB.found?`${blockTxt(CB)}.`:cont?`${CB.type==='prog'?`${CB.on} of ${CB.blocks.length} blocks`:`${CB.on} of ${CB.N} tempo kilometres`} in the target range.`:s&&s.paceMin?(()=>{const a=paceSec(s.paceMin),b=paceSec(s.paceMax)||a,m=sp.filter(x=>x.sec>=a-5&&x.sec<=b+5).length;return sp.length?`${m} of ${sp.length} kilometres in the target range (${s.paceMin}–${s.paceMax}/km).`:''})():'';
+    if(unclearReps(r))head=tr('This looks like reps, but they couldn’t be read clearly.');if(!head)head=`${fmtKm(r1k(r.distanceKm)||Math.round(an.dist/10)/100)} km at ${fmtClock(runNums(r).pace)}/km.`;
   }
   if(cont&&R&&R.list.length>=2)head=`${CB.type==='prog'?`${CB.on} of ${CB.blocks.length} blocks`:`${CB.on} of ${CB.N} tempo kilometres`} in the target range.`;
   if(an.h&&ref){const cap=Math.round(ref.v*0.8);
@@ -7385,7 +7413,7 @@ function coachNotesRaw(r){
   const an=r.an; if(!isRun(r.type||'run'))return null; if(!an)return manualNotes(r);
   const s=r.sessionId?sessionById(r.sessionId):null, R=repsOf(r), kind=s?sessionKind(s):(R&&R.list.length>=3?'intervals':'run'), P=libPaces(), m=planMeta(), C={};
   const fd=d=>fmtDate(d,{day:'numeric',month:'short'}), score=[], tips=[], negs=[];
-  const B=r.planned?null:mainBlock(s,an), isReps=!B&&!(!r.planned&&s&&['easy','long'].includes(kind))&&R&&R.list.filter(x=>x.pace).length>=3, L=isReps?R.list.filter(x=>x.pace).map(x=>x.tg||R.src==='plan'||!repTarget(s)?x:Object.assign({},x,{tg:repTarget(s)})):[];
+  const B=r.planned?null:mainBlock(s,an)||(['easy','long','race'].includes(kind)||R&&R.list.length>=3?null:contBlock(r)), isReps=!B&&!(!r.planned&&s&&['easy','long'].includes(kind))&&R&&R.list.filter(x=>x.pace).length>=3, L=isReps?R.list.filter(x=>x.pace).map(x=>x.tg||R.src==='plan'||!repTarget(s)?x:Object.assign({},x,{tg:repTarget(s)})):[];
   const pcAll=runNums(r).pace;
   const G0=(()=>{try{return Object.assign({},goalOf({goal:m.goal,raceKm:m.raceKm}),m.raceKm?{km:+m.raceKm}:{})}catch(e){return null}})();
   /* conditions and equipment change splits without any change in fitness: say so wherever pace is compared */
@@ -7422,6 +7450,7 @@ function coachNotesRaw(r){
     if(B.type==='prog'){const nb=B.blocks.length,arr=B.blocks.map(b=>fmtClock(b.pace)).join(' → ')+'/km';
       job=B.quicker&&B.on>=nb-1?`All ${nb} blocks got quicker, as planned: ${arr}.`:B.quicker?`Each block got quicker (${arr}), with ${B.on} of ${nb} in their target range.`:`The blocks didn’t build as planned: ${arr}.`;
       score.push(B.quicker&&B.on>=nb-1?1:B.quicker?0:-1);if(!B.quicker){negs.push('the blocks didn’t get quicker');tips.push('start the first block properly easy, so each one after it can be a little quicker')}}
+    else if(!B.tg){job=`${blockTxt(B)}, ${B.around}.`}
     else{job=`${B.on} of ${B.N} tempo kilometres were in your target range of ${rg(B.tg)}.`;score.push(B.on>=B.N-1?1:B.on<B.N/2?-1:0);
       const f=B.ks[0],l=B.ks[B.N-1];
       if(f<B.tg[0]-5&&l>B.tg[1]+5){negs.push('the tempo started too quickly and faded');tips.push(`start the tempo at ${fmtClock(B.tg[1])}/km, the slow end of the range, and only push on after halfway`)}
@@ -7449,8 +7478,9 @@ function coachNotesRaw(r){
     else if(sh.trend==='even'){spl=`Your reps were nicely even, ${sh.sd<=1?'every one at the same pace':`all within ${sh.sd} s/km of each other`}. That’s good pace judgement.`;score.push(1)}
     else spl=sh.sameLen?`Your reps ranged from ${fmtClock(sh.lo)} to ${fmtClock(sh.hi)}/km, with the ${nth(sh.slowI+1)} the slowest.`:`Your reps were different lengths, run at ${fmtClock(sh.lo)} to ${fmtClock(sh.hi)}/km${sh.ends?', quickest at the start and end':''}.`}
   else if(B){if(B.type==='tempo'){const h=Math.floor(B.N/2),a=avg(B.ks.slice(0,h)),b=avg(B.ks.slice(-h)),d=Math.round(b-a);
-      spl=d>=5?`The tempo slowed by ${d} s/km from the first half to the second.`:d<=-3?`You got quicker through the tempo, by ${-d} s/km. Well judged.`:`You held the tempo evenly, within ${Math.abs(d)} s/km from start to finish.`;if(d<5)score.push(1);else if(!negs.length){negs.push('the tempo slowed in the second half');tips.push(`start the tempo at ${fmtClock(B.tg[1])}/km and build into it`)}}}
+      const nT=B.tg?'tempo':'quick part';spl=d>-3&&Math.abs(d)<1?`You held the ${nT} at the same pace from start to finish.`:d>=5?`The ${nT} slowed by ${d} s/km from the first half to the second.`:d<=-3?`You got quicker through the ${nT}, by ${-d} s/km. Well judged.`:`You held the ${nT} evenly, within ${Math.abs(d)} s/km from start to finish.`;if(d<5)score.push(1);else if(!negs.length){negs.push('the tempo slowed in the second half');tips.push(`start the tempo at ${fmtClock(B.tg?B.tg[1]:B.pace)}/km and build into it`)}}}
   else if(tooQuick||C.ez&&!C.ez.ok){}
+  else if(unclearReps(r)){C.unclear=1;spl='Your pace went up and down like a set of reps, but I couldn’t read them clearly, so I haven’t judged them.';tips.unshift('press the lap button at the start and end of each rep, so I can check them one by one')}
   else{const sp=an.splits.filter(x=>x.km>=0.95&&!x.stop);
     if(sp.length>=4){const body=sp.slice(1),h=Math.floor(body.length/2),a=avg(body.slice(0,h).map(x=>x.sec)),b=avg(body.slice(h).map(x=>x.sec)),d=Math.round(b-a);
       if(d<=-Math.max(3,a*0.015))score.push(1);
@@ -7575,23 +7605,24 @@ function coachNotesRaw(r){
     if(B&&B.type==='tempo'&&B.on>=B.N-1)cand.push(`You held ${B.N} km in the ${fmtClock(B.tg[0])}–${fmtClock(B.tg[1])}/km target.`);
     if(B&&B.type==='finish'&&B.on>=B.N-1)cand.push(`The last ${B.N} km at ${fmtClock(B.pace)}/km, right in the target.`);
     if(C.ez&&C.ez.ok)cand.push(`Kept it easy: under ${C.cap} bpm for ${Math.round((1-C.z)*100)}% of the run.`);
-    if(/negative split|nice and even|held the tempo evenly|got quicker through/.test(C.splits))cand.push(first(C.splits).replace(/ That’s a negative split.*$/,''));
+    if(/negative split|nice and even|held the (?:tempo|quick part) (?:evenly|at the same)|got quicker through/.test(C.splits))cand.push(first(C.splits).replace(/ That’s a negative split.*$/,''));
     if(C.eff!=null&&C.eff>=103)cand.push('The same pace cost you less heart rate than usual.');
     if(an.dur&&an.dur.pct>=98&&an.mov>=3600)cand.push('No fade: you were as efficient at the end as at the start.');
     if(!C.cr){
-      if(B&&B.type==='tempo')head=`${B.on} of ${B.N} tempo kilometres in the ${fmtClock(B.tg[0])}–${fmtClock(B.tg[1])}/km target.`;
+      if(B&&B.found)head=`${blockTxt(B)}.`;
+      else if(B&&B.type==='tempo')head=`${B.on} of ${B.N} tempo kilometres in the ${fmtClock(B.tg[0])}–${fmtClock(B.tg[1])}/km target.`;
       else if(B&&B.type==='prog')head=first(job);
       else if(B&&B.type==='finish')head=B.on>=B.N-1&&!(C.ez&&!C.ez.ok)?`Easy for ${B.i0} km, then a strong ${B.N} km finish.`:cap1(strip(C.gist));
       else if(C.ez&&C.ez.ok)head=kind==='long'?'Properly easy, which is exactly what a long run should be.':'Properly easy, which is exactly what this run is for.';
       keep=cand.find(x=>x&&x!==head)||'You got it done.';
-      if(B&&C.verdict!=='Tough day'&&!tips.length)next=B.type==='prog'?'Same approach next time: start easy and let each block come to you.':B.type==='finish'?'Keep the next long run like this. Easy early, strong at the end is what you are building towards.':'Same again next time: settle into the target early and hold it.'}
+      if(B&&C.verdict!=='Tough day'&&!tips.length)next=B.type==='prog'?'Same approach next time: start easy and let each block come to you.':B.type==='finish'?'Keep the next long run like this. Easy early, strong at the end is what you are building towards.':B.found?'Same again next time: settle into the pace early and hold it.':'Same again next time: settle into the target early and hold it.'}
     if(short){badge='Partly done';head=s&&+s.distanceKm?`You ran ${fmtKm(r1k(an.dist/1000))} of the planned ${fmtKm(+s.distanceKm)} km.`:`You ran ${fmtKm(r1k(an.dist/1000))} km, so this counts as partly done.`;keep=cand[0]||'You got part of it done.';next='That’s fine if something didn’t feel right. Don’t add the missing kilometres to another day.'}
     else if(tooQuick){badge='Too quick';C.verdict='Tough day';head=`Too quick for ${kind==='long'?'a long':'an easy'} run: ${Math.round(C.z*100)}% of it was above ${C.cap} bpm.`;keep='You got the distance in.';next=`Next ${kind==='long'?'long':'easy'} run: keep it under ${C.cap} bpm${s&&s.paceMin?`, around ${s.paceMin}–${s.paceMax}/km`:''}. Easy days are what let the hard days work.`}
     else if(feltHard&&C.verdict!=='Tough day'){badge='Felt hard';head=`The numbers were fine, but it felt like ${r.rpe} out of 10 against a planned ${s.rpe}.`;keep=cand[0]&&!/^Properly/.test(cand[0])?cand[0]:'Pace and heart rate were normal, so your fitness is fine.';next=C.why&&/surprise/.test(C.why)?first(C.why.replace(/^It’s no surprise this felt harder: /,'This probably explains it: '))+' Keep the next day easy.':'When a run feels this much harder than it should, something else is usually taking it out of you: sleep, stress or a cold coming on. Keep the next day easy, or rest.'}
     else if(C.ez&&C.ez.z>=0.5&&['Spot on','Good'].includes(badge))badge='Above easy';
     else if(faded||C.cr&&C.cr.fade){badge='Faded';if(!C.cr&&/You slowed/.test(C.splits)&&!B)head=first(C.splits);if(!C.cr)keep=cand[0]||'You got the distance in.';if(kind==='long'&&an.mov>=4500&&!(r.fuelLog&&r.fuelLog.carbs))next='On runs over 75 minutes, take some carbohydrate from about 45 minutes in, and keep the first half more relaxed.'}
     const hr=r.avgHr||null, ch=[];
-    if(B&&B.type!=='finish')ch.push(`${B.type==='prog'?tr('Blocks'):tr('Tempo')} <b>${fmtClock(B.pace)}</b>/km${B.on>=B.N-1||B.type==='prog'&&B.quicker?' ✓':''}`);
+    if(B&&B.type!=='finish')ch.push(`${B.type==='prog'?tr('Blocks'):B.found?`${fmtKm(B.km)} km ${tr('block')}`:tr('Tempo')} <b>${fmtClock(B.pace)}</b>/km${B.on>=B.N-1||B.type==='prog'&&B.quicker?' ✓':''}`);
     else if(isReps&&L.length)ch.push(`${tr('Reps')} <b>${fmtClock(Math.round(avg(L.map(x=>x.pace))))}</b>/km${planOn?` · ${planOn[0]}/${planOn[1]} ${tr('on target')}`:''}`);
     else if(B&&B.type==='finish'&&B.i0>=2)ch.push(`${tr('Easy')} <b>${fmtClock(Math.round(avg(an.splits.slice(0,B.i0).filter(x=>x.km>=0.95).map(x=>x.sec))))}</b>/km`);
     else if(!C.cr&&pcAll)ch.push(`<b>${fmtClock(pcAll)}</b>/km${s&&s.paceMin&&!B?` · ${tr('plan')} ${esc(s.paceMin)}–${esc(s.paceMax)}`:''}`);
@@ -12317,7 +12348,7 @@ const shBack=()=>`<button class="btn sm ghost" data-act="close">← ${esc(pageNa
 function openCheckin(id){
   if(medHold())return;
   if(!healthOn()){S.hPage='ask';S.acK=null;closeSheet();return render()}
-  const s=ciSes(id); const c=checkinFor(id)||{};
+  const s=ciSes(id)||ciSes('day-'+((S.checkins.find(q=>q.sessionId===id)||{}).date||today())); const c=checkinFor(id)||{};
   S.sheetKind='checkin';S.sheetCtx=id;
   showSheet(`<div class="bar">${shBack()}</div><h2 class="libh">${tr('Check-in')}</h2>
    <p class="sesmeta"><span class="tag ${s.type}" style="--sc:${sessionColour(s)}">${esc(s.title.split(' · ')[0])}</span><span class="mut"> · ${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))}</span></p>
@@ -15228,7 +15259,7 @@ const ACT={
     try{const {error}=await SB.from('shares').update({[k]:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x[k]=on;toast(on?tr('Allowed'):tr('Turned off'))}catch(e){el.checked=!on;toast(tr('Couldn’t change that. If this is new, run coach-access.sql in Supabase first.'),true)}},
   shareNotes:async el=>{try{const on=el.checked;const {error}=await SB.from('shares').update({allow_notes:on}).eq('token',el.dataset.t);if(error)throw error;const x=(S.shares||[]).find(y=>y.token===el.dataset.t);if(x)x.allow_notes=on;toast(el.checked?tr('Notes allowed on this link'):tr('Notes turned off for this link'))}catch(e){el.checked=!el.checked;toast(tr('Couldn’t change that. If notes are new, run coach-notes.sql in Supabase first.'),true)}},
   perK:el=>{S.perK=el.dataset.v;S.perOff=0;render()},perGo:el=>{S.perOff=Math.min(0,(S.perOff||0)+(+el.dataset.v));render()},
-  patTog:()=>{S.patOpen=!S.patOpen;render()},
+  patTog:el=>{S.patOpen=!S.patOpen;const q=el&&el.closest('.section');if(q)q.outerHTML=insightsHTML();else render()},
   coEdit:el=>openCoachEdit(el.dataset.id||null,el.dataset.w?+el.dataset.w:null),coWB:()=>coachWB(),
   coWBBack:()=>{const E=S.coEdit;if(E)openCoachEdit(E.id,E.week)},
   coWBSave:()=>{S.wb.name=($('#wb_name')||{}).value||'';const R=wbSession(),e=$('#wbErr');if(R.err){if(e){e.textContent=R.err;e.hidden=false}return}coachEditSubmit('save',R.x)},coRest:()=>coachEditSubmit('rest'),coRemove:async()=>{if(await confirmBox(tr('Remove this session from their plan?'),tr('Remove'),'danger'))coachEditSubmit('remove')},
@@ -16706,14 +16737,21 @@ function plannedTSS(s){
 /* ================= Tarmo: the ride review ================= */
 /* planned work steps (tempo and harder) in order, with their power and heart-rate bands */
 function plannedWork(s){const r=rideOf(s);if(!r)return [];return flatSteps(r.s).filter(x=>zoneOf(x).lv>=2&&x[0]>=0.5).map(x=>{const z=zoneOf(x);return {min:x[0],p:z.p,h:z.h,r:z.r,max:!!z.max}})}
-function rideRepsOf(r){return (r.rideReps||[]).filter(l=>l.work)}
+/* The reps of a ride. With a plan, each planned rep is matched in order to an interval of about its length (within 25%), so a spin-up in the warm-up or a missed rep
+   never shifts the rest onto the wrong target. pi is the planned rep it belongs to; without a clear match there is no target */
+function rideRepsOf(r){const L=(r.rideReps||[]).filter(l=>l.work);if(!L.length)return L;const s=r.sessionId?sessionById(r.sessionId):null,W=s?plannedWork(s):[],n=L.length,m=W.length;
+  if(m){const D=Array.from({length:n+1},()=>Array(m+1).fill(0));for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){const e=Math.abs(L[i].sec/(W[j].min*60)-1);D[i][j]=Math.max(D[i+1][j],D[i][j+1],e<=.25?1-e*.5+D[i+1][j+1]:0)}
+    const out=[];let i=0,j=0;while(i<n&&j<m){const e=Math.abs(L[i].sec/(W[j].min*60)-1);if(e<=.25&&Math.abs(D[i][j]-(1-e*.5+D[i+1][j+1]))<1e-9){out.push(Object.assign({},L[i],{pi:j}));i++;j++}else if(D[i+1][j]>=D[i][j+1])i++;else j++}
+    if(out.length>=Math.max(1,Math.ceil(m*.6)))return out}
+  /* no plan to go by: a warm-up or cool-down marked as work is far easier than the reps */
+  const w=L.map(l=>l.w).filter(Boolean).sort((a,b)=>a-b),md=w[Math.floor(w.length/2)];return L.length>=3&&w.length===L.length?L.filter(l=>l.w>=md*.8):L}
 /* a ride, for "Compare with last time": reps by power, or steady rides by the same average power the ride page shows */
 function cmpRide(o){const r=o.r,s=o.s,k=s?(s.kind||sessionKind(s)):/endurance|easy|recovery/i.test(r.title||'')?'endurance':'extra';if(k==='event')return null;o.kind=k;o.sec=+r.durationSec||0;o.km=+r.distanceKm||0;o.climb=r.elevation!=null?+r.elevation:null;o.pw=true;
   const L=rideRepsOf(r),W=s?plannedWork(s):[];if(L.length>=2&&(!s||W.length>=2)){if(L.some(l=>!l.w))return null;o.reps=L;o.mode='reps';o.v=L.map(l=>l.w);o.len=L.map(l=>['s',l.sec]);const T=L.reduce((a,l)=>a+l.sec,0);o.avg=Math.round(L.reduce((a,l)=>a+l.w*l.sec,0)/T);o.pwl='average of your reps';return o}
   if(W.length>=2)return null;const w=r.wAvgW||r.avgW;if(!w||!o.sec)return null;o.mode='rsteady';o.avg=Math.round(w);o.pwl=r.wAvgW?'weighted power':'average power';o.kind=k+(r.wAvgW?'w':'a');return o}
 function rideReviewHTML(r,s){if(s===undefined)s=r.sessionId?sessionById(r.sessionId):null;
   const R=rider(), reps=rideRepsOf(r), plan=s?plannedWork(s):[];
-  const pairs=reps.map((l,i)=>({l,pw:plan[i]||null}));
+  const pairs=reps.map((l,i)=>({l,pw:l.pi!=null?plan[l.pi]:null}));
   const hasW=reps.some(l=>l.w), hasH=reps.some(l=>l.hr);
   /* rep chart: power if there is any, else heart rate; target band drawn when the plan gives one */
   let chart='';
@@ -16730,6 +16768,8 @@ function rideReviewHTML(r,s){if(s===undefined)s=r.sessionId?sessionById(r.sessio
   const N=[];
   const inBand=pairs.filter(x=>{const z=x.pw&&x.pw.p;return hasW&&R.ftp&&z&&z[0]>0&&x.l.w&&x.l.w>=R.ftp*z[0]/100&&x.l.w<=R.ftp*z[1]/100}).length;
   const banded=pairs.filter(x=>hasW&&R.ftp&&x.pw&&x.pw.p&&x.pw.p[0]>0&&x.l.w).length;
+  if(plan.length>=2&&reps.length&&!pairs.some(x=>x.pw))N.push(['Reps','These didn’t match the planned reps clearly, so they haven’t been checked against the targets.']);
+  else if(plan.length>=2&&reps.length<plan.length&&pairs.some(x=>x.pw))N.push(['Reps',`${reps.length} of the ${plan.length} planned reps found.`]);
   if(hasW&&reps.length>=2){
     const f=reps[0].w, l=reps[reps.length-1].w, d=l-f;
     N.push(['Power',`${banded?`${inBand} of ${banded} reps in range. `:''}${Math.abs(d)<=Math.max(5,f*0.02)?'Even from first rep to last.':d<0?`The last rep was ${-d} W lower than the first.`:`The last rep was ${d} W higher than the first.`}`]);
