@@ -2714,7 +2714,8 @@ function paceCalc(){
   const m=planMeta(), fd=new FormData($('#paceForm')), km=Number(fd.get('km')), t=parseClock(fstr(fd,'time'));
   if(!Number.isFinite(t)||t<=0||t/km<100||t/km>600)return {err:'Enter a time like 28:00, or 2:05:00 for a half or marathon.'};
   const tgt=m.targetTime?parseClock(m.targetTime):null, base={goal:m.goal,raceKm:m.raceKm,curKm:m.current?.km||km,curSec:m.current?parseClock(m.current.time):null,targetSec:tgt};
-  return {m,km,t,oldP:pacesFor(base),newP:pacesFor(Object.assign({},base,{curKm:km,curSec:t}))};
+  const was=pacesFor(base);for(const k of ['easy','long','steady','thr','int']){const q=m.paces&&m.paces[k];if(q&&paceSec(q[0]))was[k]=[paceSec(q[0]),paceSec(q[1])||paceSec(q[0])]}
+  return {m,km,t,oldP:was,newP:pacesFor(Object.assign({},base,{curKm:km,curSec:t}))};
 }
 function pacePreview(){
   const r=paceCalc(), box=$('#puPrev'), er=$('#puErr'); if(r.err){er.textContent=r.err;er.hidden=false;return null} er.hidden=true;
@@ -3797,7 +3798,7 @@ function pacesSince(){const m=planMeta();return [S.profile?.startDate,m.createdA
 function paceEvidence(){const from=hasPlan()?pacesSince():'';return {from,ok:runReviews().filter(r=>r.date>=from).length>=PACE_RUNS}}
 /* an effort can only question the plan's paces if it was run, not typed in, since they were set */
 const paceSrcOk=src=>{const E=paceEvidence();return E.ok&&!!src&&!src.entered&&!!src.rid&&src.date>=E.from};
-function fitnessNudge(){
+function fitnessNudge(){return null;
   const m=planMeta(); if(!hasPlan()||m.source!=='builder'||!m.current?.time)return null;
   const cur=parseClock(m.current.time), km=+m.current.km||5; if(!Number.isFinite(cur))return null;
   const p=racePredict(42); if(!p||!paceSrcOk(p.src))return null;
@@ -3946,26 +3947,110 @@ function weekOverview(a){
   const focus=key.length?`${nw}, ${kj} ${key.length>1?'are the key sessions':'is the key session'}. Keep the days around ${key.length>1?'them':'it'} easy so you go in fresh.`:next.length?nw+' is all steady, easy running, which is a good chance to let the work sink in.':'';
   return {a,b,rs,km,sec,gym,plan,done,pk,avg4,longest,z,zt,pbs,slp,hrv,hb,next,nkm,key,P,focus,w:weekOfDate(a)};
 }
-function weekOverviewHTML_P(o){
-  const wkN=weekOfDate(o.a), wn=wkN?cnWeek(wkN):[]; if(wn.length)setTimeout(()=>cnRead(wn),800);
-  return (wn.length?cnBlockHTML(wn,true):'')+weekOverviewHTML0(o)}
-function weekOverviewHTML0(o){
-  const zl=o.zt?o.z.map(v=>Math.round(v/o.zt*100)):null;
-  const head=o.focus||(o.P[0]?String(o.P[0]).replace(/<[^>]+>/g,''):'');
-  const nx=o.next.length?(()=>{const a=addDays(o.a,7);return `<div class="strip">${Array.from({length:7},(_,i)=>{const d=addDays(a,i),ss=o.next.filter(x=>x.date===d),m=ss.find(x=>isRun(x.type))||ss[0];return `<div title="${esc(ss.map(x=>x.title).join(', ')||tr('Rest'))}">${DOWS[i].slice(0,1)}<i class="${m?'todo':'rest'}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i></div>`}).join('')}</div>`})():'';
-  return `<div class="stack wov">
-    <div><p class="lbl">${o.w?`${tr('Week')} ${o.w} · `:''}${esc(fmtDate(o.a,{day:'numeric',month:'short'}))} – ${esc(fmtDate(o.b,{day:'numeric',month:'short'}))}</p><h2 style="margin-top:6px">${tr('Your week')}</h2>${head?`<p class="anhead" style="margin-top:10px">${esc(head)}</p>`:''}</div>
-    <div class="keynums"><div class="kr k2">
-      <div><p class="lbl">${tr('Distance')}</p><div class="num">${fmtKm(Math.round(o.km*10)/10)}<small>${o.pk?`/ ${fmtKm(Math.round(o.pk))} `:''}km</small></div></div>
-      <div><p class="lbl">${tr('Sessions')}</p><div class="num">${o.plan.length?o.done:o.rs.length}<small>${o.plan.length?`/ ${o.plan.length}`:tr('runs')}</small></div></div></div>
-      <p class="small mut">${[o.sec?`${o.sec>=3600?Math.floor(o.sec/3600)+' h '+Math.round(o.sec%3600/60)+' min':Math.round(o.sec/60)+' min'} ${tr('running')}`:'',o.longest?`${tr('longest')} ${fmtKm(r1k(o.longest.distanceKm))} km`:'',o.gym?`${o.gym} ${tr('gym')}`:'',o.avg4?`${tr('recent average')} ${fmtKm(Math.round(o.avg4))} km`:''].filter(Boolean).join(' · ')}</p></div>
-    ${zl?`<div class="stack small" style="gap:6px"><p class="lbl">${tr('Easy, moderate and hard')}</p><div class="zbar"><i style="width:${zl[0]}%;background:var(--c-easy)"></i><i style="width:${zl[1]}%;background:var(--x-mod)"></i><i style="width:${zl[2]}%;background:var(--hard)"></i></div>
-      <p class="small mut">${zl[0]}% ${tr('easy')}, ${zl[1]}% ${tr('moderate')}, ${zl[2]}% ${tr('hard')}. ${tr('Aim for about 80% easy.')}</p></div>`:''}
-    ${o.P.length?`<div class="rnotes">${det('wovSum',tr('Coach’s summary'),`<div class="cnotes">${o.P.map(t=>`<p>${t}</p>`).join('')}</div>`,false)}</div>`:''}
-    ${nx?`<div class="stack" style="gap:8px"><p class="h17w">${tr(addDays(o.a,7)===mondayOf(today())?'This week':'Next week')} <span class="mut">· ${fmtKm(Math.round(o.nkm))} km</span></p>${nx}</div>`:''}
-    <div class="row" style="gap:8px"><button class="btn sm ghost" data-act="weekFull">${tr('See your progress')}</button></div></div>`;
+/* ================= the weekly review: cover, best moment, 7 days, one thing to work on, next week =================
+   Everything on the page comes from weekFacts, so the headline, the mark, the chart and the totals always agree.
+   One step (Tarmo) or one piece of the ring (the cycling app) for each planned session. Extra sessions add to the distance, not to the mark. */
+const NUM_EN=['no','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen'],NUM_IT=['nessuna','una','due','tre','quattro','cinque','sei','sette','otto','nove','dieci','undici','dodici','tredici','quattordici'];
+const numW=n=>(LANG==='it'?NUM_IT:NUM_EN)[n]||String(n), cap1=t=>String(t).charAt(0).toUpperCase()+String(t).slice(1);
+const wrRide=()=>isTarmo(), wrIs=x=>wrRide()?x.type==='ride':isRun(x.type||'run'), wrHM=m=>{m=Math.round(m);return m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`};
+/* the colour of a day: the hardest thing in it. A long run or ride with hard efforts counts as hard */
+const wrEff=s=>s.type==='long'&&+s.finishKm>0&&isRun(s.type)?'dh':dotCls('completion' in s?revSess(s):s)||'dg';
+const WR_C={dh:'var(--hard)',dm:'var(--x-mod)',dl:'var(--c-long)',de:'var(--x-easy,var(--c-easy))',dg:'var(--wrgym)'},WR_L={dh:'Hard',dm:'Moderate',dl:'Long',de:'Easy',dg:'Gym'};
+function weekFacts(a){
+  const b=addDays(a,6),t=today(),over=b<t,ride=wrRide(),pl=allSessions().filter(s=>s.type!=='rest'&&!isRested(s)&&s.date>=a&&s.date<=b),ids=new Set(pl.map(s=>s.id));
+  const rv=S.reviews.filter(r=>r.date>=a&&r.date<=b&&r.completion!=='rest'&&r.type!=='rest'&&doneish(r.completion||'done')),extra=rv.filter(r=>!r.sessionId||!ids.has(r.sessionId));
+  const full=pl.filter(s=>sesFull(s)),part=pl.filter(s=>!sesFull(s)&&sesCredit(s)>0),n=pl.length,k=n?full.length:rv.length,credit=n?sesTally(pl).share:0;
+  const mine=rv.filter(wrIs),km=mine.reduce((x,r)=>x+(+r.distanceKm||0),0),sec=mine.reduce((x,r)=>x+(runNums(r).sec||+r.durationSec||0),0),gmin=rv.filter(r=>!wrIs(r)).reduce((x,r)=>x+((+r.durationSec||0)/60||+(sessionById(r.sessionId)||{}).durationMin||0),0);
+  const sz=s=>ride?+s.durationMin||0:+s.distanceKm||0,plan=pl.filter(wrIs).reduce((x,s)=>x+sz(s),0);
+  const br=(S.breaks||[]).filter(x=>x.from<=b&&(x.to||x.from)>=a),brDays=q=>Array.from({length:7},(_,i)=>addDays(a,i)).filter(d=>d<=t&&q.some(x=>x.from<=d&&(x.to||x.from)>=d)).length;
+  const ill=healthOn()?br.filter(x=>x.reason==='ill'):[],stillIll=ill.some(x=>(x.to||x.from)>=t),nothing=!full.length&&!part.length&&!rv.length;
+  const away=br.filter(x=>x.reason!=='busy'),mode=nothing?(ill.length?(stillIll?'ill':'back'):away.length?'off':'none'):'week';
+  const days=Array.from({length:7},(_,i)=>{const d=addDays(a,i),P=pl.filter(s=>s.date===d),R=rv.filter(r=>r.date===d),M=R.filter(wrIs),G=R.filter(r=>!wrIs(r)),miss=P.filter(s=>effStatus(s)==='missed'),todo=P.filter(s=>effStatus(s)==='planned');
+    const v=ride?M.reduce((x,r)=>x+(runNums(r).sec||+r.durationSec||0),0)/60:M.reduce((x,r)=>x+(+r.distanceKm||0),0),gm=G.reduce((x,r)=>x+((+r.durationSec||0)/60||+(sessionById(r.sessionId)||{}).durationMin||0),0);
+    const top=L=>L.slice().sort((x,y)=>(DOT_RANK[wrEff(y)]||0)-(DOT_RANK[wrEff(x)]||0))[0],open=top(M)||G[0],q=!open&&(top(miss.filter(wrIs))||miss[0]||top(todo.filter(wrIs))||todo[0]);
+    /* a planned session ticked off with nothing logged against it still shows as done */
+    const tick=!open&&P.find(s=>doneish(effStatus(s))),s0=q||tick;
+    return {d,v,gm,k:M.length?'done':G.length?'gym':tick?(wrIs(tick)?'done':'gym'):miss.length?'miss':todo.length?'todo':'rest',v0:tick&&wrIs(tick)?sz(tick):q&&wrIs(q)?sz(q):0,g0:s0&&!wrIs(s0)?+s0.durationMin||0:0,eff:open?wrEff(open):s0?wrEff(s0):'',gym:!!(M.length&&G.length),miss:open||tick?miss.length:0,rid:open&&open.id,sid:s0&&s0.id}});
+  const na=addDays(a,7),nb=addDays(a,13),next=allSessions().filter(s=>s.type!=='rest'&&!isRested(s)&&s.date>=na&&s.date<=nb).sort((x,y)=>x.date.localeCompare(y.date)),coming=allSessions().filter(s=>s.type!=='rest'&&s.date>=t&&effStatus(s)==='planned').sort((x,y)=>x.date.localeCompare(y.date))[0];
+  return {a,b,t,over,ride,pl,full,part,n,k,credit,rv,extra,mine,km,sec,gmin,plan,br,ill,illDays:brDays(ill),offDays:brDays(away),mode,days,next,na,coming,light:wkLoad(weekOfDate(a))==='deload'&&n>0,onlyMine:pl.length?full.every(wrIs):rv.every(wrIs)};
 }
-function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';S.sheetCtx=a;showSheet(`<div class="bar"><span class="lbl">${tr('Weekly review')}</span><span class="barr">${shIco('shareWeek',`data-a="${a}"`,'Share this week')}<button class="btn sm ghost" data-act="close">${tr('Close')}</button></span></div>${weekOverviewHTML(weekOverview(a))}`)}
+/* the words on the cover. n planned, k done: the same two numbers as the mark and the totals */
+function weekHead(o){const it=LANG==='it',R=o.ride,one=R?(it?'uscita':'ride'):(it?'corsa':'run'),many=R?(it?'uscite':'rides'):(it?'corse':'runs'),ses=k=>o.onlyMine?(k===1?one:many):(it?(k===1?'sessione':'sessioni'):(k===1?'session':'sessions'));
+  if(o.mode==='ill')return it?'Riposa e guarisci':'Rest and get well';if(o.mode==='back')return it?'Bentornato':'Welcome back';if(o.mode==='off')return it?'Settimana di pausa':'Week off';
+  if(o.mode==='none')return it?`Nessuna ${one} ${o.over?'questa settimana':'finora'}`:`No ${many} ${o.over?'this week':'yet'}`;
+  const k=o.k,n=o.n;
+  if(n&&o.light&&o.over&&o.credit>=.8)return it?'Settimana leggera fatta':'Easier week done';
+  if(n&&k===n)return it?`${o.pl.every(wrIs)?`Tutte le ${many}`:'Tutte le sessioni'} fatte`:`Every ${o.pl.every(wrIs)?one:'session'} done`;
+  if(!k&&o.part.length)return it?`${cap1(numW(o.part.length))} fatta in parte`:`${cap1(numW(o.part.length))} partly done`;
+  if(!k)return it?`${cap1(numW(o.rv.length))} extra ${o.rv.length===1?'fatta':'fatte'}`:`${cap1(numW(o.rv.length))} extra done`;
+  if(n&&k/n>=.5)return it?`${cap1(numW(k))} su ${numW(n)} fatte`:`${cap1(numW(k))} out of ${numW(n)} done`;
+  return `${cap1(numW(k))} ${ses(k)} ${it?(k===1?'fatta':'fatte'):'done'}`}
+/* good weeks are on the brand colour, quiet ones on black */
+const weekGood=o=>o.mode==='week'&&(o.n?o.credit>=.5:o.k>0);
+function weekMark(o){const T=o.ride,off=o.mode!=='week'||!o.k&&!o.part.length&&!o.rv.length,n=o.n||o.k,k=o.k,lab=off?weekHead(o):o.n?`${k} ${tr('of')} ${n} ${tr('sessions done')}`:`${k} ${tr(k===1?'session':'sessions')} ${tr('done')}`,A=`role="img" aria-label="${esc(lab)}" class="wrm${off?' off':''}" data-n="${off?0:n}" data-k="${off?0:k}"`;
+  if(T){const r=78,g0=54,cx=100,cy=100,p=(deg,q=r)=>{const x=deg*Math.PI/180;return [(cx+q*Math.sin(x)).toFixed(2),(cy-q*Math.cos(x)).toFixed(2)]},arc=(x,y)=>{const s=p(x),e=p(y);return `M${s}A${r} ${r} 0 ${y-x>180?1:0} 1 ${e}`},from=g0/2-8,span=360-g0;
+    if(off)return `<svg viewBox="0 0 200 200" ${A}><path d="${arc(from,from+span)}" fill="none" stroke="currentColor" stroke-width="30" opacity=".2"/></svg>`;
+    const gap=n>1?Math.min(7,span/n*.22):0,w=(span-gap*(n-1))/n;return `<svg viewBox="0 0 200 200" ${A}>${Array.from({length:n},(_,i)=>`<path d="${arc(from+i*(w+gap),from+i*(w+gap)+w)}" fill="none" stroke="currentColor" stroke-width="30"${i<k?'':' opacity=".25"'}/>`).join('')}</svg>`}
+  if(off)return `<svg viewBox="0 0 200 200" ${A}><g fill="currentColor" opacity=".2"><rect x="0" y="100" width="100" height="100"/><rect x="50" y="0" width="100" height="100"/></g></svg>`;
+  const W=200,H=200,gap=n>1?Math.min(6,W/n*.16):0,w=(W-gap*(n-1))/n;return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" ${A}>${Array.from({length:n},(_,i)=>{const h=n===1?H:24+(H-24)*i/(n-1);return `<rect x="${(i*(w+gap)).toFixed(2)}" y="${(H-h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="currentColor"${i<k?'':' opacity=".25"'}/>`}).join('')}</svg>`}
+const wrBig=m=>wrHM(m).replace(/ (min|h)\b/g,' <small>$1</small>');
+function weekNum(o){const nx=o.coming,so=o.over?'':' '+tr('so far this week'),plan=o.light&&o.credit>=.8&&o.over?', '+tr('as planned'):'';
+  if(o.mode==='ill'||o.mode==='back')return [String(o.illDays),tr(o.illDays===1?'day off ill':'days off ill')];
+  if(o.mode==='off')return [String(o.offDays),tr(o.offDays===1?'day off':'days off')];
+  if(o.mode==='none')return nx?[esc(diffDays(o.t,nx.date)<7?cap1(fmtDate(nx.date,{weekday:'long'})):fmtDate(nx.date,{day:'numeric',month:'short'})),tr(wrIs(nx)?(o.ride?'Next ride':'Next run'):'Next session'),1]:['',''];
+  if(o.ride?o.sec:o.km)return o.ride?[wrBig(o.sec/60),tr('ridden')+so+plan]:[`${fmtKm(r1k(o.km))} <small>km</small>`,tr('run')+so+plan];
+  return o.gmin?[wrBig(o.gmin),tr('in the gym')+so]:['','']}
+/* the best thing about the week, first match wins. Nothing worth saying means no section */
+function weekBest(o){if(o.rv.length<2)return null;const day=r=>cap1(fmtDate(r.date,{weekday:'long'})),L=o.mine;
+  if(!o.ride){const pb=pbTable(pbEfforts(),'all').find(x=>x.b.date>=o.a&&x.b.date<=o.b);if(pb)return [`${tr('New best')}: ${tr(pb.label)}`,`${fmtClock(Math.round(pb.b.sec||pb.b.t||0))} ${tr('on')} ${fmtDate(pb.b.date,{weekday:'long'})}.`]}
+  for(const r of L){let R=null;try{R=repsOf(r)}catch(e){}const X=R&&R.list?R.list.filter(x=>x.pace&&x.tg):[],on=X.filter(x=>x.pace<=paceTop(x.tg)&&x.pace>=paceLow(x.tg));
+    if(X.length>=3&&on.length===X.length){const q=Math.min(...X.map(x=>x.pace)),last=X[X.length-1].pace,T=String(r.title||'').split(' · ')[0],hill=/hill|climb/i.test(T);return [`${cap1(numW(X.length))} ${tr(hill?'climbs':'reps')}, ${tr('all on target')}`,`${day(r)}: ${esc(T)}. ${last===q&&X[0].pace!==q?`${tr('The last one was your quickest')}, ${fmtClock(last)}/km.`:`${tr('They averaged')} ${fmtClock(Math.round(avg(X.map(x=>x.pace))))}/km.`}`]}}
+  const V=r=>o.ride?+r.durationSec||0:+r.distanceKm||0,top=L.slice().sort((x,y)=>V(y)-V(x))[0];
+  if(top&&V(top)){const old=S.reviews.filter(r=>wrIs(r)&&r.date<o.a&&r.date>=addDays(o.a,-56)),mx=Math.max(0,...old.map(V)),txt=o.ride?wrHM(V(top)/60):`${fmtKm(top.distanceKm)} km`;
+    if(old.length>=6&&V(top)>mx*1.02)return [tr(o.ride?'Longest ride for eight weeks':'Longest run for eight weeks'),`${txt} ${tr('on')} ${fmtDate(top.date,{weekday:'long'})}.`];
+    const hd=o.full.filter(wrIs).filter(s=>wrEff(s)==='dh'),key=hd[0];if(key)return [`${esc(String(key.title).split(' · ')[0])}`,`${cap1(fmtDate(key.date,{weekday:'long'}))}. ${hd.length===1?tr(o.ride?'Your hard ride of the week.':'Your hard run of the week.'):LANG==='it'?`Una delle ${numW(hd.length)} ${o.ride?'uscite':'corse'} dure.`:`One of your ${numW(hd.length)} hard ${o.ride?'rides':'runs'}.`}`];
+    if(L.length>1)return [`${txt} ${tr('on')} ${fmtDate(top.date,{weekday:'long'})}`,tr(o.ride?'Your longest ride of the week.':'Your longest run of the week.')];
+    return [o.ride?txt:`${fmtKm(top.distanceKm)} <small>km</small>`,`${cap1(fmtDate(top.date,{weekday:'long'}))}. ${tr(o.ride?'Your ride of the week.':'Your run of the week.')}`]}
+  return [tr('Gym work done'),tr('It helps you stay strong and avoid injury.')]}
+const paceTop=t=>Array.isArray(t)?t[1]+3:+t+3, paceLow=t=>Array.isArray(t)?t[0]-8:+t-8;
+/* one thing only, the most important first. [heading, text, 1 when it is what to do next rather than something to work on] */
+function weekFix(o){const h=healthOn(),day=r=>cap1(fmtDate(r.date,{weekday:'long'}));
+  if(o.mode==='ill')return [tr('Rest until you’re well'),`${tr('Don’t train with a temperature or a bad chest. Start again when you’ve felt normal for a day.')} ${tr('Start with an easy day.')}`,1];
+  if(o.mode==='back'||o.mode==='off')return [tr('Come back when you’re ready'),tr('Start with an easy day.'),1];
+  if(o.mode!=='week')return o.coming?[tr('Pick it up from here'),tr('Don’t try to make up what you missed.'),1]:null;
+  if(h){const p=o.rv.filter(r=>r.painLvl&&r.painLvl!=='none');if(p.length)return [tr(p.some(r=>r.painLvl==='pain')?'Sort the pain first':'Look after that niggle'),tr(p.some(r=>r.painLvl==='pain')?'You logged pain this week. If it hurts to train or isn’t settling, see a physio or your GP.':'Keep the next few days easy, and stop if it gets worse.')]}
+  for(const r of o.mine){const s=r.sessionId&&sessionById(r.sessionId);if(!s||wrEff(s)!=='de'&&!(s.type==='long'&&wrEff(s)==='dl'))continue;
+    if(o.ride){const f=rider().ftp,w=+r.avgW;if(f&&w&&w>f*.76)return [tr('Ease off on easy days'),`${day(r)}: ${Math.round(w-f*.75)} W ${tr('too hard for an easy ride.')}`]}
+    else{const lo=paceSec(s.paceMin),pc=runNums(r).pace;if(lo&&pc&&lo-pc>=10)return [tr('Ease off on easy days'),`${day(r)}: ${Math.round(lo-pc)} ${tr('sec/km too quick for an easy run.')}`]}}
+  const miss=o.pl.filter(s=>effStatus(s)==='missed');
+  if(miss.length>=2)return [tr('Get your next one done'),`${tr('You missed')} ${numW(miss.length)}. ${tr('Don’t squeeze them in. Just carry on from here.')}`];
+  if(h){const S7=Array.from({length:7},(_,i)=>wellOf(addDays(o.a,i))).filter(x=>x&&x.sleep!=null).map(x=>+x.sleep);if(S7.length>=4&&avg(S7)<6.8)return [tr('Get more sleep'),`${tr('You averaged')} ${r1(avg(S7))} ${tr('hours. Aim for half an hour more a night.')}`]}
+  if(o.part.length)return [tr('Finish the session'),`${cap1(numW(o.part.length))} ${tr(o.part.length===1?'session was cut short. If they feel too long, start slower.':'sessions were cut short. If they feel too long, start slower.')}`];
+  /* too little logged to judge: say nothing */
+  return o.rv.filter(x=>+x.distanceKm||+x.durationSec||x.gymLog).length>=2?[tr('Do the same again'),tr('Keep your easy days easy.'),1]:null}
+function weekChart(o){const X=o.days,mx=Math.max(1,...X.map(x=>x.k==='done'?x.v||x.v0:x.k==='gym'?0:x.v0)),H=170,GH=38,num=v=>o.ride?wrHM(v):fmtKm(r1k(v));
+  return `<div class="wr7">${X.map(x=>{const v=x.k==='done'?x.v||x.v0:x.v0,g=x.k==='gym'||(x.k==='miss'||x.k==='todo')&&!x.v0,gm=x.gm||x.g0,h=x.k==='rest'?4:g?GH:Math.max(30,Math.round(v/mx*H)),dn=fmtDate(x.d,{weekday:'short'}),lab=x.k==='rest'?tr('Rest'):x.k==='miss'?tr('Missed'):x.k==='todo'?tr('To do'):tr(WR_L[x.eff]||'Gym'),n=x.k==='rest'?'':g?(gm?Math.round(gm)+' min':''):v?num(v):'',more=x.gym?'+ '+tr('Gym'):x.miss?`${x.miss} ${tr('missed')}`:'';
+    const act=x.rid?`data-act="hist" data-id="${esc(x.rid)}"`:x.sid?`data-act="detail" data-id="${esc(x.sid)}"`:'',say=`${fmtDate(x.d,{weekday:'long'})}: ${lab}${n?', '+(g?n:o.ride?wrHM(v):n+' km'):''}${more?', '+more:''}`;
+    const G=x.k==='gym',c=G?'dg':x.eff;return `<${act?'button type="button" '+act:'div'} class="wrd ${x.k}" aria-label="${esc(say)}"><span class="wrh"><span class="wrn${g?' s':''}">${n}</span><i class="${c}" style="height:${h}px${x.k==='done'||G?`;background:${WR_C[c]||WR_C.de}`:''}"></i></span><b>${esc(dn)}</b><small>${esc(lab)}</small>${more?`<small class="wrp">${esc(more)}</small>`:''}</${act?'button':'div'}>`}).join('')}</div>`}
+function weekTotal(o){const T=o.ride?`${wrHM(o.sec/60)}${o.plan?` ${tr('of')} ${wrHM(o.plan)}`:''}`:`${fmtKm(r1k(o.km))}${o.plan?` ${tr('of')} ${fmtKm(r1k(o.plan))}`:''} km`,s=o.n?`${o.k} ${tr('of')} ${o.n} ${tr(o.n===1?'session':'sessions')}`:`${o.k} ${tr(o.k===1?'session':'sessions')}`;return `${o.sec||o.km||o.plan?T+', ':''}${s}${o.n&&o.part.length?`, ${o.part.length} ${tr('partly done')}`:''}${o.n&&o.extra.length?`, ${o.extra.length} extra`:''}`}
+function weekNext(o){const L=o.next;if(!L.length)return '';const V=L.filter(wrIs),sum=V.reduce((x,s)=>x+(o.ride?+s.durationMin||0:+s.distanceKm||0),0),hd=V.filter(s=>wrEff(s)==='dh').length,it=LANG==='it',nm=o.ride?(it?['uscita','uscite']:['ride','rides']):(it?['corsa','corse']:['run','runs']);
+  const h=V.length?`${o.ride?wrHM(sum):`${fmtKm(Math.round(sum))} <small>km</small>`}, ${hd?(it?`${numW(hd)} ${hd===1?nm[0]+' dura':nm[1]+' dure'}`:`${numW(hd)} hard ${hd===1?nm[0]:nm[1]}`):(it?'tutto facile':'all easy')}`:`${cap1(numW(L.length))} ${tr(L.length===1?'session':'sessions')}`;
+  return `<section class="wrs"><p class="mut">${tr(o.na===mondayOf(o.t)?'This week':o.na>o.t?'Next week':'The week after')}</p><h2>${h}</h2><div class="wrnx">${L.map((s,i)=>`<div><span class="mut">${i&&L[i-1].date===s.date?'':esc(fmtDate(s.date,{weekday:'short'}))}</span><span><i class="${wrEff(s)}" style="background:${WR_C[wrEff(s)]}"></i>${esc(String(shownTitle(s)).split(' · ')[0])}</span><span>${wrIs(s)&&!o.ride&&+s.distanceKm?fmtKm(s.distanceKm)+' km':s.durationMin?wrHM(s.durationMin):''}</span></div>`).join('')}</div></section>`}
+/* new paces are only ever offered here, or on Today after a fitness test, and never changed without a yes */
+const paceSay=c=>{const q=(planMeta().paces||{}).thr;if(!q||!paceSec(q[0]))return '';const now=(paceSec(q[0])+(paceSec(q[1])||paceSec(q[0])))/2;return `${tr('Your recent runs suggest')} ${fmtClock(Math.round(now*(1-c.pct/100)))}/km. ${tr('Update your plan?')}`};
+const paceBtns=c=>`<div class="row" style="gap:8px;margin-top:12px"><button class="btn primary sm" ${c.kind==='test'?`data-act="prNew" data-km="${c.km}" data-t="${c.time}"`:`data-act="paceShift" data-f="${-c.pct}" data-w="${currentWeek()}"`}>${tr('Update')}</button><button class="btn sm" data-act="paceShift" data-f="0" data-w="${currentWeek()}">${tr('Not now')}</button></div>`;
+function weekPace(o){if(o.ride||o.mode!=='week'||o.b<addDays(o.t,-8)||typeof paceReview!=='function')return '';let c=null;try{c=paceReview()}catch(e){}const s=c&&paceSay(c);return s?`<section class="wrs"><p class="mut">${tr('Threshold pace')}</p><p>${s}</p>${paceBtns(c)}</section>`:''}
+function weekOverviewHTML(o0){const o=weekFacts(o0.a),N=weekNum(o),B=weekBest(o),X=weekFix(o),wkN=weekOfDate(o.a),wn=wkN?cnWeek(wkN):[],logo=document.querySelector('header.top .brand');if(wn.length)setTimeout(()=>cnRead(wn),800);setTimeout(weekFit,0);
+  const sec=(k,h,b)=>`<section class="wrs"><p class="mut">${tr(k)}</p><h2>${h}</h2><p>${b}</p></section>`;
+  return `<div class="wr"><div class="wrc${weekGood(o)?'':' q'}"><div class="wrt"><span class="wrl" aria-hidden="true">${logo?logo.innerHTML:''}</span><span>${wkDates([o.a,o.b])}</span></div><h1>${esc(weekHead(o))}</h1><div class="wrb"><div>${N[2]?`<p>${N[1]}</p><p class="wrx day">${N[0]}</p>`:`<p class="wrx">${N[0]}</p><p>${N[1]}</p>`}</div>${weekMark(o)}</div></div>
+   ${wn.length?`<section class="wrs">${cnBlockHTML(wn,true)}</section>`:''}
+   ${B?sec('Best moment',B[0],B[1]):''}
+   ${o.mode==='week'||o.mode==='none'&&o.n?`<section class="wrs"><p class="mut">${tr(o.ride?'Your 7 days in hours and minutes. Tap a day to open it.':'Your 7 days in km. Tap a day to open it.')}</p>${weekChart(o)}<p class="wrt2">${weekTotal(o)}</p></section>`:''}
+   ${X?sec(X[2]?'What to do next':'One thing to work on',X[0],X[1]):''}${weekPace(o)}${['ill','back','off'].includes(o.mode)?'':weekNext(o)}</div>`}
+/* the longest word always fits, whatever the phone */
+function weekFit(){const h=document.querySelector('.wrc h1');if(!h)return;h.style.removeProperty('--wf');let f=parseFloat(getComputedStyle(h).fontSize),i=0;while(h.scrollWidth>h.clientWidth+1&&f>30&&i++<60){f-=2;h.style.setProperty('--wf',f+'px')}}
+addEventListener('resize',()=>weekFit());
+function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';S.sheetCtx=a;showSheet(`<div class="bar">${shBack()}<span class="barr">${shIco('shareWeek',`data-a="${a}"`,'Share this week')}</span></div>${weekOverviewHTML({a})}`)}
 /* Today card: Sunday from 5 pm for the week just run, then Monday and Tuesday for last week */
 function weekOvCardHTML(){
   const t=today(), m=mondayOf(t), dw=dowIdx(t), a=dw===6&&new Date().getHours()>=17?m:dw<=1?addDays(m,-7):null; if(!a)return '';
@@ -4354,7 +4439,7 @@ function coachEnd(){if(coach){clearInterval(coach.t);try{coach.wake?.release()}c
 /* ================= gym coach: set by set, with rest timer and spoken cues ================= */
 let gymc=null;
 const restFor=e=>/squat|deadlift|lunge|sled|press|pull-up|row(?!ing machine)/i.test(e.name)?120:/plank|bug|bird|bridge|walk|pallof|stretch/i.test(e.name)?45:/jump|hop|bound|skip|pogo/i.test(e.name)?75:90;
-function gymSteps(s){const out=[];(s.exercises||[]).forEach((e,ei)=>{const n=Math.max(1,+e.sets||1);for(let k=1;k<=n;k++)out.push({e,ei,k,n,rest:restFor(e)})});return out}
+function gymSteps(s){const out=[];(s.exercises||[]).forEach((e0,ei)=>{const e=gymOK(s)?Object.assign({},e0,glPlan(e0)):e0,n=Math.max(1,+e.sets||1);for(let k=1;k<=n;k++)out.push({e,ei,k,n,rest:restFor(e)})});return out}
 function openGymCoach(id){
   const s=sessionById(id); if(!s||!(s.exercises||[]).length)return toast('This session has no exercises to coach.',true);
   gymc={id,steps:gymSteps(s),i:0,resting:false,left:0,t:null,wake:null};
@@ -4369,7 +4454,7 @@ function gymDraw(){
     <p class="lbl">${tr('Exercise')} ${st.ei+1} · ${tr('set')} ${st.k} ${tr('of')} ${st.n}</p>
     ${gymc.resting?`<h2>${tr('Rest')}</h2><div class="num" style="font-size:88px;line-height:1">${fmtClock(gymc.left)}</div><p class="small mut">${tr('Next')}: ${esc(tr(st.e.name))} · ${esc(tDose(st.e))}</p>
       <div class="row" style="gap:8px;justify-content:center"><button class="btn" data-act="gymPlus">+30 s</button><button class="btn primary" data-act="gymGo">${tr('Skip rest')}</button></div>`
-    :`<h2 style="max-width:22ch">${esc(tr(st.e.name))}</h2><p class="mono" style="font-size:22px">${esc(tDose(st.e))}${st.e.load?` · ${esc(st.e.load)}`:''}</p>${st.e.notes?`<p class="small mut" style="max-width:40ch">${esc(tr(st.e.notes))}</p>`:''}
+    :`<h2 style="max-width:22ch">${esc(tr(st.e.name))}</h2><p class="mono" style="font-size:22px">${esc(tDose(st.e))}${st.e.load&&!rirTxt(st.e.load)?` · ${esc(st.e.load)}`:''}</p>${rirTxt(st.e.load)?`<p class="small">${esc(rirTxt(st.e.load))}</p>`:''}${st.e.notes?`<p class="small mut" style="max-width:40ch">${esc(tr(st.e.notes))}</p>`:''}
       <div class="row" style="gap:8px;justify-content:center"><button class="btn primary" data-act="gymDone">${tr('Set done')}</button></div>`}
     <div class="meter" style="width:100%"><i style="width:${pct}%;background:var(--brand)"></i></div>
     <p class="small mut">${nx&&!gymc.resting?`${tr('Then')}: ${esc(tr(nx.e.name))}${nx.ei===st.ei?` (${tr('set')} ${nx.k})`:''}`:''}</p>
@@ -6168,10 +6253,10 @@ function raceWeekHTML_P(){
   const s=raceSoon(7); if(!s)return '';
   const km=+s.raceKm||+s.event?.km||+s.distanceKm||10, kg=Math.min(CARB_KG,WKG()), T=raceTarget(s), mins=T?T/60:km*5;
   const d=diffDays(today(),s.date), g=(a,b)=>`${Math.round(a*kg/10)*10}–${Math.round(b*kg/10)*10} g`;
-  const before=under18()?'Normal meals you know well, with rice, pasta, bread or potatoes in each one. Go easy on fibre, fat and spicy food in the evening.':km>=30?`Carbohydrate-loading: about 8–12 g per kg a day for the last 36–48 hours (${g(8,12)} a day for you). Rice, pasta, bread, potatoes, juice; less fibre and fat than usual.`
-    :mins>=90?`A carbohydrate-rich day: about 7–10 g per kg (${g(7,10)}). Normal-sized meals built around rice, pasta, bread or potatoes.`
+  const before=under18()?'Normal meals you know well, with rice, pasta, bread or potatoes in each one. Go easy on fibre, fat and spicy food in the evening.':km>=30?`Carbohydrate-loading: about 8–12 g per kg a day for the last 36–48 hours${hasKg()?` (${g(8,12)} a day for you)`:''}. Rice, pasta, bread, potatoes, juice; less fibre and fat than usual.`
+    :mins>=90?`A carbohydrate-rich day: about 7–10 g per kg${hasKg()?` (${g(7,10)})`:''}. Normal-sized meals built around rice, pasta, bread or potatoes.`
     :'Normal meals you know well. No need to load up for a race this short. Go easy on fibre, fat and spicy food in the evening.';
-  const morning=under18()?'Breakfast 2–4 hours before the start, of something you’ve eaten before a hard session: porridge, toast and jam, a bagel, a banana. Small amounts of water up to an hour before.':`About 1–3 g per kg of carbohydrate (${g(1,km>=30?3:2)}), 2–4 hours before the start, of something you’ve eaten before a hard session: porridge, toast and jam, a bagel, a banana. Small amounts of water up to an hour before.`;
+  const morning=under18()?'Breakfast 2–4 hours before the start, of something you’ve eaten before a hard session: porridge, toast and jam, a bagel, a banana. Small amounts of water up to an hour before.':`About 1–3 g per kg of carbohydrate${hasKg()?` (${g(1,km>=30?3:2)})`:''}, 2–4 hours before the start, of something you’ve eaten before a hard session: porridge, toast and jam, a bagel, a banana. Small amounts of water up to an hour before.`;
   const during=raceDuring(mins);
   const kit=['Race number, pins or a number belt','Shoes you’ve done a long run or hard session in','Watch charged, race screen set up','Kit you’ve worn in training (nothing new)',mins>=60?'Gels or drink you’ve practised with':'',
     'Anti-chafe balm or plasters','Old top or bin bag to keep warm at the start','Dry top, drink and snack for afterwards','Travel, parking and start time checked'].filter(Boolean);
@@ -6600,7 +6685,7 @@ function homeDayHTML(d){const t=today(),ss=sessionsOn(d).filter(x=>x.type!=='res
   return `<div class="stack scard">${ss.map(x=>{const rv=reviewFor(x.id);return `${heroHTML(x,{kick:`${kick}${markLine(x)}`})}
     <div class="tbtns">${rv?`<button class="btn primary" data-act="${x.type==='ride'||isRun(x.type)&&rv.distanceKm?'hist':'review'}" data-id="${esc(x.type==='ride'||isRun(x.type)&&rv.distanceKm?rv.id:x.id)}">${tr(x.type==='ride'||isRun(x.type)&&rv.distanceKm?'See how it went':'See your log')}</button>`:d<t&&!S.readonly?`<button class="btn primary" data-act="review" data-id="${esc(x.id)}">${tr('I did it: log it')}</button>`:''}${!rv&&d>t&&gymOK(x)&&!S.readonly?`<button class="btn" data-act="review" data-id="${esc(x.id)}">${tr('See the log')}</button>`:''}<button class="btn" data-act="detail" data-id="${esc(x.id)}">${tr('Session details')}</button></div>`}).join('')}
     ${runs.map(r=>`<button class="more1" data-act="hist" data-id="${esc(r.id)}"><span>${esc(r.title||tr('Ride'))}${r.distanceKm?` · ${fmtKm(r.distanceKm)} km`:''}</span><span class="mut">›</span></button>`).join('')}
-    ${!ss.length&&!runs.length?`<div class="panel stack"><p class="lbl">${kick}</p><h2 class="h17w" style="font-size:22px">${tr('Rest day')}</h2><p class="mut">${tr('Rest is when your body gets stronger.')}</p>${S.readonly?'':`<button class="btn sm" style="align-self:flex-start" data-act="${d<t?'logExtra':'addRun'}" data-d="${d}">${tr(d<t?'Log a session':'Add a session')}</button>`}</div>`:''}
+    ${!ss.length&&!runs.length?`<div class="kc stack"><p class="lbl">${kick}</p><h2 class="h17w" style="font-size:22px">${tr('Rest day')}</h2><p class="mut">${tr('Rest is when your body gets stronger.')}</p>${S.readonly?'':`<button class="btn sm" style="align-self:flex-start" data-act="${d<t?'logExtra':'addRun'}" data-d="${d}">${tr(d<t?'Log a session':'Add a session')}</button>`}</div>`:''}
     <button class="btn ghost" data-act="homeDay" data-d="${t}">← ${tr('Back to today')}</button></div>`}
 function homeWeek(){
   const cw=currentWeek(),N=planLen(); if(cw<1||cw>N)return '';const st=weekStats(cw),stk=weekStreak(),gym=planMeta().gymOnly;
@@ -7767,6 +7852,19 @@ function easyOf(x,f,note){
     recovery:{sec:null,type:''},finishKm:null,finishPaceMin:'',finishPaceMax:'',rpe:'3',paceMin:e[0],paceMax:e[1],coachNotes:note});
 }
 function restOf(x,why){Object.assign(x,{type:'rest',title:'Rest · '+why,objective:'No training.',why:'',coachNotes:'',exercises:[],steps:[],distanceKm:0,durationMin:null,paceMin:'',paceMax:''})}
+/* an easy version of any run or ride, keeping its day */
+function easyAny(x,f,note){if(x.type!=='ride')return easyOf(x,f,note);const e=enduranceRide(Math.max(30,Math.min(75,(+x.durationMin||60)*f)),x.date,{});for(const k of ['kind','rideId','title','durationMin','lvl','bf','why','objective','rideSteps','indoor','test'])x[k]=e[k];delete x.openers;delete x.long;x.coachNotes=note}
+/* the first run or ride after a week or more of nothing is always easy, in the plan itself. The original can be put back from the session.
+   If training for those days turns up later (from a watch, say), the session goes back to what it was. */
+let BACK_BUSY=0;
+function backCheck(){if(S.readonly||!hasPlan()||!S.weeksLoaded||!S.rvLoaded||medStop())return null;const t=today(),A=allSessions(),L=S.reviews.filter(r=>r.completion!=='rest'&&r.type!=='rest'&&doneish(r.completion||'done')&&r.date<=t).map(r=>r.date).concat(A.filter(s=>s.type!=='rest'&&s.date<=t&&doneish(effStatus(s))).map(s=>s.date)).sort(),last=L.pop()||'',from=last||addDays(S.profile.startDate,-1);
+  const E=A.find(s=>s.backFor!=null&&s.preBack&&s.date>=t&&effStatus(s)==='planned');if(E&&last&&diffDays(last,E.date)<8&&last!==E.backFor)return {undo:E.id};
+  const s=A.filter(x=>wrIs(x)&&x.date>=t&&!x.event&&x.kind!=='event'&&sessionKind(x)!=='race'&&effStatus(x)==='planned').sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(!s||s.backFor!=null||diffDays(from,s.date)<8||S.profile.startDate>addDays(s.date,-7)||A.some(x=>x.backFor===from))return null;
+  return wrEff(s)==='de'&&(+s.durationMin||0)<=75?null:{id:s.id,from}}
+async function backEase(){if(BACK_BUSY)return;const c=backCheck();if(!c)return;/* a watch that hasn't synced today may still have those days on it */if(!c.undo&&S.sync&&S.sync.status!=='off'&&lastChecked(S.sync).slice(0,10)!==today())return;BACK_BUSY=1;
+  try{if(c.undo)await mutateSession(c.undo,x=>{const o=x.preBack;Object.keys(x).forEach(k=>{if(!['id','date','week','status','original'].includes(k))delete x[k]});Object.assign(x,o,{id:x.id,date:x.date,week:x.week})},'Put back: training from last week has arrived');
+    else await mutateSession(c.id,x=>{x.preBack=snapshotOf(x);if(!x.original)x.original=snapshotOf(x);easyAny(x,.6,tr('Easy, because it’s your first one back.'));x.backFor=c.from},'Made easy: first one back after a week off')}catch(e){}BACK_BUSY=0}
 function breakChanges(b){
   const ch=[], open=x=>!reviewFor(x.id)&&x.type!=='rest'&&!x.event&&x.status==='planned';
   const ret=returnDays(b), retEnd=addDays(b.to,ret), n=breakDays(b), off=fullOff(b);
@@ -7785,6 +7883,7 @@ function breakChanges(b){
         if(!key.includes(x.id))ch.push({id:x.id,kind:'rest',why:'busy week',text:`${fmtDate(x.date)}: ${x.title} → rest (key sessions kept)`});
       }
     }else if(ret&&x.date>b.to&&x.date<=retEnd){
+      if(x.type==='ride'){if(x.kind!=='event'&&(tEff(x)>0||(+x.durationMin||0)>90))ch.push({id:x.id,kind:'easy',f:.6,note:tr('Easy, because you’re coming back.'),text:`${fmtDate(x.date)}: ${x.title} → ${tr('easy ride')}`})}else
       if(x.type==='test')ch.push({id:x.id,kind:'flag',text:`${fmtDate(x.date)}: ${x.title} is inside your return period. Consider running it easy or moving it.`});
       else if(x.type==='quality')ch.push({id:x.id,kind:'easy',f:0.8,note:'Coming back: keep it easy until you’ve had a couple of good runs.',text:`${fmtDate(x.date)}: ${x.title} → easy run (easing back in)`});
       else if(x.type==='long')ch.push({id:x.id,kind:'scale',f:n>=7?0.6:0.75,text:`${fmtDate(x.date)}: ${x.title} shortened by ${n>=7?40:25}%`});
@@ -7837,7 +7936,7 @@ async function applyBreak(push){
   try{
     for(const c of changes){if(c.kind==='flag')continue;const x0=sessionById(c.id);if(!x0)continue;const C=wk(x0.week);const x=C.sessions.find(s=>s.id===c.id);if(!x||x.breakBy)continue;
       x.preBreak=snapshotOf(x);x.breakBy=b.id;
-      if(c.kind==='rest')restOf(x,c.why);else if(c.kind==='easy')easyOf(x,c.f,c.note);else if(c.kind==='scale')scaleSession(x,c.f);
+      if(c.kind==='rest')restOf(x,c.why);else if(c.kind==='easy')easyAny(x,c.f,c.note);else if(c.kind==='scale')scaleSession(x,c.f);
       derive(x)}
     await saveAll(Object.entries(byWeek).map(([w,C])=>{C.updatedAt=now;return [weekRef(+w),C]}));
     b.updatedAt=now;b.pushed=push||b.pushed||0;
@@ -8291,6 +8390,8 @@ function vNoPlan_P(){
 function libPaces(){
   const m=planMeta(), sp=x=>x&&x[0]?[paceSec(x[0]),paceSec(x[1])||paceSec(x[0])]:null;
   let P={easy:sp(m.paces?.easy),steady:sp(m.paces?.steady),thr:sp(m.paces?.thr),int:sp(m.paces?.int),goal:sp(m.paces?.goal)};
+  /* anything the plan didn't save is worked out from the same result the plan was built on */
+  if(P.easy&&(!P.thr||!P.int||!P.steady)&&m.current?.time){try{const q=pacesFor({goal:m.goal,raceKm:m.raceKm,curKm:m.current.km,curSec:parseClock(m.current.time),targetSec:m.targetTime?parseClock(m.targetTime):null});for(const k of ['steady','thr','int','goal'])P[k]=P[k]||q[k]||null}catch(e){}}
   if(!P.easy){const pb=parseClock(S.profile?.pb5k||''), pb10=parseClock(S.profile?.pb10k||'');
     const q=Number.isFinite(pb)&&pb>0?pacesFor({goal:'5k',curKm:5,curSec:pb}):Number.isFinite(pb10)&&pb10>0?pacesFor({goal:'10k',curKm:10,curSec:pb10}):null;
     if(q)P={easy:q.easy,steady:q.steady,thr:q.thr,int:q.int,goal:q.goal}}
@@ -8805,7 +8906,7 @@ function briefUse(){if(!S.briefX)return briefPreview();const x=clone(S.briefX);S
    Tap a block to add it, drag the handle to move it. Reps hold a rep and a recovery and repeat. The finished session
    uses the same format as the rest of Tarmo, so it shows its shape, can go on any day and goes to the watch with the plan. */
 const WB_T={wu:'Warm-up',steady:'Steady',reps:'Reps',hills:'Hills',strides:'Strides',drills:'Drills',cd:'Cool-down'};
-function wbPaceOpts(){const P=libPaces(),f=p=>p?fmtClock(Math.round((p[0]+p[1])/2)):'';
+function wbPaceOpts(){const P=libPaces(),f=p=>p?p.map(v=>fmtClock(Math.round(v))).filter((v,i,A)=>!i||v!==A[0]).join('–'):'';
   return [['easy','Easy',P.easy],['steady','Steady',P.steady],['thr','Threshold',P.thr],['int','5K pace',P.int],['goal','Goal pace',P.goal]].filter(x=>x[2]).map(([k,l,p])=>[k,`${tr(l)} · ${f(p)}`,p])}
 /* heart-rate zones as a target: same edges as the zone chart (HRZ) */
 function wbHrOpts(){const m=hrMaxRef()?.v;return HRZ.map((q,i)=>{const lo=Math.round(q[1]*(m||0)),hi=Math.round(Math.min(q[2],1)*(m||0));return ['z'+(i+1),`${tr('HR zone')} ${i+1}${m?` · ${i?lo:'<'+hi}${i&&i<4?'–'+hi:i?'+':''}`:''}`]})}
@@ -10278,7 +10379,7 @@ function sysNote(){let el=document.getElementById('sysnote');const h=S.readonly?
   if(!el){if(!h)return;el=document.createElement('div');el.id='sysnote';el.setAttribute('role','status');document.body.appendChild(el)}
   if(el.innerHTML!==h)el.innerHTML=h;el.hidden=!h;document.body.classList.toggle('syswait',!!h)}
 function doRender(){const _r=route();if(!['settings','profile'].includes(_r))S.fbPrev=_r;if(_r!=='settings'||S.setPage!=='feedback'){if(S.fb&&(S.fb.state==='sent'||!S.fb.text&&!S.fb.kind))S.fb=null}else if((document.activeElement||{}).id==='fbT'){S.fbHold=true;return}if(_r==='settings'&&S.setPage==='fbadmin'&&(document.activeElement||{}).id==='fbCode'){S.fbHold=true;return}
-  if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0),setTimeout(recGate,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
+  setTimeout(()=>backEase(),1500);if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0),setTimeout(recGate,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -11551,8 +11652,11 @@ const ytSearch=n=>'https://www.youtube.com/results?search_query='+encodeURICompo
 function exHowHTML(x){return x?`<ol class="exsteps">${x.s.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><p class="exkey"><strong>${tr('Get this right:')}</strong> ${esc(x.k)}</p>`:''}
 function dmStageHTML(k,sp,label,x){return `<div class="dmstage" data-k="${esc(k)}" data-x="${esc(x||k)}" data-sp="${sp||1}"${DM_REDUCE?' data-p="1"':''}><svg viewBox="0 -28 200 156" role="img" aria-label="${esc(tr('Animated demo')+': '+label)}"></svg>
   <div class="dmctl"><button type="button" data-act="dmSlow" aria-pressed="false" aria-label="${esc(tr('Slow motion'))}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M11 6 4 12l7 6V6zm9 0-7 6 7 6V6z" fill="currentColor"/></svg></button><button type="button" data-act="dmPlay" aria-label="${esc(tr(DM_REDUCE?'Play':'Pause'))}">${DM_REDUCE?'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" fill="currentColor"/></svg>'}</button></div></div>`}
+/* "RIR 2–3" in plain words */
+function rirTxt(l){const m=/^RIR (\d)(?:[–-](\d))?$/.exec(String(l||''));if(!m)return '';return m[2]?`${tr('Stop when you could do')} ${m[1]} ${tr('or')} ${m[2]} ${tr('more')}.`:`${tr('Stop when you could do')} ${m[1]} ${tr('more')}.`}
+const rirIn=l=>String(l||'').replace(/^RIR (.+)$/,'$1 to spare'),rirOut=l=>String(l||'').replace(/^(\d(?:[–-]\d)?) to spare$/,'RIR $1');
 function openExercise(sid,i){
-  const s=sessionById(sid)||(S.exCache||{})[sid], e=s&&s.exercises&&s.exercises[+i]; if(!e)return;
+  const s=sessionById(sid)||(S.exCache||{})[sid], e0=s&&s.exercises&&s.exercises[+i]; if(!e0)return;/* the session's own sets and reps, eased the same way as on the session page */const e=gymOK(s)?Object.assign({},e0,glPlan(e0)):e0;
   const x=exInfo(e.name), back=S.sheetKind==='detail'?sid:null, fromLib=S.sheetKind==='lib'||sid==='gl'; S.sheetKind='exercise'; S.sheetCtx={sid,back};
   const m=x&&EXM[x.key], lv=m?[[m[1],tr('Easier')],[x.key,tr('This one')],[m[2],tr('Harder')]].filter(z=>z[0]&&EXL[z[0]]&&EXM[z[0]]):[];
   const vid=x?.v?`<div class="exvid" data-v="${esc(x.v)}"><button class="explay" data-act="exPlay" data-v="${esc(x.v)}" aria-label="Play the demo video"><img src="https://i.ytimg.com/vi/${esc(x.v)}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="exbtn"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="excap">Watch the demo</span></button></div>`:'';
@@ -11561,7 +11665,7 @@ function openExercise(sid,i){
   showSheet(`<div class="bar"><button class="btn sm ghost" data-act="${back?'detail':sid==='gl'?'glBack':fromLib?'exLibBack':'close'}" ${back?`data-id="${esc(back)}" data-keep="1"`:''}>${back||fromLib?'← '+esc(sid==='gl'?tr('Strength'):kindLabel(s)):tr('Close')}</button>${back||fromLib?`<button class="btn sm ghost" data-act="close">${tr('Close')}</button>`:''}</div>
    <h2 id="exT">${esc(e.name)}</h2>
    <p class="mut exkit" id="exK">${esc(kit)}</p>
-   <p class="exdose"><b>${esc(e.sets)}</b> ${+e.sets===1?tr('set'):tr('sets')} <b>${esc(tDose(e))}</b>${/^\d+([–-]\d+)?$/.test(String(e.reps))?' '+tr('reps'):''}${e.load?` <span class="mut">· ${esc(e.load)}</span>`:''}</p>
+   <p class="exdose"><b>${esc(e.sets)}</b> ${+e.sets===1?tr('set'):tr('sets')} <b>${esc(tDose(e))}</b>${/^\d+([–-]\d+)?$/.test(String(e.reps))?' '+tr('reps'):''}${e.load&&!rirTxt(e.load)?` <span class="mut">· ${esc(e.load)}</span>`:''}</p>${rirTxt(e.load)?`<p class="small" style="margin-top:4px">${esc(rirTxt(e.load))}</p>`:''}
    ${m?`${x.v?`<div class="seg exseg2" role="tablist"><button type="button" role="tab" class="on" aria-selected="true" data-act="exTab" data-t="a">${tr('Animation')}</button><button type="button" role="tab" aria-selected="false" data-act="exTab" data-t="v">${tr('Video')}</button></div>`:''}
      <div class="expane" data-pane="a">${dmStageHTML(m[0],m[3],e.name,x.key)}</div>${x.v?`<div class="expane" data-pane="v" hidden>${vid}</div>`:''}<div id="exP">${exPhasesHTML(x.key)}</div>`:vid}
    ${x?`<div class="extip"><b>${tr('Get this right')}</b><span id="exG">${esc(x.k)}</span></div>`:''}
@@ -12269,7 +12373,7 @@ function openEditor(id){
 }
 const exRow=(e,t)=>t==='plyo'
  ?`<div class="rowx exrow"><input aria-label="Exercise" data-f="name" value="${esc(e.name)}" placeholder="Exercise"><input aria-label="Sets" data-f="sets" value="${esc(e.sets)}" placeholder="Sets"><input aria-label="Reps" data-f="reps" value="${esc(e.reps)}" placeholder="Reps"><input aria-label="Landings" data-f="contacts" value="${esc(e.contacts)}" placeholder="Contacts"><button type="button" class="x" data-act="rmRow" aria-label="Remove">×</button></div>`
- :`<div class="rowx exrow"><input aria-label="Exercise" data-f="name" value="${esc(e.name)}" placeholder="Exercise"><input aria-label="Sets" data-f="sets" value="${esc(e.sets)}" placeholder="Sets"><input aria-label="Reps" data-f="reps" value="${esc(e.reps)}" placeholder="Reps"><input aria-label="Effort" data-f="load" value="${esc(e.load||'')}" placeholder="RIR / load"><button type="button" class="x" data-act="rmRow" aria-label="Remove">×</button></div>`;
+ :`<div class="rowx exrow"><input aria-label="Exercise" data-f="name" value="${esc(e.name)}" placeholder="Exercise"><input aria-label="Sets" data-f="sets" value="${esc(e.sets)}" placeholder="Sets"><input aria-label="Reps" data-f="reps" value="${esc(e.reps)}" placeholder="Reps"><input aria-label="Effort" data-f="load" value="${esc(rirIn(e.load))}" placeholder="Load"><button type="button" class="x" data-act="rmRow" aria-label="Remove">×</button></div>`;
 async function submitEditor(form){
   const id=S.sheetCtx, s=sessionById(id), fd=new FormData(form), er=$('#edErr'), btn=$('#edBtn'); const errs=[];
   const g=k=>fstr(fd,k), n=k=>fnum(fd,k);
@@ -12298,7 +12402,7 @@ async function submitEditor(form){
         x.recovery={sec:g('recDur')?parseClock(g('recDur')):null,type:g('recType')};x.drills=g('drills');x.strides=g('strides');x.mainSet=g('mainSet');
       }
       if(s.type==='strength'||s.type==='plyo'){
-        x.exercises=$$('.exrow',form).map(rowVals).filter(e=>e.name).map(e=>s.type==='plyo'?{...e,contacts:Number(e.contacts)||0,notes:''}:{...e,notes:''});
+        x.exercises=$$('.exrow',form).map(rowVals).filter(e=>e.name).map(e=>s.type==='plyo'?{...e,contacts:Number(e.contacts)||0,notes:''}:{...e,load:rirOut(e.load),notes:''});
         if(s.type==='plyo')x.title=`Plyometrics · ${x.exercises.reduce((a,e)=>a+e.contacts,0)} landings`!==x.title&&/^Plyometrics · \d+ (?:contacts|landings)$/.test(x.title)?`Plyometrics · ${x.exercises.reduce((a,e)=>a+e.contacts,0)} landings`:x.title;
       }
     },'Edited session details');
@@ -12578,19 +12682,16 @@ function nextTargets(){
   return p.out.map(o=>{const b=E.filter(e=>e.d===o.D).sort((x,y)=>x.sec-y.sec)[0];if(!b)return null;const gap=b.sec-o.sec;return {l:o.l,D:o.D,best:b.sec,likely:o.sec,gap,pc:gap/o.sec}}).filter(Boolean).sort((a,b)=>b.pc-a.pc);
 }
 function fitProfileHTML(){
-  if(isTarmo())return '';const T=thrPace(),N=nextTargets(),P=planMeta().paces||{},ps=k=>P[k]&&P[k][0]?`${P[k][0]}–${P[k][1]}`:'';
-  const zones=hasPlan()&&P.thr&&P.thr[0]?[['Easy',ps('easy'),'var(--x-easy)'],['Steady',ps('steady'),'var(--chrome)'],['Threshold',ps('thr'),'var(--x-hard)'],['Interval',ps('int'),'var(--x-hard)']].filter(z=>z[1]):[];
+  if(isTarmo())return '';const T=hasPlan()&&planMeta().paces?.thr?.[0]?null:thrPace(),N=nextTargets(),P=planMeta().paces||{},ps=k=>P[k]&&P[k][0]?`${P[k][0]}–${P[k][1]}`:'';
+  const zones=hasPlan()&&P.thr&&P.thr[0]?[['Easy',ps('easy'),'var(--x-easy)'],['Steady',ps('steady'),'var(--chrome)'],['Threshold pace',ps('thr'),'var(--x-hard)'],['Interval',ps('int'),'var(--x-hard)']].filter(z=>z[1]):[];
   const thrPlan=P.thr&&P.thr[0]?(parseClock(P.thr[0])+parseClock(P.thr[1]))/2:null, m=planMeta();
-  /* the same sums the plan's own paces come from, so a gap is a real one. Slower only counts from a race or test: training runs aren't all-out */
-  const thrNow=T&&thrPlan&&paceSrcOk(T.src)?(()=>{try{const t=pacesFor({goal:m.goal,raceKm:m.raceKm,curKm:T.src.d/1000,curSec:T.src.flat||T.src.sec}).thr;return (t[0]+t[1])/2}catch(x){return null}})():null;
-  let off=thrNow?(thrPlan-thrNow)/thrPlan:0;if(off<0){const R=S.reviews.find(x=>x.id===T.src.rid),s=R&&sessionById(R.sessionId);if(!(R&&(R.type==='test'||R.event?.kind==='race'||s&&sessionKind(s)==='race')))off=0}
   if(!T&&!zones.length)return '';
   const lbl=d=>(PB_DIST.find(x=>x[0]===d)||[0,fmtKm(d/1000)+' km'])[1];
   return `<div class="section"><div class="hd"><h3>${tr('Your fitness')}</h3></div><div class="grid g2 fitgrid">
     ${T?`<div class="panel stack small"><p class="lbl">${tr('Threshold pace')}</p><div class="num" style="font-size:40px">${fmtClock(T.pace)}<small>/km</small></div>
-      <p class="small mut">${tr('About the pace you could hold for an hour, from your')} ${esc(tr(lbl(T.src.d)))} ${tr('of')} ${fmtClock(T.src.sec)}${T.src.date&&!T.src.entered?` ${tr('on')} ${esc(fmtDate(T.src.date,{day:'numeric',month:'short'}))}`:''}.</p></div>`:''}
+      <p class="small mut">${tr('Estimated from your recent runs')}: ${tr('your')} ${esc(tr(lbl(T.src.d)))} ${tr('of')} ${fmtClock(T.src.sec)}${T.src.date&&!T.src.entered?` ${tr('on')} ${esc(fmtDate(T.src.date,{day:'numeric',month:'short'}))}`:''}.</p></div>`:''}
     ${zones.length?`<div class="panel stack small"><p class="lbl">${tr('Your plan’s paces')}</p><div class="zrows">${zones.map(z=>`<div><span><i style="background:${z[2]}"></i>${tr(z[0])}</span><b class="mono">${esc(z[1])}</b></div>`).join('')}</div>
-      ${Math.abs(off)>=0.03?`<p class="small">${tr('Your recent runs suggest a threshold of about')} ${fmtClock(Math.round(thrNow))}/km, ${off>0?tr('quicker than your plan uses.'):tr('slower than your plan uses.')}</p><button class="btn sm" data-act="paceUpdate">${tr('Update my paces')}</button>`:''}</div>`:''}
+      </div>`:''}
     </div>
     ${N.length?`<div class="panel stack small" style="margin-top:12px"><p class="lbl">${tr('Next targets')}</p><p class="small mut" style="margin:0">${tr('What your recent running suggests, next to your best.')}</p>
       <div class="tglist">${N.slice(0,3).map(t=>`<div><span><b>${esc(tr(t.l))}</b><small>${tr('Best')} ${fmtClock(t.best)} · ${tr('likely')} ${fmtClock(t.likely)}</small></span><span class="gap">${t.pc>0.01?(t.gap<60?Math.round(t.gap)+' s':fmtClock(Math.round(t.gap)))+' '+tr('to gain'):t.gap<1?tr('Get back towards your best'):tr('on target')}</span></div>`).join('')}</div></div>`:''}
@@ -13355,6 +13456,12 @@ const NDEF={breakfastTime:'07:30',lunchTime:'12:30',dinnerTime:'19:00',trainingT
   likes:['oats','bread','wraps','pasta','rice','banana','apple','juice','flapjack'],dislikes:'',restrict:[],allergies:'',fridge:true,microwave:true,fuelPref:'mixed'};
 const NP=()=>Object.assign({},NDEF,S.profile?.nutrition||{});
 const WKG=()=>+S.profile?.weightKg||70;
+/* no weight saved: say it for each kg, never guess one */
+const hasKg=()=>+S.profile?.weightKg>0, PKG='1.4 to 1.8';
+const addKgHTML=()=>hasKg()||under18()||S.readonly?'':`<div class="stack" style="gap:8px;margin:14px 0"><button type="button" class="btn" style="align-self:flex-start" data-act="addKg">${tr('Add my weight')}</button><p class="small mut" style="margin:0">${tr('Optional. You can use Tarmo without it.')}</p></div>`;
+function openKg(){if(under18())return;if(!healthOn())return ACT.goSet({dataset:{v:'health'}});S.sheetKind='kg';showSheet(`<div class="bar">${shBack()}</div><div class="stack"><h2>${tr('Add my weight')}</h2><p>${tr('We use it to work out how much to eat and drink around training.')}</p><form id="kgForm" novalidate class="stack"><div class="fld"><label for="kg_v">${tr('Weight (kg)')}</label><input id="kg_v" name="kg" inputmode="decimal" autocomplete="off"></div><p class="err" id="kgErr" hidden></p><button class="btn primary block" type="submit">${tr('Save')}</button></form><p class="small mut">${tr('Optional. You can use Tarmo without it.')}</p></div>`)}
+async function saveKg(f){const e=$('#kgErr'),v=parseFloat(String(new FormData(f).get('kg')||'').replace(',','.'));if(!healthOn()||under18())return;if(!(v>=30&&v<=200)){e.textContent=tr('Type a weight between 30 and 200 kg.');e.hidden=false;return}
+  const P=clone(S.profile||{});P.weightKg=Math.round(v*10)/10;if(P.ride)P.ride.kg=P.weightKg;P.updatedAt=new Date().toISOString();try{await save(S.refs.profile,P);S.profile=P;closeSheet();render();toast(tr('Saved'))}catch(x){e.textContent=errMsg(x);e.hidden=false}}
 /* carbohydrate a day, in g for each kg of body weight. Never more than CARB_KG in the sum: our own cautious limit */
 const CLS={low:{c:[3,5],label:'Low'},moderate:{c:[5,7],label:'Moderate'},high:{c:[6,10],label:'High'},vhigh:{c:[8,12],label:'Very high'}},CARB_KG=90,CLS_O=['low','moderate','high','vhigh'];
 /* the day's level: all the training time added up, and the hard sessions added up (the whole session, with warm-up and cool-down). The higher of the two counts. The same in both apps */
@@ -13526,7 +13633,7 @@ function fuelBrief(s){
   /* what follows tomorrow, named as it is, so the advice never guesses */
   const nxtName=!nxt?'':nxt.type==='strength'?'gym session':nxt.type==='plyo'?'plyometrics session':nxt.type==='quality'?'interval session':nxt.type==='long'?'long run':nxt.type==='test'?'race':isRun(nxt.type)?'run':'session';
   const sweet=P.fuelPref==='food'?'a banana, a few jelly sweets or a small flapjack':P.fuelPref==='sports'?'a sports drink or an energy gel':'a gel, a sports drink or a banana';
-  const hydBase=`Drink regularly through the day and arrive normally hydrated. Around ${ml} about four hours beforehand is an optional starting point for ${w} kg; adjust to thirst, conditions and routine. If your urine is unusually dark, drink a little earlier rather than forcing a lot just before you start.`;
+  const hydBase=`Drink regularly through the day and arrive normally hydrated. Around ${hasKg()?ml:'5–7 mL for each kg you weigh,'} about four hours beforehand is an optional starting point${hasKg()?` for ${w} kg`:''}; adjust to thirst, conditions and routine. If your urine is unusually dark, drink a little earlier rather than forcing a lot just before you start.`;
   const B={};
   if(s.type==='quality'){
     B.before=tt==='morning'?'Running early: have an easily digested snack 30–60 minutes before, such as a banana or toast with jam, and save a bigger breakfast for afterwards. A carbohydrate-rich dinner the night before helps most.'
@@ -13582,9 +13689,9 @@ function fuelBlockHTML(s,bare){
   const rows=[['Before',B.before],['Hydration',B.hyd],['During',B.during],['After',B.after],['Why it matters',B.why]];
   const tip=fuelTip(d);
   return `<div class="${bare?'':'panel '}stack fuelb">${bare?'':`<div class="row" style="justify-content:space-between"><h3>${tr('Fuelling and hydration')}</h3><span class="chip">${CLS[d.cls].label.toUpperCase()} DAY</span></div>`}
-   ${under18()?'':`<p class="small mut">Aim for roughly <span class="mono" style="color:var(--fg)">${t.carb[0]}–${t.carb[1]} g</span> carbohydrate and <span class="mono" style="color:var(--fg)">${t.pro[0]}–${t.pro[1]} g</span> protein across today.</p>`}
+   ${under18()?'':`<p class="small mut">${hasKg()?`Aim for roughly <span class="mono" style="color:var(--fg)">${t.carb[0]}–${t.carb[1]} g</span> carbohydrate and <span class="mono" style="color:var(--fg)">${t.pro[0]}–${t.pro[1]} g</span> protein across today.`:`Aim for ${t.gkg[0]} to ${t.gkg[1]} g of carbohydrate and ${PKG} g of protein for each kg you weigh, across today.`}</p>`}
    ${tip}<dl class="fb">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-   <div class="row"><button class="btn sm" data-act="fuelDay" data-d="${esc(s.date)}">Open meal plan for this day</button></div>
+   <div class="row"><button class="btn sm" data-act="fuelDay" data-d="${esc(s.date)}">${hasKg()?'Open meal plan for this day':tr('See this day’s fuelling')}</button></div>
    <p class="small mut">General guidance, not medical advice. If you have a condition affecting fluid or electrolyte balance, get individual advice.</p></div>`;
 }
 function restAnswers(){return {before:'No session today. Eat regular meals.',hyd:'Drink regularly with meals and when thirsty.',during:'Not applicable.',after:'Balanced meals with 20–30 g protein each. Don’t deliberately under-eat on rest days; recovery is still happening.',why:''}}
@@ -13675,7 +13782,7 @@ function cmpBind(){const el=$('#sheetin .cmp');if(!el)return;let x0=0,y0=0,on=0,
 /* the way in, on the session page */
 /* until it's switched on for everyone, Compare only shows on a phone that has opened the app once with ?compare on the end of the address */
 const CMP_TRY=(()=>{try{if(/[?&]compare\b/.test(location.search))localStorage.setItem('tarmo-cmp','1');return localStorage.getItem('tarmo-cmp')==='1'}catch(e){return false}})();
-const CMP_LIVE=false;
+const CMP_LIVE=true;
 function cmpEntry(r){if(S.readonly||!CMP_LIVE&&!CMP_TRY)return '';let L=[];try{L=cmpList(r)}catch(e){}if(!L.length)return '';const b=L[0];return `<button type="button" class="cmo" data-act="cmpOpen" data-id="${esc(r.id)}"><span><b>${tr('Compare with last time')}</b><small>${esc(fmtDate(b.date,{weekday:'short',day:'numeric',month:'short'}))}</small></span>${GL_IC.go}${cmpMark()}</button>`}
 
 /* ---------- food log ("Your day"): foods from CoFID 2021 (food.js), everyday portions, totals worked out here ----------
@@ -13840,18 +13947,20 @@ function vFuel(){
   const pats=fuelPatterns();
   const days14=Array.from({length:14},(_,i)=>addDays(t,i-13));
   const anyLog=days14.some(x=>S.nutrition[x]?.log?.carbs!=null);
-  if(anyLog){S.charts.fcarb={type:'line',xLabels:days14.map(x=>fmtDate(x,{day:'numeric',month:'short'})),series:[
+  if(anyLog&&!hasKg())S.charts.fcarb={type:'line',xLabels:days14.map(x=>fmtDate(x,{day:'numeric',month:'short'})),series:[{name:'Logged carbohydrate',values:days14.map(x=>S.nutrition[x]?.log?.carbs??null),cls:'acc'}],yMin:0};
+  else if(anyLog){S.charts.fcarb={type:'line',xLabels:days14.map(x=>fmtDate(x,{day:'numeric',month:'short'})),series:[
     {name:'Logged carbohydrate',values:days14.map(x=>S.nutrition[x]?.log?.carbs??null),cls:'acc'},
     {name:'Guidance low',values:days14.map(x=>targets(classifyDay(x).cls).carb[0]),cls:'mut',dash:true},
     {name:'Guidance high',values:days14.map(x=>targets(classifyDay(x).cls).carb[1]),cls:'mut',dash:true}],yMin:0}}
   const shortL=x=>{x=oneLine(x).replace(/[.]$/,'');if(x.length<=58)return x;const m=/^(.{18,58}?)(?:[,:;]| and )/.exec(x);return m?m[1].trim():x.slice(0,46).replace(/\s\S*$/,'')+'…'};
-  const strip=(()=>{const ds=Array.from({length:7},(_,k)=>addDays(t,k));return `<div class="strip fstrip">${ds.map(x=>{const c=classifyDay(x),T=targets(c.cls),m=mainSession(x);return `<button class="${x===d?'today':''}" data-act="fuelGo" data-d="${x}" aria-label="${esc(fmtDate(x,{weekday:'long'}))}: ${esc(CLS[c.cls].label)} day">${esc(fmtDate(x,{weekday:'short'}).slice(0,2))}<i class="${m?'done':'rest'}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i><b>${Math.round((T.carb[0]+T.carb[1])/2)}g</b></button>`}).join('')}</div>`})();
+  const strip=(()=>{const ds=Array.from({length:7},(_,k)=>addDays(t,k));return `<div class="strip fstrip">${ds.map(x=>{const c=classifyDay(x),T=targets(c.cls),m=mainSession(x);return `<button class="${x===d?'today':''}" data-act="fuelGo" data-d="${x}" aria-label="${esc(fmtDate(x,{weekday:'long'}))}: ${esc(CLS[c.cls].label)} day">${esc(fmtDate(x,{weekday:'short'}).slice(0,2))}<i class="${m?'done':'rest'}" ${m?`style="--sc:${sessionColour(m)}"`:''}></i><b>${hasKg()?Math.round((T.carb[0]+T.carb[1])/2)+'g':tr({low:'Low',moderate:'Mod',high:'High',vhigh:'Max'}[c.cls])}</b></button>`}).join('')}</div>`})();
   const step=(n,k,ti,tx)=>det('fs'+k,`<span class="fsn">${n}</span><span class="fst"><strong>${tr(ti)}</strong><span class="mut">${esc(shortL(tx))}</span></span>`,`<p>${esc(tx)}</p>`,false);
   return `<div class="stack">
    <h1>${tr('Fuelling')}</h1>
    ${strip}
    <p class="fday"><strong>${CLS[day.cls].label} day</strong>${ms?` <span class="mut">·</span> <i class="ksq" style="--sc:${sessionColour(ms)}"></i><span class="mut">${esc(kindLabel(ms).toLowerCase())}${ms.durationMin?`, ${ms.durationMin} min`:''}</span>`:` <span class="mut">· ${tr('rest')}</span>`}</p>
-   <div class="keynums"><div class="kr k2"><div><p class="lbl">Carbohydrate</p><div class="num">${plan.t.carb[0]}–${plan.t.carb[1]}<small>g</small></div></div><div><p class="lbl">Protein</p><div class="num">${plan.t.pro[0]}–${plan.t.pro[1]}<small>g</small></div></div></div></div>
+   <div class="keynums"><div class="kr k2"><div><p class="lbl">${tr('Carbohydrate')}</p><div class="num">${hasKg()?`${plan.t.carb[0]}–${plan.t.carb[1]}`:`${plan.t.gkg[0]} ${tr('to')} ${plan.t.gkg[1]}`}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div><div><p class="lbl">${tr('Protein')}</p><div class="num">${hasKg()?`${plan.t.pro[0]}–${plan.t.pro[1]}`:PKG.replace('to',tr('to'))}<small>g</small></div>${hasKg()?'':`<p class="small mut">${tr('for each kg you weigh')}</p>`}</div></div></div></div>
+   ${addKgHTML()}
    ${fuelTip(day)}
    <p class="small mut">${tr('These are a guide. If you only train a few days a week, aim for the lower end. If you have diabetes or another condition that affects what you eat, follow your care team’s advice.')}</p>
    ${fdCard(d)}
@@ -13859,14 +13968,14 @@ function vFuel(){
    ${det('fHow',tr('How we set your target'),carbHowHTML(day.cls))}
    ${det('fMore',tr('Meal ideas'),`<div class="stack">
     <div class="row" style="gap:6px"><button class="btn sm" data-act="fuelNav" data-n="-1" aria-label="Previous day">‹</button><label class="sr" for="fuel_d">Date</label><input type="date" id="fuel_d" data-fueldate value="${esc(d)}" style="width:auto;flex:1;max-width:220px;min-height:40px"><button class="btn sm" data-act="fuelNav" data-n="1" aria-label="Next day">›</button>${d!==t?`<button class="btn sm ghost" data-act="fuelNav" data-n="0">Today</button>`:''}</div>
-    <p class="small mut">${esc(day.overridden?`You set this day to ${CLS[day.cls].label.toLowerCase()} (suggested: ${CLS[day.auto].label.toLowerCase()}, ${day.why}).`:day.why)} ${plan.t.gkg[0]}–${plan.t.gkg[1]} g/kg carbohydrate × ${Math.min(CARB_KG,WKG())} kg; protein 1.4–1.8 g/kg, about 20–30 g per main meal.</p>${(()=>{const c=cycleNow(d);return c&&(c.phase==='luteal'||c.phase==='pre')?`<p class="small">${tr('Second half of your cycle: you may be hungrier and warmer than usual. A little extra carbohydrate and fluid can help.')}</p>`:''})()}
+    <p class="small mut">${esc(day.overridden?`You set this day to ${CLS[day.cls].label.toLowerCase()} (suggested: ${CLS[day.auto].label.toLowerCase()}, ${day.why}).`:day.why)} ${plan.t.gkg[0]}–${plan.t.gkg[1]} g/kg carbohydrate${hasKg()?` × ${Math.min(CARB_KG,WKG())} kg`:''}; protein 1.4–1.8 g/kg, about 20–30 g per main meal.</p>${(()=>{const c=cycleNow(d);return c&&(c.phase==='luteal'||c.phase==='pre')?`<p class="small">${tr('Second half of your cycle: you may be hungrier and warmer than usual. A little extra carbohydrate and fluid can help.')}</p>`:''})()}
     <div class="fld"><label for="fuel_ov" class="small">Training-day level</label><select id="fuel_ov" data-fuelov>${[['','Automatic ('+CLS[day.auto].label+')'],['low','Low'],['moderate','Moderate'],['high','High'],['vhigh','Very high']].map(([v,l])=>`<option value="${v}" ${(plan.nd.override||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
-   <div class="morelist">${mrow('fMeals',tr('Example meal plan'),`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
+   <div class="morelist">${!hasKg()?'':mrow('fMeals',tr('Example meal plan'),`   <div class="section"><div class="hd"><h3>Example meal plan</h3><span class="small mut mono">≈ ${plan.carb} g carbs · ${plan.pro} g protein</span></div>
     <p class="small mut">Training time: ${esc(NP().trainingTime)}. Values are estimates and vary with brand, recipe and portion size. Swap anything; nothing here is compulsory.</p>
     <div class="grid g2 mealgrid">${plan.slots.map(slot).join('')}</div></div>`,false,`≈ ${plan.carb} g ${tr('carbs')} · ${plan.pro} g ${tr('protein')}`,'meal')}
    ${FOOD_LIVE?'':fuelLogRow(log)}
    ${mrow('fPat',tr('Patterns from your logs'),`   <div class="section"><div class="hd"><h3>Patterns</h3><span class="small mut">Last 14 days</span></div>
-    ${anyLog?`<div class="panel"><div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>Logged carbohydrate (g)</span><span><i style="background:#4a4a4a"></i>Guidance range</span></div><div class="chart" data-chart="fcarb"></div></div>`:''}
+    ${anyLog?`<div class="panel"><div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>Logged carbohydrate (g)</span>${hasKg()?'<span><i style="background:#4a4a4a"></i>Guidance range</span>':''}</div><div class="chart" data-chart="fcarb"></div></div>`:''}
     ${pats.length?`<div class="panel prose" style="max-width:none"><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">${pats.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><p class="small mut">Possible patterns from limited data, not a diagnosis. Make small changes and see how training responds.</p></div>`
       :`<div class="empty small"><p>No patterns to report. They appear once there are enough check-ins, reviews or nutrition logs to compare.</p></div>`}</div>`,false,tr('last 14 days'),'bEv')}</div>
    ${fuelHistHTML()}</div>`,false)}
@@ -13884,7 +13993,7 @@ function fuelPatterns(){
   if(checked>=3&&poor>=2)out.push(`After ${poor} of ${checked} demanding days, the next check-in showed low energy or high soreness. Eating promptly after hard sessions and including carbohydrate at dinner may help recovery.`);
   const logs=Object.values(S.nutrition).filter(n=>n.log?.carbs!=null&&n.date<today());
   const under=logs.filter(n=>classifyDay(n.date).cls!=='low'&&n.log.carbs<targets(classifyDay(n.date).cls).carb[0]);
-  if(logs.length>=5&&under.length>=3)out.push(`Logged carbohydrate was below the guidance range on ${under.length} training days. Logs are rough, but if energy also feels low, an extra carbohydrate snack on those days is a simple first step.`);
+  if(hasKg()&&logs.length>=5&&under.length>=3)out.push(`Logged carbohydrate was below the guidance range on ${under.length} training days. Logs are rough, but if energy also feels low, an extra carbohydrate snack on those days is a simple first step.`);
   const hyd=S.reviews.filter(r=>r.hydration?.preKg&&r.hydration?.postKg&&r.hydration.postKg>r.hydration.preKg);
   if(hyd.length>=1)out.push('You finished at least one session heavier than you started, which suggests drinking more than you sweated. Drink to thirst rather than to a schedule.');
   return out;
@@ -14651,7 +14760,7 @@ const ACT={
   cmpOpen:el=>openCmp(el.dataset.id),cmpGo:el=>cmpGo(+el.dataset.v),cmpBack:()=>{const C=S.cmp;S.cmp=null;openHist(C.id);$('#sheetin').scrollTop=C.y||0},
   fd:el=>fdAct(el),fdOpen:el=>openFood(el.dataset.d),
   term:el=>showTerm(el),
-  weekFull:()=>{closeSheet();S.anRestored=1;S.anTab='home';location.hash='#analytics'},close:()=>sheetBack(),closeSheet:()=>sheetBack(),
+  weekFull:el=>openWeekOverview(el&&el.dataset.m||undefined),addKg:()=>openKg(),close:()=>sheetBack(),closeSheet:()=>sheetBack(),
   detail:el=>{const y=el.dataset.keep?S.detY:null;openDetail(el.dataset.id);if(y!=null)$('#sheetin').scrollTop=y},detMore:el=>{S.detY=$('#sheetin').scrollTop;S.detMore=true;S.detFor=el.dataset.id;S.sheetKind='detail';S.sheetCtx=el.dataset.id;showSheet(moreSessHTML(sessionById(el.dataset.id)));loadAudit(el.dataset.id)},detBack:el=>{const y=S.detY||0;S.detMore=false;openDetail(el.dataset.id);$('#sheetin').scrollTop=y},moreOpen:el=>moreOpen(el.dataset.k),homeDay:el=>{S.homeDay=el.dataset.d===today()?null:el.dataset.d;render();scrollTo(0,0)},
   brief:el=>{const s=sessionById(el.dataset.id);if(!s)return;S.briefId=null;openDetail(s.id)},
   navBack:()=>{const x=(S.nav||[]).pop();if(x)navGo(x)},
@@ -14863,12 +14972,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden&&$('#confirm').hidden)sheetBack()});
 /* typed or changed something in a form: ask before it is lost */
-const DIRTY='#rvForm,#edForm,#evForm,#brForm,#prefForm,#profForm,#personForm,#tacForm,#heatForm,#libForm,#nutForm,#adjForm,#shoeForm,#restForm,#paceForm';
+const DIRTY='#rvForm,#edForm,#evForm,#brForm,#prefForm,#profForm,#personForm,#tacForm,#kgForm,#heatForm,#libForm,#nutForm,#adjForm,#shoeForm,#restForm,#paceForm';
 for(const ev of ['input','change'])document.addEventListener(ev,e=>{const f=e.target.closest&&e.target.closest('#sheetin form');if(f&&f.matches(DIRTY)&&e.isTrusted)S.dirty=true},true);
 document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest&&e.target.closest('#sheetin form .pick button,#sheetin form [data-act=pick],#sheetin form [data-act=compSet],#sheetin form [data-act=rvKind]'))S.dirty=true},true);
 const busy=new WeakSet();
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(busy.has(f))return;busy.add(f);
-  try{const h={authForm:submitAuth,setupForm:submitSetup,fbForm:()=>fbSubmit(),fbCodeForm:()=>fbCode(),shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
+  try{const h={authForm:submitAuth,setupForm:submitSetup,fbForm:()=>fbSubmit(),fbCodeForm:()=>fbCode(),shNoteForm:f=>sendShNote(f),coEditForm:()=>coachEditSubmit('save'),coachForm:()=>coachAdd(),briefForm:()=>briefUse(),personForm:f=>submitPersonal(f),kgForm:f=>saveKg(f),aiForm:f=>{const q=f.q.value;f.q.value='';aiSend(q)},tacForm:f=>tacSave(f),prefForm:f=>{const p=prefsFromForm(f),e=prefsCheck(p),er=$('#pfErr');if(e){er.textContent=e;er.hidden=false;return}er.hidden=true;previewPrefs(p)},shoeForm:f=>submitShoe(f),heatForm:f=>{const fd=new FormData(f),t=parseFloat(fstr(fd,'t')),dp=parseFloat(fstr(fd,'dp'));if(!Number.isFinite(t)||!Number.isFinite(dp))return toast('Enter both temperature and dew point.',true);S.heat={t,dp};S.open.bHeat=true;render()},bpForm:f=>{if((S.bpStep||1)<4){S.bpStep=(S.bpStep||1)+1;render();scrollTo(0,0);return}return submitBuilder(f)},ciForm:submitCheckin,rvForm:submitReview,edForm:submitEditor,restForm:submitRest,profForm:submitProfile,nutForm:submitNut,nutLog:submitNutLog,adjForm:submitAdj,evForm:submitEvent,paceForm:submitPaces,brForm:submitBreak,libForm:()=>libSave('add'),syncForm:submitSync}[f.id];if(h)await h(f)}finally{busy.delete(f)}});
 function clockField(t){return t&&t.tagName==='INPUT'&&t.type!=='time'&&t.type!=='date'&&(t.hasAttribute('data-clock')||/\d:\d\d/.test(t.placeholder||''))}
 document.addEventListener('focusin',e=>{const t=e.target;if(clockField(t)&&t.inputMode!=='decimal')t.inputMode='decimal'});
 document.addEventListener('input',e=>{const t=e.target; if(!clockField(t))return;
@@ -16722,13 +16831,13 @@ const TEV_PACE={sportive:'Steady at 65–75% of FTP{w}, climbs under 90%. Eat an
 function evKitDone(id){try{return JSON.parse(localStorage.getItem('tarmo-evkit-'+id)||'[]')}catch(e){return []}}
 function raceWeekHTML(){
   const t=today(),s=allSessions().find(x=>x.type==='ride'&&x.kind==='event'&&x.date>=t&&x.date<=addDays(t,7)&&!reviewFor(x.id));if(!s)return '';
-  const g=s.raceGoal||s.raceType||planMeta().goal, h=TEV_HOURS[g]||3, R=rider(), d=diffDays(t,s.date), kg=+(R.kg||S.profile?.weightKg||72);
+  const g=s.raceGoal||s.raceType||planMeta().goal, h=TEV_HOURS[g]||3, R=rider(), d=diffDays(t,s.date), kg=+(R.kg||S.profile?.weightKg||0);
   const w=(a,b)=>R.ftp?` (${Math.round(R.ftp*a/100)}–${Math.round(R.ftp*b/100)} W)`:'';
   const pace=(TEV_PACE[g]||TEV_PACE.sportive).replace('{w}',g==='hillclimb'?w(105,120):g==='tt'?w(95,100):g==='audax'?w(55,65):g==='multiday'?w(60,70):w(65,75));
   const fuel=h<1?'Water is enough. A carbohydrate drink or mouth rinse can help in the last 20 minutes.':h<2.5?'About 30–60 g of carbohydrate an hour, from drink, gels or bars you have used in training. 500–750 ml of fluid an hour, more when hot.':'About 60–90 g of carbohydrate an hour from products that mix glucose and fructose, practised in training. 500–750 ml of fluid an hour, with salt on hot days.';
   const kit=['Tyres checked for cuts, pressure set','Spare tube, levers, CO2 or pump, multitool','Chain cleaned and lubed, gears and brakes checked','Lights charged and fitted'+(h>=3?'':' (if it could get dark)'),'Route loaded on your GPS device, device charged',tr(TREAL.includes(g)?'Race number, timing chip, safety pins':'Event number and timing chip, if there is one'),'Helmet, glasses, gloves; kit you have ridden in before','Bottles filled, food for the ride counted out','Phone, card and ID'];
   const done=evKitDone(s.id);
-  const time=[['The night before','Bike check, kit laid out, food for the ride ready.'],['3 hours before',`Breakfast with about ${Math.round(kg)}–${Math.round(kg*2)} g of carbohydrate (porridge, toast, a banana), something you know.`],['1 hour before','Arrive, sign on, set up the bike.'],[h<1.5?'30 minutes before':'Start','15–20 minutes of warm-up with two or three short efforts'+(h>=1.5?' — or ride the first 20 minutes easy and use that as your warm-up.':'.')]];
+  const time=[['The night before','Bike check, kit laid out, food for the ride ready.'],['3 hours before',`${under18()?'Breakfast you’ve eaten before a hard ride: porridge, toast or a banana.':kg?`Breakfast with about ${Math.round(kg)}–${Math.round(kg*2)} g of carbohydrate (porridge, toast, a banana), something you know.`:'Breakfast with 1 to 2 g of carbohydrate for each kg you weigh (porridge, toast, a banana), something you know.'}`],['1 hour before','Arrive, sign on, set up the bike.'],[h<1.5?'30 minutes before':'Start','15–20 minutes of warm-up with two or three short efforts'+(h>=1.5?' — or ride the first 20 minutes easy and use that as your warm-up.':'.')]];
   return `<div class="panel stack racewk"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Race week')}</p><span class="chip">${d===0?tr('Today'):d===1?tr('Tomorrow'):`${tr('In')} ${d} ${tr('days')}`}</span></div>
     <h2>${esc(s.title)}</h2>
     <p>${esc(pace)}</p>
@@ -16821,21 +16930,6 @@ function openHist(id){
   S.sheetKind='hist';S.sheetCtx=id;const s=r.sessionId?sessionById(r.sessionId):null,run=r.distanceKm||r.durationSec;
   showSheet(`<div class="bar">${shBack()}<span class="barr">${run?shIco('shareRun',`data-id="${esc(r.id)}"`,'Share this ride'):''}</span></div>${rideReviewHTML(r,s)}`,true);
 }
-/* ---------- last week, or any week ---------- */
-function weekOverviewHTML(o){
-  if(planMeta().sport!=='ride')return weekOverviewHTML_P(o);
-  const a=o.a,b=addDays(a,6),rv=S.reviews.filter(r=>r.date>=a&&r.date<=b&&r.completion!=='rest'),rides=rv.filter(r=>r.type==='ride'),sec=rides.reduce((x,r)=>x+(r.durationSec||0),0),load=rv.reduce((x,r)=>x+((sessionTSS(r)||{}).tss||0),0);
-  const pl=allSessions().filter(s=>isRide(s)&&s.kind!=='event'&&!isRested(s)&&s.date>=a&&s.date<=b),pmin=pl.reduce((x,s)=>x+(s.durationMin||0),0),str=allSessions().filter(s=>!isRide(s)&&s.type!=='rest'&&!isRested(s)&&s.date>=a&&s.date<=b);
-  const prev=[1,2,3,4].map(k=>S.reviews.filter(r=>r.type==='ride'&&r.date>=addDays(a,-7*k)&&r.date<=addDays(b,-7*k)).reduce((x,r)=>x+(r.durationSec||0),0)),avg4=prev.reduce((x,y)=>x+y,0)/4,zt=[0,0,0];
-  rides.forEach(r=>(r.zt||[]).forEach((z,i)=>{zt[i<=1?0:i<=2?1:2]+=z.secs}));const ztt=zt[0]+zt[1]+zt[2],P=[];
-  if(!rides.length)P.push(tr('No rides logged this week.'));
-  else{if(avg4>600){const d=sec/avg4-1;if(d>=.15)P.push(`${tr('That’s')} ${Math.round(d*100)}% ${tr('more than your recent weeks, so look after your sleep and keep the easy rides easy.')}`);else if(d<=-.2)P.push(tr('A lighter week than usual.'))}
-    if(ztt>1800){const e=zt[0]/ztt;P.push(e>=.7?`${Math.round(e*100)}% ${tr('of your riding was easy, which is about right.')}`:`${Math.round((1-e)*100)}% ${tr('of your riding was moderate or hard. Easier easy rides leave more for the hard ones.')}`)}}
-  const na=addDays(a,7),next=allSessions().filter(s=>isRide(s)&&s.kind!=='event'&&s.date>=na&&s.date<=addDays(na,6)),key=next.filter(s=>tEff(s)>0&&(!s.long||rideZoneMin(s)[2]+rideZoneMin(s)[1]>0)&&!s.openers),nmin=next.reduce((x,s)=>x+(s.durationMin||0),0),h=tHM(sec/60),sd=pl.filter(s=>sesMark(s)==='done').length,pt=pl.filter(s=>sesMark(s)==='part').length;
-  return `<div class="stack"><div><p class="lbl">${o.w?`${tr('Week')} ${o.w}`:''}</p><h2>${wkDates([a,b])}</h2></div>
-   ${UI.card('',UI.figs([[tr('Riding time'),h[0],h[1],pmin?`${tr('of')} ${fmtMin(pmin)}`:''],[tr('Rides done'),pl.length?sd+rides.filter(r=>!r.sessionId).length:rides.length,'',pl.length?`${tr('of')} ${pl.length}${pt?`, ${pt} ${tr('partly done')}`:''}`:''],[tr('Load'),Math.round(load)]],3)+(load?UI.m(tr('Load adds up how long and how hard you rode.')):'')+P.map(t=>UI.m(esc(t))).join('')+(str.length?UI.m(`${tr('Strength')}: ${str.filter(s=>sesMark(s)==='done').length} ${tr('of')} ${str.length} ${tr('done')}. ${tr('It isn’t counted in riding time.')}`):''))}
-   ${ztt?UI.card(tr('Easy, moderate and hard'),tMixHTML(zt)):''}
-   ${next.length?UI.card(tr('Next week'),`${UI.figs([[tr('Riding time'),...tHM(nmin)],[tr('Rides'),next.length]],2)}${UI.m(key.length?`${tr('Harder rides')}: ${key.map(s=>`${esc(fmtDate(s.date,{weekday:'long'}))}, ${esc(s.title)}`).join('; ')}. ${tr('Keep the days around them easy.')}`:tr('All easy riding next week.'))}`):''}</div>`}
 /* easy, moderate and hard as one bar with its key */
 function tMixHTML(z,l){const T=z[0]+z[1]+z[2];if(!T)return '';const p=z.map(v=>Math.round(v/T*100)),C=['var(--x-easy)','var(--x-mod)','var(--hard)'],N=['Easy','Moderate','Hard'];
   return `${l?`<p class="tmixl">${l}</p>`:''}<div class="tzb" role="img" aria-label="${esc(N.map((n,i)=>`${tr(n)} ${p[i]}%`).join(', '))}">${z.map((v,i)=>v?`<i style="flex:${v};background:${C[i]}"></i>`:'').join('')}</div><div class="kkey">${N.map((n,i)=>`<span><i style="background:${C[i]}"></i>${tr(n)} ${p[i]}%</span>`).join('')}</div>`}
