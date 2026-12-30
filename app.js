@@ -12986,7 +12986,10 @@ async function wipe(){
     if(S.refs.sync){try{await del(S.refs.sync)}catch(e){}}
     if(S.refs.aimem){try{await del(S.refs.aimem)}catch(e){}}
     /* sharing links, coach notes and reminder subscriptions live in their own tables */
-    if(typeof SB!=='undefined'&&S.uid){for(const t of ['coach_notes','shares','push_subs']){try{await SB.from(t).delete().eq('user_id',S.uid)}catch(e){}}}
+    /* only this app's: the other app shares the sign-in and keeps its own */
+    if(typeof SB!=='undefined'&&S.uid){const {data,error}=await SB.from('shares').select('*').eq('user_id',S.uid);if(error)throw error;const tk=(data||[]).filter(x=>(x.app||'\u0070asso')===(isTarmo()?'tarmo':'\u0070asso')).map(x=>x.token);
+      if(tk.length){let q=await SB.from('coach_notes').delete().in('token',tk);if(q.error)throw q.error;q=await SB.from('shares').delete().in('token',tk);if(q.error)throw q.error}S.shares=[];
+      try{const rg=await navigator.serviceWorker?.getRegistration(),sub=rg&&await rg.pushManager?.getSubscription();if(sub){await SB.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}}catch(e){}}
     try{localStorage.removeItem('tarmo-ai')}catch(e){}S.ai.msgs=[];
     await del(S.refs.profile);S.planWeek=null;toast('All training data deleted');location.hash='#dashboard'}catch(e){toast(errMsg(e),true)}
 }
