@@ -3964,7 +3964,7 @@ function weekFacts(a){
   const sz=s=>ride?+s.durationMin||0:+s.distanceKm||0,plan=pl.filter(wrIs).reduce((x,s)=>x+sz(s),0);
   const br=(S.breaks||[]).filter(x=>x.from<=b&&(x.to||x.from)>=a),brDays=q=>Array.from({length:7},(_,i)=>addDays(a,i)).filter(d=>d<=t&&q.some(x=>x.from<=d&&(x.to||x.from)>=d)).length;
   const ill=healthOn()?br.filter(x=>x.reason==='ill'):[],stillIll=ill.some(x=>(x.to||x.from)>=t),nothing=!full.length&&!part.length&&!rv.length;
-  const away=br.filter(x=>x.reason!=='busy'),mode=nothing?(ill.length?(stillIll?'ill':'back'):away.length?'off':'none'):'week';
+  const away=br.filter(x=>x.reason!=='busy'),hurt=healthOn()&&away.some(x=>x.reason==='injured'),mode=nothing?(ill.length?(stillIll?'ill':'back'):hurt?'hurt':away.length?'off':'none'):'week';
   const days=Array.from({length:7},(_,i)=>{const d=addDays(a,i),P=pl.filter(s=>s.date===d),R=rv.filter(r=>r.date===d),M=R.filter(wrIs),G=R.filter(r=>!wrIs(r)),miss=P.filter(s=>effStatus(s)==='missed'),todo=P.filter(s=>effStatus(s)==='planned');
     const v=ride?M.reduce((x,r)=>x+(runNums(r).sec||+r.durationSec||0),0)/60:M.reduce((x,r)=>x+(+r.distanceKm||0),0),gm=G.reduce((x,r)=>x+((+r.durationSec||0)/60||+(sessionById(r.sessionId)||{}).durationMin||0),0);
     const top=L=>L.slice().sort((x,y)=>(DOT_RANK[wrEff(y)]||0)-(DOT_RANK[wrEff(x)]||0))[0],open=top(M)||G[0],q=!open&&(top(miss.filter(wrIs))||miss[0]||top(todo.filter(wrIs))||todo[0]);
@@ -3976,12 +3976,12 @@ function weekFacts(a){
 }
 /* the words on the cover. n planned, k done: the same two numbers as the mark and the totals */
 function weekHead(o){const it=LANG==='it',R=o.ride,one=R?(it?'uscita':'ride'):(it?'corsa':'run'),many=R?(it?'uscite':'rides'):(it?'corse':'runs'),ses=k=>o.onlyMine?(k===1?one:many):(it?(k===1?'sessione':'sessioni'):(k===1?'session':'sessions'));
-  if(o.mode==='ill')return it?'Riposa e guarisci':'Rest and get well';if(o.mode==='back')return it?'Bentornato':'Welcome back';if(o.mode==='off')return it?'Settimana di pausa':'Week off';
-  if(o.mode==='none')return it?`Nessuna ${one} ${o.over?'questa settimana':'finora'}`:`No ${many} ${o.over?'this week':'yet'}`;
+  if(o.mode==='ill')return it?'Riposa e guarisci':'Rest and get well';if(o.mode==='back')return it?'Bentornato':'Welcome back';if(o.mode==='hurt')return it?'Riposa e recupera':'Rest and recover';if(o.mode==='off')return it?'Settimana di pausa':'Week off';
+  if(o.mode==='none')return it?`Nessuna ${one} ${o.over?'registrata':'finora'}`:`No ${many} ${o.over?'logged':'yet'}`;
   const k=o.k,n=o.n;
-  if(n&&o.light&&o.over&&o.credit>=.8)return it?'Settimana leggera fatta':'Easier week done';
+  if(n&&o.light&&o.over&&k===n)return it?'Settimana leggera fatta':'Easier week done';
   if(n&&k===n)return it?`${o.pl.every(wrIs)?`Tutte le ${many}`:'Tutte le sessioni'} fatte`:`Every ${o.pl.every(wrIs)?one:'session'} done`;
-  if(!k&&o.part.length)return it?`${cap1(numW(o.part.length))} fatta in parte`:`${cap1(numW(o.part.length))} partly done`;
+  if(!k&&o.part.length)return it?'Hai iniziato':'You made a start';
   if(!k)return it?`${cap1(numW(o.rv.length))} extra ${o.rv.length===1?'fatta':'fatte'}`:`${cap1(numW(o.rv.length))} extra done`;
   if(n&&k/n>=.5)return it?`${cap1(numW(k))} su ${numW(n)} fatte`:`${cap1(numW(k))} out of ${numW(n)} done`;
   return `${cap1(numW(k))} ${ses(k)} ${it?(k===1?'fatta':'fatte'):'done'}`}
@@ -3992,16 +3992,17 @@ function weekMark(o){const T=o.ride,off=o.mode!=='week'||!o.k&&!o.part.length&&!
     if(off)return `<svg viewBox="0 0 200 200" ${A}><path d="${arc(from,from+span)}" fill="none" stroke="currentColor" stroke-width="30" opacity=".2"/></svg>`;
     const gap=n>1?Math.min(7,span/n*.22):0,w=(span-gap*(n-1))/n;return `<svg viewBox="0 0 200 200" ${A}>${Array.from({length:n},(_,i)=>`<path d="${arc(from+i*(w+gap),from+i*(w+gap)+w)}" fill="none" stroke="currentColor" stroke-width="30"${i<k?'':' opacity=".25"'}/>`).join('')}</svg>`}
   if(off)return `<svg viewBox="0 0 200 200" ${A}><g fill="currentColor" opacity=".2"><rect x="0" y="100" width="100" height="100"/><rect x="50" y="0" width="100" height="100"/></g></svg>`;
-  const W=200,H=200,gap=n>1?Math.min(6,W/n*.16):0,w=(W-gap*(n-1))/n;return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" ${A}>${Array.from({length:n},(_,i)=>{const h=n===1?H:24+(H-24)*i/(n-1);return `<rect x="${(i*(w+gap)).toFixed(2)}" y="${(H-h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="currentColor"${i<k?'':' opacity=".25"'}/>`}).join('')}</svg>`}
+  /* never fatter than in a six-session week: fewer sessions take the top steps of the same staircase */
+  const W=200,H=200,m=Math.max(6,n),gap=Math.min(6,W/m*.16),w=(W-gap*(m-1))/m;return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" ${A}>${Array.from({length:n},(_,i)=>{const j=i+m-n,h=24+(H-24)*j/(m-1);return `<rect x="${(j*(w+gap)).toFixed(2)}" y="${(H-h).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="currentColor"${i<k?'':' opacity=".25"'}/>`}).join('')}</svg>`}
 const wrBig=m=>wrHM(m).replace(/ (min|h)\b/g,' <small>$1</small>');
-function weekNum(o){const nx=o.coming,so=o.over?'':' '+tr('so far this week'),plan=o.light&&o.credit>=.8&&o.over?', '+tr('as planned'):'';
+function weekNum(o){const nx=o.coming,so=o.over?'':' '+tr('so far this week'),plan=o.light&&o.k===o.n&&o.over?', '+tr('as planned'):'';
   if(o.mode==='ill'||o.mode==='back')return [String(o.illDays),tr(o.illDays===1?'day off ill':'days off ill')];
-  if(o.mode==='off')return [String(o.offDays),tr(o.offDays===1?'day off':'days off')];
+  if(o.mode==='off'||o.mode==='hurt')return [String(o.offDays),tr(o.offDays===1?'day off':'days off')];
   if(o.mode==='none')return nx?[esc(diffDays(o.t,nx.date)<7?cap1(fmtDate(nx.date,{weekday:'long'})):fmtDate(nx.date,{day:'numeric',month:'short'})),tr(wrIs(nx)?(o.ride?'Next ride':'Next run'):'Next session'),1]:['',''];
   if(o.ride?o.sec:o.km)return o.ride?[wrBig(o.sec/60),tr('ridden')+so+plan]:[`${fmtKm(r1k(o.km))} <small>km</small>`,tr('run')+so+plan];
   return o.gmin?[wrBig(o.gmin),tr('in the gym')+so]:['','']}
 /* the best thing about the week, first match wins. Nothing worth saying means no section */
-function weekBest(o){if(o.rv.length<2)return null;const day=r=>cap1(fmtDate(r.date,{weekday:'long'})),L=o.mine;
+function weekBest(o){if(o.rv.length<2||o.mine.length===1)return null;const day=r=>cap1(fmtDate(r.date,{weekday:'long'})),L=o.mine;
   if(!o.ride){const pb=pbTable(pbEfforts(),'all').find(x=>x.b.date>=o.a&&x.b.date<=o.b);if(pb)return [`${tr('New best')}: ${tr(pb.label)}`,`${fmtClock(Math.round(pb.b.sec||pb.b.t||0))} ${tr('on')} ${fmtDate(pb.b.date,{weekday:'long'})}.`]}
   for(const r of L){let R=null;try{R=repsOf(r)}catch(e){}const X=R&&R.list?R.list.filter(x=>x.pace&&x.tg):[],on=X.filter(x=>x.pace<=paceTop(x.tg)&&x.pace>=paceLow(x.tg));
     if(X.length>=3&&on.length===X.length){const q=Math.min(...X.map(x=>x.pace)),last=X[X.length-1].pace,T=String(r.title||'').split(' · ')[0],hill=/hill|climb/i.test(T);return [`${cap1(numW(X.length))} ${tr(hill?'climbs':'reps')}, ${tr('all on target')}`,`${day(r)}: ${esc(T)}. ${last===q&&X[0].pace!==q?`${tr('The last one was your quickest')}, ${fmtClock(last)}/km.`:`${tr('They averaged')} ${fmtClock(Math.round(avg(X.map(x=>x.pace))))}/km.`}`]}}
@@ -4011,12 +4012,15 @@ function weekBest(o){if(o.rv.length<2)return null;const day=r=>cap1(fmtDate(r.da
     const hd=o.full.filter(wrIs).filter(s=>wrEff(s)==='dh'),key=hd[0];if(key)return [`${esc(String(key.title).split(' · ')[0])}`,`${cap1(fmtDate(key.date,{weekday:'long'}))}. ${hd.length===1?tr(o.ride?'Your hard ride of the week.':'Your hard run of the week.'):LANG==='it'?`Una delle ${numW(hd.length)} ${o.ride?'uscite':'corse'} dure.`:`One of your ${numW(hd.length)} hard ${o.ride?'rides':'runs'}.`}`];
     if(L.length>1)return [`${txt} ${tr('on')} ${fmtDate(top.date,{weekday:'long'})}`,tr(o.ride?'Your longest ride of the week.':'Your longest run of the week.')];
     return [o.ride?txt:`${fmtKm(top.distanceKm)} <small>km</small>`,`${cap1(fmtDate(top.date,{weekday:'long'}))}. ${tr(o.ride?'Your ride of the week.':'Your run of the week.')}`]}
-  return [tr('Gym work done'),tr('It helps you stay strong and avoid injury.')]}
+  return [tr('Gym work done'),tr(o.ride?'It helps you stay strong for riding.':'It helps you stay strong for running.')]}
 const paceTop=t=>Array.isArray(t)?t[1]+3:+t+3, paceLow=t=>Array.isArray(t)?t[0]-8:+t-8;
 /* one thing only, the most important first. [heading, text, 1 when it is what to do next rather than something to work on] */
 function weekFix(o){const h=healthOn(),day=r=>cap1(fmtDate(r.date,{weekday:'long'}));
   if(o.mode==='ill')return [tr('Rest until you’re well'),`${tr('Don’t train with a temperature or a bad chest. Start again when you’ve felt normal for a day.')} ${tr('Start with an easy day.')}`,1];
-  if(o.mode==='back'||o.mode==='off')return [tr('Come back when you’re ready'),tr('Start with an easy day.'),1];
+  if(o.mode==='back')return [tr('Start with an easy day'),tr('Build back up from there.'),1];
+  /* checked against NHS advice on sports injuries and sprains: stop if it hurts, build up gradually, see a GP if it gets worse or doesn't improve */
+  if(o.mode==='hurt')return [tr('Come back when it stops hurting'),`${tr('Start with an easy day.')} ${tr('If it isn’t getting better, see a physio or GP.')}`,1];
+  if(o.mode==='off')return [tr('Come back when you’re ready'),tr('Start with an easy day.'),1];
   if(o.mode!=='week')return o.coming?[tr('Pick it up from here'),tr('Don’t try to make up what you missed.'),1]:null;
   if(h){const p=o.rv.filter(r=>r.painLvl&&r.painLvl!=='none');if(p.length)return [tr(p.some(r=>r.painLvl==='pain')?'Sort the pain first':'Look after that niggle'),tr(p.some(r=>r.painLvl==='pain')?'You logged pain this week. If it hurts to train or isn’t settling, see a physio or your GP.':'Keep the next few days easy, and stop if it gets worse.')]}
   for(const r of o.mine){const s=r.sessionId&&sessionById(r.sessionId);if(!s||wrEff(s)!=='de'&&!(s.type==='long'&&wrEff(s)==='dl'))continue;
@@ -4046,11 +4050,11 @@ function weekOverviewHTML(o0){const o=weekFacts(o0.a),N=weekNum(o),B=weekBest(o)
    ${wn.length?`<section class="wrs">${cnBlockHTML(wn,true)}</section>`:''}
    ${B?sec('Best moment',B[0],B[1]):''}
    ${o.mode==='week'||o.mode==='none'&&o.n?`<section class="wrs"><p class="mut">${tr(o.ride?'Your 7 days in hours and minutes. Tap a day to open it.':'Your 7 days in km. Tap a day to open it.')}</p>${weekChart(o)}<p class="wrt2">${weekTotal(o)}</p></section>`:''}
-   ${X?sec(X[2]?'What to do next':'One thing to work on',X[0],X[1]):''}${weekPace(o)}${['ill','back','off'].includes(o.mode)?'':weekNext(o)}</div>`}
+   ${X?sec(X[2]?'What to do next':'One thing to work on',X[0],X[1]):''}${weekPace(o)}${['ill','back','off','hurt'].includes(o.mode)?'':weekNext(o)}</div>`}
 /* the longest word always fits, whatever the phone */
 function weekFit(){const h=document.querySelector('.wrc h1');if(!h)return;h.style.removeProperty('--wf');let f=parseFloat(getComputedStyle(h).fontSize),i=0;while(h.scrollWidth>h.clientWidth+1&&f>30&&i++<60){f-=2;h.style.setProperty('--wf',f+'px')}}
 addEventListener('resize',()=>weekFit());
-function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';S.sheetCtx=a;showSheet(`<div class="bar">${shBack()}<span class="barr">${shIco('shareWeek',`data-a="${a}"`,'Share this week')}</span></div>${weekOverviewHTML({a})}`)}
+function openWeekOverview(a){a=a||(()=>{const t=today(),m=mondayOf(t);return dowIdx(t)===6&&new Date().getHours()>=17?m:addDays(m,-7)})();S.sheetKind='week';S.sheetCtx=a;showSheet(`<div class="bar">${shBack()}<span class="barr">${['ill','back','hurt'].includes(weekFacts(a).mode)?'':shIco('shareWeek',`data-a="${a}"`,'Share this week')}</span></div>${weekOverviewHTML({a})}`)}
 /* Today card: Sunday from 5 pm for the week just run, then Monday and Tuesday for last week */
 function weekOvCardHTML(){
   const t=today(), m=mondayOf(t), dw=dowIdx(t), a=dw===6&&new Date().getHours()>=17?m:dw<=1?addDays(m,-7):null; if(!a)return '';
@@ -5391,6 +5395,7 @@ function diagHTML(){
 
 
 /* ================= AI assistant ================= */
+/* nobody under 18 ever sees a way into the assistant */
 const aiOn=()=>false&&typeof SB!=='undefined'&&!!S.refs.sync&&!document.body.classList.contains('noauth');
 S.ai={msgs:(()=>{try{return JSON.parse(localStorage.getItem('tarmo-ai')||'[]')}catch(e){return []}})(),busy:false,focus:null};
 S.aiMem={notes:[],topics:[]};
@@ -5714,7 +5719,7 @@ function prefsApplyWeeks(weeks,p,from){
       else if(x.type==='strength'&&(x.durationMin||0)>p.weekdayMax+3){const r=strengthFor(p.equipment||'gym',p.weekdayMax);if(r){const t=x.title;replaceWithLib(x,r[0],r[1]);L(x,`${t} → ${x.title}`)}}}
     S0.forEach(derive);
   }
-  if(note)log.push({w:999,t:`In ${note} week${note===1?'':'s'} a hard session now sits the day before or after the long run. Ask Tarmo can move it if you’d like.`});
+  if(note)log.push({w:999,t:`In ${note} week${note===1?'':'s'} a hard session now sits the day before or after the long run.${aiOn()?' Ask Tarmo can move it if you’d like.':''}`});
   return log;
 }
 function prefsFromForm(f){
@@ -5749,7 +5754,7 @@ function openPlanPreview(kind,title,log,weeks,extra){
   showSheet(`<div class="bar"><span class="lbl">${esc(title)}</span><button class="btn sm ghost" data-act="close">Close</button></div>
    <h2>${log.length?`${log.filter(e=>e.w!==999).length} change${log.filter(e=>e.w!==999).length===1?'':'s'}`:'Nothing to change'}</h2>
    ${log.length?prevGroups(log):`<p class="small mut" style="margin:8px 0 14px">${kind==='prefs'?'Your upcoming sessions already fit. Saving keeps these preferences for future plans and for Ask Tarmo.':'No upcoming sessions match.'}</p>`}
-   <p class="small mut" style="margin-bottom:14px">Logged sessions and events stay as they are. You can undo this from Ask Tarmo or by restoring a session’s original.</p>
+   <p class="small mut" style="margin-bottom:14px">Logged sessions and events stay as they are. You can undo this ${aiOn()?'from Ask Tarmo or ':''}by restoring a session’s original.</p>
    <div class="stack"><button class="btn primary block" data-act="planPrevApply">${kind==='planupd'?tr('Update my plan'):log.length?'Apply changes':'Save'}</button><button class="btn ghost block" data-act="close">Cancel</button></div>`);
 }
 function previewPrefs(p){
@@ -6273,7 +6278,7 @@ function raceWeekHTML_P(){
       ${tacWeekRow(s,d)}
       ${mrow('rwKit','Kit list',`<div class="opts">${kit.map((k,i)=>`<label><input type="checkbox" data-kit="${i}" ${kitDone(s.id).includes(i)?'checked':''}> ${esc(k)}</label>`).join('')}</div>`,d===0,`${kitDone(s.id).length} ${tr('of')} ${kit.length} ${tr('packed')}`,'bag')}
     </div>
-    <div class="row"><button class="btn" data-act="detail" data-id="${esc(s.id)}">Pacing and splits</button><button class="btn ghost" data-act="aiChip" data-t="${esc('Help me plan my race on '+fmtDate(s.date,{weekday:'long'}))}">Ask Tarmo</button></div></div>`;
+    <div class="row"><button class="btn" data-act="detail" data-id="${esc(s.id)}">Pacing and splits</button>${aiOn()?`<button class="btn ghost" data-act="aiChip" data-t="${esc('Help me plan my race on '+fmtDate(s.date,{weekday:'long'}))}">Ask Tarmo</button>`:""}</div></div>`;
 }
 /* the coach's word the night before and on the morning: first name, the work done, then run your own race */
 function raceWordHTML(d,T){
@@ -6331,7 +6336,7 @@ function openPlanReview(){
     ${R.hurt?`<p><strong>Niggles or injury logged:</strong> ${R.hurt}. If one came back more than once, build the next plan with a conservative approach.</p>`:''}
    </div>
    <div class="section"><div class="hd"><h3>What next</h3></div><div class="stack">${next.map(([h,t])=>`<div class="pvw"><p><strong>${esc(h)}.</strong> ${esc(t)}</p></div>`).join('')}</div></div>
-   <div class="stack" style="margin-top:14px">${recFrom?`<button class="btn primary block" data-act="planReviewRecover" data-from="${recFrom}">Start a recovery plan</button>`:''}<button class="btn ${recFrom?'':'primary '}block" data-act="planReviewNext">Build the next plan</button><button class="btn block" data-act="aiChip" data-t="My plan has finished. What should I do next?">Ask Tarmo</button><button class="btn ghost block" data-act="planReviewDone">Done</button></div>`);
+   <div class="stack" style="margin-top:14px">${recFrom?`<button class="btn primary block" data-act="planReviewRecover" data-from="${recFrom}">Start a recovery plan</button>`:''}<button class="btn ${recFrom?'':'primary '}block" data-act="planReviewNext">Build the next plan</button>${aiOn()?`<button class="btn block" data-act="aiChip" data-t="My plan has finished. What should I do next?">Ask Tarmo</button>`:""}<button class="btn ghost block" data-act="planReviewDone">Done</button></div>`);
 }
 async function planReviewDone(build){
   const id=planMeta().id;
@@ -13465,7 +13470,8 @@ async function saveKg(f){const e=$('#kgErr'),v=parseFloat(String(new FormData(f)
 /* carbohydrate a day, in g for each kg of body weight. Never more than CARB_KG in the sum: our own cautious limit */
 const CLS={low:{c:[3,5],label:'Low'},moderate:{c:[5,7],label:'Moderate'},high:{c:[6,10],label:'High'},vhigh:{c:[8,12],label:'Very high'}},CARB_KG=90,CLS_O=['low','moderate','high','vhigh'];
 /* the day's level: all the training time added up, and the hard sessions added up (the whole session, with warm-up and cool-down). The higher of the two counts. The same in both apps */
-const carbLevel=(mins,hard)=>CLS_O[Math.max(mins>=240?3:mins>=90?2:mins>=60?1:0,hard>=60?2:hard>=40?1:0)];
+/* our own cautious limits (his decision, 30 Dec 2026). A day with a hard session in it goes by the whole day's minutes, gym included: 75 or more is High, less is Moderate, never Low */
+const carbLevel=(mins,hard)=>CLS_O[mins>=240?3:hard>0?(mins>=75?2:1):mins>=90?2:mins>=60?1:0];
 const isGymS=s=>['strength','plyo','mobility'].includes(s.type),fuelHard=s=>!isGymS(s)&&(s.type==='ride'?typeof tEff==='function'&&tEff(s)>=2:s.type==='quality'||s.type==='test'||!!s.finishKm);
 const PRO=[1.4,1.8];
 function targets(cls,kg){const w=kg||WKG(),cw=Math.min(CARB_KG,w);return {carb:CLS[cls].c.map(x=>Math.round(x*cw)),pro:PRO.map(x=>Math.round(x*w)),gkg:CLS[cls].c}}
@@ -13914,8 +13920,8 @@ function fdCard(d){if(!FOOD_LIVE)return '';const L=fdItems(d),s=fdSum(L),t=targe
 /* ---------- fuel page ---------- */
 /* a low day can still have a short, hard session in it */
 const fuelTip=day=>day.cls==='low'&&day.hardM?`<p class="ftip"><b>${tr('Eat some carbs before and after your hard session')}</b>${tr('Try a banana or toast and jam 30 to 60 minutes before, then a normal meal with carbs afterwards.')}</p>`:'';
-function carbHowHTML(now){const W=[50,70,90,110],R=[['low','Rest, under 60 min easy or steady, or under 40 min hard'],['moderate','60 to 89 min easy or steady, or 40 to 59 min hard'],['high','90 min or more, or 60 min or more hard'],['vhigh','4 hours or more']];
-  return `<div class="stack chow"><p>${tr('We add up all your training for the day. A hard session counts in full, with the warm-up and cool-down. Gym counts as easy or steady.')}</p>
+function carbHowHTML(now){const W=[50,70,90,110],R=[['low','Rest, or under 60 min with nothing hard'],['moderate','60 to 89 min with nothing hard, or under 75 min on a day with a hard session'],['high','90 min or more, or 75 min or more on a day with a hard session'],['vhigh','4 hours or more']];
+  return `<div class="stack chow"><p>${tr('We add up every session that day, with warm-ups, cool-downs and gym. Gym on its own doesn’t make it a hard day. These are our own cautious limits.')}</p>
    <dl>${R.map(([k,x])=>`<div${k===now?' class="on"':''}><dt>${tr(CLS[k].label)}</dt><dd>${tr(x)}</dd></div>`).join('')}</dl>
    <div class="cht"><table><caption>${tr('Carbs a day, in grams')}</caption><thead><tr><th scope="col">${tr('Weight')}</th>${CLS_O.map(k=>`<th scope="col"${k===now?' class="on"':''}>${tr(CLS[k].label)}</th>`).join('')}</tr></thead><tbody>${W.map(w=>`<tr><th scope="row">${w} kg</th>${CLS_O.map(k=>`<td${k===now?' class="on"':''}>${targets(k,w).carb.join('–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
    <p class="small mut">${tr('We don’t use more than 90 kg in the sum. That’s our own cautious limit.')}</p></div>`}
