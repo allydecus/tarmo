@@ -2663,25 +2663,52 @@ function planUpdate(){if(medStop())return null;if(PLAN_REVIEW()){const R=planRev
 /* ================= plan review (OFF: hidden from everyone until the owner says yes) =================
    Every 4 weeks, after a test or race, or after 3 missed sessions in two weeks: keep the plan, make the next 4 weeks easier, or slightly harder.
    Fixed rules only. It hands its weeks to the plan update card, which shows before and after and changes nothing until someone agrees. Tested in tests/planreview.mjs */
-const PLAN_REVIEW=()=>false;/* a trial on the owner's account in Tarmo: the server says whose account it is. Off for everyone else, and off in Tarmo */
+const PLAN_REVIEW=()=>isTarmo()&&['yes','code'].includes(S.fbAcc);/* a trial on the owner's account only: the server says whose account it is, and answers 'no' for everyone else */
 const RV_WHY=[['tired','I was too tired'],['hurt','I was ill or hurt'],['busy','I was too busy'],['other','Something else']];
 const RV={ahead:1.5,every:28,weeks:4,easier:.85,harder:.05,miss:3,lowDone:.6,okDone:.9,need:3,onTarget:.75,rpe:7.5,poor:.4,weekUp:1.12,weekKm:3,longUp:1.15,longKm:2,clear:3};
 function reviewFacts(){const m=planMeta(),t=today(),st=S.profile?.startDate||'',last=[addDays(t,-RV.every),st,m.rvAt||''].sort().pop(),h=typeof healthOn!=='function'||healthOn(),mv=x=>isTarmo()?x.type==='ride':isRun(x.type);
   const ses=allSessions().filter(x=>mv(x)&&x.type!=='rest'&&x.date>=last&&x.date<t),cr=ses.reduce((a,x)=>a+sesCredit(x,true),0),off=ses.filter(x=>x.date>=addDays(t,-14)&&!sesCredit(x,true)).length,rv=S.reviews.filter(r=>mv(r)&&r.date>=last&&r.date<=t);
   const H=rv.map(r=>{const s=r.sessionId?sessionById(r.sessionId):null;if(!s||isTarmo()?!rideFair(r,s):!paceFair(r,s))return null;const v=isTarmo()?rideOff(r,s):hardOff(r,s);return v==null?null:{v,rpe:+r.rpe||0}}).filter(Boolean),ci=S.checkins.filter(c=>c.date>=last&&c.date<=t&&c.status);
-  return {t,days:diffDays([st,m.rvAt||''].sort().pop(),t),health:h,due:ses.length,done:ses.length?cr/ses.length:0,missed:off,test:rv.some(r=>diffDays(r.date,t)<=7&&(r.type==='test'||(sessionById(r.sessionId)||{}).fitTest||(sessionById(r.sessionId)||{}).kind==='test')),hard:H,
+  const near=addDays(t,-14),now=!h?'':S.reviews.some(r=>r.date>=near&&r.date<=t&&(r.painLvl&&r.painLvl!=='none'||r.pain&&r.pain!=='none'))?'pain':(S.breaks||[]).some(b=>['ill','injured'].includes(b.reason)&&(b.to||t)>=near)?'off':'';
+  return {t,now,days:diffDays([st,m.rvAt||''].sort().pop(),t),health:h,due:ses.length,done:ses.length?cr/ses.length:0,missed:off,test:rv.some(r=>diffDays(r.date,t)<=7&&(r.type==='test'||(sessionById(r.sessionId)||{}).fitTest||(sessionById(r.sessionId)||{}).kind==='test')),hard:H,
    pain:h&&rv.some(r=>r.painLvl&&r.painLvl!=='none'||r.pain&&r.pain!=='none'),off:h&&(S.breaks||[]).some(b=>['ill','injured'].includes(b.reason)&&(b.to||t)>=addDays(t,-RV.every)),poor:h&&ci.length>=3&&ci.filter(c=>c.status!=='green').length/ci.length>=RV.poor,young:typeof ageOf==='function'&&typeof bornDate==='function'&&ageOf(bornDate())!=null&&ageOf(bornDate())<18||typeof under18==='function'&&under18(),why:m.rvWhy&&diffDays(m.rvWhy.at,t)<RV.every?m.rvWhy.v:''}}
 function reviewDecide(f){
   if(!(f.days>=RV.every||f.test||f.missed>=RV.miss)||f.due<4)return null;
   const slow=f.hard.filter(x=>x.v<=-PR.min).length,on=f.hard.filter(x=>x.v>=-1).length,n=f.hard.length,eff=f.hard.filter(x=>x.rpe).map(x=>x.rpe);
-  if(f.off)return {go:'easier',why:'You’ve been ill or injured in the last 4 weeks'};if(f.pain)return {go:'easier',why:'You’ve logged pain in the last 4 weeks'};
+  if(f.now)return {go:'pause',pain:f.now==='pain',why:f.now==='pain'?'You’ve logged pain in the last 2 weeks':'You’ve been ill or injured in the last 2 weeks'};if(f.off)return {go:'easier',why:'You’ve been ill or injured in the last 4 weeks'};if(f.pain)return {go:'easier',why:'You’ve logged pain in the last 4 weeks'};
   /* missed sessions: ask why first. Only being tired, ill or hurt makes the plan easier; being busy says nothing about whether it's too hard */
   if(f.done<RV.lowDone)return !f.why?{go:'ask',why:'You’ve missed a lot of sessions in the last 4 weeks'}:['tired','hurt'].includes(f.why)?{go:'easier',why:'You’ve missed a lot of sessions in the last 4 weeks'}:{go:'keep',why:'Your plan suits you'};if(slow>=RV.need&&slow/n>=RV.onTarget)return {go:'easier',why:'Your harder sessions have been slower than planned'};if(f.poor)return {go:'easier',why:'Your check-ins show you’ve been tired'};
   /* harder needs everything: health data on, nearly every session done, and at least three hard sessions on target that didn't feel too hard */
   if(f.health&&!f.young&&f.done>=RV.okDone&&n>=RV.need&&on/n>=RV.onTarget&&f.hard.filter(x=>x.v>=RV.ahead).length>=RV.need&&eff.length>=RV.need&&avg(eff)<=RV.rpe&&avg(f.hard.map(x=>x.v))>=RV.ahead&&median(f.hard.map(x=>x.v))>=RV.ahead)return {go:'harder',why:`You’ve done nearly every session, with ${on} of ${n} hard ones on target`};
   return {go:'keep',why:'Your plan suits you'}}
 /* the weeks as they would be. Race week, tapers, easier weeks, tests, logged sessions and anything changed by hand are never touched */
-function reviewWeeks(go){if(go==='keep')return {log:[],weeks:[]};const T=isTarmo(),mv=x=>T?x.type==='ride':isRun(x.type),amt=x=>T?+x.durationMin||0:+x.distanceKm||0,tot=W=>W.sessions.filter(x=>mv(x)&&x.type!=='rest').reduce((a,x)=>a+amt(x),0),N=planLen(),from=addDays(mondayOf(today()),7),cap=typeof ageCap==='function'?ageCap():0,mx=+planMeta().kmMax||0;
+/* how a logged hard ride compares with its plan, in % of the target power. Only when it can be judged: an FTP, power for the reps, nearly all of them matched, not cut short, no pain */
+const PR={min:2};
+function rideFair(r,s){if(!s||!tHardAny(s)||s.kind==='event'||!doneish(r.completion||'done')||r.painLvl&&r.painLvl!=='none'||r.pain&&r.pain!=='none')return false;if(+s.durationMin&&r.durationSec&&r.durationSec<s.durationMin*60*.85)return false;return rideOff(r,s)!=null}
+function rideOff(r,s){const f=+(rider()||{}).ftp||0,W=plannedWork(s);if(!f||!W.length)return null;const L=rideRepsOf(r).filter(l=>l.pi!=null&&+l.w>0&&W[l.pi]&&W[l.pi].p&&W[l.pi].p[0]>0);if(L.length<Math.max(1,Math.ceil(W.length*.75)))return null;
+  /* inside the target band is 0: ahead or behind only counts once it is outside it */
+  let a=0,t=0;for(const l of L){const [lo,hi]=W[l.pi].p.map(q=>f*q/100),v=l.w<lo?(l.w/lo-1)*100:l.w>hi?(l.w/hi-1)*100:0;a+=v*l.sec;t+=l.sec}return t?a/t:null}
+/* Tarmo's own rules for the weeks. No week loses more than a fifth. Lighter weeks, race weeks and weeks changed by hand are never touched.
+   After easier weeks the time goes up by no more than a tenth or 20 minutes, whichever is bigger, until it is back on plan. With pain or illness, hard rides become easy ones for 2 weeks */
+const RVT={drop:.8,up:1.1,upMin:20,pause:14};
+function reviewRides(go){const t=today(),N=planLen(),amt=x=>+x.durationMin||0,mv=x=>x.type==='ride',tot=W=>W.sessions.filter(mv).reduce((a,x)=>a+amt(x),0),out=[],log=[];
+  const isRace=W=>W.sessions.some(x=>x.kind==='event'||x.event?.kind==='race'),lite=W=>['deload','taper'].includes(W.load)||/deload|recovery|taper|transition|race|lighter/i.test(W.phase||''),fixed=x=>x.added||x.event||x.kind==='event'||x.test||x.kind==='test'||reviewFor(x.id),soft=x=>mv(x)&&!fixed(x)&&!tHardRide(x);
+  const all=[];for(let w=1;w<=N;w++)if(S.weeks[w])all.push(S.weeks[w]);
+  const put=(W,n)=>{const ch=n.sessions.map((x,i)=>[W.sessions[i],x]).filter(([a,b])=>amt(a)!==amt(b)||a.title!==b.title);if(!ch.length)return;ch.forEach(([,x])=>{if(x.original){delete x.original;x.original=snapshotOf(x)}});out.push(n);ch.forEach(([a,b])=>log.push({w:W.week,d:b.date,t:`${a.title}: ${fmtMin(amt(a))} ${tr('becomes')} ${a.title!==b.title?b.title+', ':''}${fmtMin(amt(b))}`}))};
+  if(go==='pause'){const end=addDays(t,RVT.pause);for(const W of all){const n=clone(W);n.sessions=n.sessions.map(x=>x.date>t&&x.date<=end&&mv(x)&&tHardAny(x)&&x.kind!=='event'&&!x.event&&!x.added&&!reviewFor(x.id)?Object.assign(enduranceRide(Math.floor((amt(x)||60)/15)*15,x.date,{long:!!x.long}),{id:x.id,week:x.week,status:x.status||'planned'}):x);put(W,n)}return {log,weeks:out}}
+  const from=addDays(mondayOf(t),7),race=all.find(W=>isRace(W)&&weekRange(W.week)[0]>=from),last=race?race.week-RV.clear:N;let ref=0,k=0,back=false;
+  for(const W of all){const now=tot(W),keep=lite(W)||isRace(W);if(weekRange(W.week)[0]<from){if(!keep)ref=now;continue}
+    if(keep)continue;if(W.sessions.some(x=>x.added||x.event||x.breakBy||x.adjustedBy||reviewFor(x.id))){ref=now;continue}
+    const n=clone(W),S0=()=>n.sessions.filter(soft).sort((a,b)=>amt(b)-amt(a)),lim=ref?Math.max(ref*RVT.up,ref+RVT.upMin):1e9,low=now*RVT.drop;
+    if(go==='easier'&&!back){
+      if(k<RV.weeks){k++;for(const x of S0()){const q=Math.max(30,Math.round(amt(x)*RV.easier/15)*15);if(q<amt(x)&&tot(n)-amt(x)+q>=low-.05)tSteadyTo(x,q)}}
+      let g=0;while(tot(n)>lim+.05&&g++<60){const x=S0().find(x=>amt(x)>30&&tot(n)-15>=low-.05);if(!x)break;tSteadyTo(x,amt(x)-15)}
+      if(k>=RV.weeks&&tot(n)>=now-.05)back=true}
+    else if(go==='harder'&&k<RV.weeks&&W.week<=last){k++;let add=Math.max(15,Math.round(now*RV.harder/15)*15);const L=S0(),pl=Math.max(0,...all.filter(z=>z.week<W.week&&z.week>=W.week-4).flatMap(z=>(out.find(o=>o.week===z.week)||z).sessions.filter(mv).map(amt)));
+      for(const x of L){if(add<15||tot(n)+15>lim)break;if(x===L[0]?amt(x)+15>Math.max(pl*RV.longUp,pl+30):amt(x)+15>amt(L[0]))continue;tSteadyTo(x,amt(x)+15);add-=15}}
+    ref=tot(n);put(W,n)}
+  return {log,weeks:out}}
+function reviewWeeks(go){if(go==='keep')return {log:[],weeks:[]};if(isTarmo())return reviewRides(go);const T=isTarmo(),mv=x=>T?x.type==='ride':isRun(x.type),amt=x=>T?+x.durationMin||0:+x.distanceKm||0,tot=W=>W.sessions.filter(x=>mv(x)&&x.type!=='rest').reduce((a,x)=>a+amt(x),0),N=planLen(),from=addDays(mondayOf(today()),7),cap=typeof ageCap==='function'?ageCap():0,mx=+planMeta().kmMax||0;
   const isRace=W=>W.sessions.some(x=>x.type==='test'&&!x.fitTest||x.kind==='event'||x.event?.kind==='race'),lite=W=>['deload','taper'].includes(W.load)||/deload|recovery|taper|transition|race/i.test(W.phase||''),fixed=x=>x.added||x.event||x.type==='test'||x.kind==='event'||x.test||x.kind==='test'||reviewFor(x.id);
   const all=[];for(let w=1;w<=N;w++)if(S.weeks[w])all.push(S.weeks[w]);const race=all.find(W=>isRace(W)&&weekRange(W.week)[0]>=from),last=race?race.week-RV.clear:N,out=[],log=[],H=[],LG=[],lgOf=W=>isRace(W)?0:Math.max(0,...W.sessions.filter(mv).map(amt));let k=0;
   const set=(x,f)=>{const a=amt(x);if(f<1&&a<=(T?30:3))return;if(T){const q=Math.max(30,Math.round(a*f/15)*15);if(q===a)return;tSteadyTo(x,q)}else{const q=Math.max(3,Math.round(a*f));if(q===a)return;if(x.finishKm)x.finishKm=Math.max(2,Math.min(q-3,x.finishKm));setEasyKm(x,q);derive(x)}},soft=x=>mv(x)&&!fixed(x)&&(T?!tHardRide(x):['easy','long','run'].includes(x.type)&&!(x.segments||[]).length);
@@ -2727,6 +2754,7 @@ function openPlanUpdate(){const U=planUpdate();if(!U)return;const C=planChanges(
    ${UI.m(tr('Rides you’ve logged and weeks you’ve changed stay as they are. You can undo this for two weeks.'))}
    </div><div class="wbfoot updfoot"><button class="btn" type="button" data-act="planUpdNo">${tr('Not now')}</button><button class="btn primary" type="button" data-act="planPrevApply">${tr('Update my plan')}</button></div>`)}
 function planUpdateHTML(){const U=planUpdate();if(!U)return '';const n=U.log.length,w=U.weeks.length,why=Object.keys(PLAN_NEWS).filter(k=>+k>(+planMeta().gen||1)).map(k=>tr(PLAN_NEWS[k])).join(' ');
+  if(U.review&&U.review.go==='pause')return UI.card(tr('Pause your hard rides'),`<p>${esc(tr(U.review.why))}. ${tr('Your hard rides become easy ones for 2 weeks. Nothing changes unless you say yes.')}</p>${U.review.pain?`<p>${tr(HURT_NEXT)}</p>`:`<p>${tr('Start again with an easy day once you feel normal.')}</p>`}<div class="row" style="gap:8px"><button class="btn" data-act="planUpdNo">${tr('Keep my plan')}</button><button class="btn primary" data-act="planUpd">${tr('See what changes')}</button></div>`);
   if(U.review)return UI.card(tr(U.review.go==='harder'?'You could do a little more':'Your next few weeks could be easier'),`<p>${esc(tr(U.review.why))}. ${tr('Nothing changes unless you say yes.')}</p><div class="row" style="gap:8px"><button class="btn" data-act="planUpdNo">${tr('Keep my plan')}</button><button class="btn primary" data-act="planUpd">${tr('See what changes')}</button></div>`);
   return UI.card(tr('An update for your plan'),`<p>${why?why+' ':''}${tr('Rides you’ve logged and weeks you’ve changed stay as they are.')}</p>${UI.row(tr('See what changes'),`${n} ${tr(n===1?'session':'sessions')}, ${w} ${tr(w===1?'week':'weeks')}`,'data-act="planUpd"')}<div class="row" style="gap:8px"><button class="btn" data-act="planUpdNo">${tr('Not now')}</button><button class="btn primary" data-act="planUpd">${tr('Update my plan')}</button></div>`)}
 /* the plan as it was before an update is kept for two weeks, on every device, so one tap puts it back */
@@ -4645,12 +4673,13 @@ const acctOn=()=>SIGNUP_LIVE&&!!(S.refs&&S.refs.account)&&!S.readonly;
 const acctReady=()=>acctOn()&&S.accLoaded&&S.profileLoaded;
 async function acctSave(ch){S.account=Object.assign({},acct(),ch,{updatedAt:new Date().toISOString()});MEMO_GEN++;await save(S.refs.account,S.account)}
 /* the date that counts. Someone who gave a date under 18 stays on it until support has checked an older one */
-function bornDate(){if(!SIGNUP_LIVE)return '';if(!acctOn())return S.profile?.person?.birthday||'';const a=acct(),b=a.birthday||S.profile?.person?.birthday||'';if(!isDate(b))return '';const y=isDate(a.young)?a.young:b;return y>b&&ageOf(y)<18?y:b}
+/* until the sign-up sheet is live, a date of birth in the profile that makes someone under 18 is used for the limits. Nobody else is affected */
+function bornDate(){if(!SIGNUP_LIVE){const b=S.profile?.person?.birthday||'';return isDate(b)&&ageOf(b)<18?b:''}if(!acctOn())return S.profile?.person?.birthday||'';const a=acct(),b=a.birthday||S.profile?.person?.birthday||'';if(!isDate(b))return '';const y=isDate(a.young)?a.young:b;return y>b&&ageOf(y)<18?y:b}
 const bornHeld=()=>acctOn()&&!!acct().birthday&&bornDate()!==acct().birthday;
 const ageLimit=age=>{const r=AGE_LIMITS[isTarmo()?'ride':'run'].find(([a])=>age<a);return r?r[1]:0};
 /* 0 is no limit. Current plans: only once a date of birth is known. New plans: the 15 to 17 limit until it is */
 const ageCap=()=>{const a=ageOf(bornDate());return a==null?0:ageLimit(a)};
-const ageCapNew=()=>{if(!acctOn())return 0;const a=ageOf(bornDate());return ageLimit(a==null?17:a)};
+const ageCapNew=()=>{if(!acctOn())return ageCap();const a=ageOf(bornDate());return ageLimit(a==null?17:a)};
 const dayLong=d=>fmtDate(d,{day:'numeric',month:'long',year:d.slice(0,4)===today().slice(0,4)?undefined:'numeric'});
 
 /* ---- plans ---- */
@@ -4661,7 +4690,7 @@ const goalFits=(g,cap)=>!cap||(goalKm({goal:g,evKm:g==='first100'?AGE_LIMITS.rid
 /* what the builder asked for, checked against the age limits. At 15 and under the plan also builds slowly */
 function ageRule(q){const c=q.cfg,cap=ageCapNew();if(!cap||!c||!c.goal)return q;const a=ageOf(bornDate()),km=goalKm(c);
   if(km>cap+.01||!isTarmo()&&['sub35','fitrace'].includes(c.goal)){q.errs.push(a==null?`${tr('Add your date of birth to build a plan longer than')} ${cap} km.`:a<15&&km<=AGE_LIMITS[isTarmo()?'ride':'run'][1][1]?`${tr('At your age, plans go up to')} ${cap} km.`:tr('That plan is for people aged 18 and over. Choose a shorter one.'));return q}
-  c.ageCap=cap;c.capOverride=false;const L=ageWeek();if(a!=null){if(a<18&&!acct().sport)q.errs.push(tr('Choose the days you do school or club sport, or None.'));else if(ageBusy().size>=AGE_TRAIN_DAYS)q.errs.push(tr('You already train 5 days a week with your other plan and your school or club sport. Change one of those first.'))}
+  c.ageCap=cap;c.capOverride=false;const L=ageWeek();if(a!=null){if(a<18&&acctOn()&&!acct().sport)q.errs.push(tr('Choose the days you do school or club sport, or None.'));else if(ageBusy().size>=AGE_TRAIN_DAYS)q.errs.push(tr('You already train 5 days a week with your other plan and your school or club sport. Change one of those first.'))}
   if(L&&!L.hard&&(TREAL.includes(c.goal)||c.goal==='ftp')){q.errs.push(tr('At 13, our plans have easy rides only. Choose a sportive or a fitness plan.'));return q}if(L&&+c.runs>L.move)c.runs=L.move;
   if(a!=null&&a<=15&&!isTarmo()&&!SIMPLE_GOALS.includes(c.goal)&&!GYM_GOALS.includes(c.goal)){c.approach='conservative';c.hardWk=1;c.runs=Math.min(c.runs,a<15?3:4);c.doubles=false}
   /* too little running for the race they chose: say so now, rather than build a plan that jumps up at the end */
