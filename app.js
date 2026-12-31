@@ -6992,7 +6992,7 @@ function changeTile(w){const cw=currentWeek(),a=weekRange(w)[0],D=['Monday','Tue
   return tile('change',w===cw?'Change this week':'Change week',`data-act="wkMenu" data-w="${w}"`,`${tr('Week')} ${w}`,'',`<span class="t7">${X.map((x,i)=>`<i><u class="${x.st}" style="${x.k?`--c:${tlCol(x.k)}`:''}">${x.st==='done'?tlCheck:''}</u>${tlDays()[i]}</i>`).join('')}</span>`,X.map((x,i)=>`${tr(D[i])}: ${x.k?tr(TLW[x.k])+', ':''}${tr(W[x.st])}`).join('. '))}
 const TL_PLAN={'5k':['5K'],'10k':['10K'],sub35:['10K'],tenmile:['10 miles'],half:['Half'],marathon:['Marathon','26.2'],ultra:['Ultra'],track:['Track'],xc:['Cross-country','XC'],trail:['Trail'],season:['Season'],rseason:['Season'],return:['Return'],c25k:['First 5K','5K'],fitness:['Fitness','Fit'],base:['Base'],winterbase:['Winter base','Base'],recovery:['Recovery','Recover'],hybrid:['Run + lift','Hybrid'],fitrace:['Fitness race','Race'],gstrength:['Strength','Gym'],gpower:['Jumps'],gmob:['Mobility','Move'],gdrills:['Drills'],gcore:['Core'],sportive:['Sportive','Event'],roadrace:['Road race','Road'],crit:['Criterium','Crit'],tt:['Time trial','TT'],hillclimb:['Hill climb','Climb'],gravel:['Gravel'],cx:['Cyclocross','CX'],audax:['Audax'],multiday:['Multi-day','Tour'],ftp:['FTP'],first100:['100 km']};
 function nextTile(){const Q=planQueue().slice().sort((a,b)=>a.startDate.localeCompare(b.startDate)),q=Q[0];
-  if(!q)return tile('next','Next plan','data-act="queueNew"',tlFit(['Choose','Pick']),'',tlFan((isTarmo()?['sportive','roadrace','crit','tt','hillclimb']:['5k','10k','half','marathon','fitness']).map(k=>[badgeSVG(k,false),k,1])),tr('Choose what comes after this plan'));
+  if(!q)return tile('next','Next plan','data-act="queueNew"',tlFit(['Choose','Pick']),'',tlFan((isTarmo()?['sportive','roadrace','crit','tt','hillclimb']:['5k','10k','half','marathon','fitness']).map(k=>[badgeSVG(k,false,{mini:1}),k,1])),tr('Choose what comes after this plan'));
   const g=badgeKind((q.cfg||{}).goal);return tile('next','Next plan','data-act="planOv"',tlFit(TL_PLAN[(q.cfg||{}).goal]||TL_PLAN[g]||['Ready']),'',`<span class="tb1" data-k="${g}">${badgeSVG(g,false)}</span>`,`${q.label||tr(BDG_NAME[g])}, ${tr('starts')} ${fmtDate(q.startDate,{day:'numeric',month:'long'})}`,{r:1})}
 /* races still to come, and the next 12 months with the most important race's letter in its month */
 function tlRaces(){const t=today(),L=rcAll().concat(rcFromPlan()).filter(e=>rcLive(e)&&e.date>=t),y=+t.slice(0,4),m0=+t.slice(5,7)-1;
@@ -7018,7 +7018,7 @@ function plansTile(){const P=hasPlan()&&planMeta().source!=='free',cw=P?currentW
   return tile('plans','My plans','data-act="profGo" data-r="settings" data-h="Your plans"',!P?tr('Add'):cw<1?tlFit(['Soon']):cw>planLen()?tlFit(['Finished','Done']):`${tr('Week')} ${cw}`,'',`<span class="tb1" data-k="${P?g:''}">${badgeSVG(g,!P)}</span>`,P?`${planMeta().label||tr(BDG_NAME[g])}`:tr('No plan yet'),{r:1,none:!P})}
 function youTiles(){stkDefs();const ids=stkOrder(),n=ids.length,own=new Set(badgesSaved().map(b=>b.kind)),bd=BDG_ORDER.slice().sort((a,b)=>(own.has(b)?1:0)-(own.has(a)?1:0)).slice(0,5),kid=under18(),lk=STK.map(x=>x[0]).filter(i=>!ids.includes(i));
   return tlGrid([tile('stickers','Stickers','data-act="stickers"',n?String(n):tlFit(['Earn']),'',tlFan(ids.slice(0,5).map(i=>[stickerSVG(i),i,1]).concat(lk.slice(0,Math.max(0,5-n)).map(i=>[stickerSVG(i,1),i,0])),` data-ids="${ids.slice(0,5).join()}"`),n?ids.slice(0,5).map(i=>tr(stkDef(i)[2])).join(', '):tr('None yet'),{none:!n}),
-   tile('badges','Badges','data-act="badges"',String(own.size),`${tr('of')} ${BDG_ORDER.length}`,tlFan(bd.map(k=>[badgeSVG(k,!own.has(k)),k,own.has(k)])),bd.map(k=>`${tr(BDG_NAME[k])}: ${tr(own.has(k)?'earned':'to earn')}`).join('. ')),
+   tile('badges','Badges','data-act="badges"',String(own.size),`${tr('of')} ${BDG_ORDER.length}`,tlFan(bd.map(k=>[badgeSVG(k,!own.has(k),Object.assign({mini:1},own.has(k)?bdgOpts(badgeCounts()[k]):{})),k,own.has(k)])),bd.map(k=>`${tr(BDG_NAME[k])}: ${tr(own.has(k)?'earned':'to earn')}`).join('. ')),
    isTarmo()?kitTile():shoeTile(),kid?mineTile():fuelTile(),plansTile(),
    tile('feedback','Send feedback','data-act="goSet" data-v="feedback" data-from="you"','','',`<span class="tbx">${FB_BOX}</span>`,'',{r:1,full:1})])}
 /* ---- Progress ---- */
@@ -10461,7 +10461,7 @@ function npTiles(gk,mini){const K=badgeKind(gk);return mini?`<div class="npbmini
 /* the goal's badge at the front, two either side behind it: earned ones in colour, the rest grey */
 function npFanHTML(K){const o=BDG_ORDER,n=o.length,i=Math.max(0,o.indexOf(K)),at=d=>o[((i+d)%n+n)%n],have=new Set(badgesSaved().map(b=>b.kind));
   const pos=[[-2,-124,84,-12,1],[-1,-68,104,-6,2],[0,0,154,0,5],[1,68,104,6,2],[2,124,84,12,1]];
-  return `<div class="npfan" aria-hidden="true">${pos.map(([d,x,sz,r,z])=>`<span${d?'':' class="on"'} style="--s:${sz}px;transform:translate(calc(-50% + ${x}px),-50%) rotate(${r}deg);z-index:${z}">${badgeSVG(at(d),false)}</span>`).join('')}</div>`}
+  return `<div class="npfan" aria-hidden="true">${pos.map(([d,x,sz,r,z])=>`<span${d?'':' class="on"'} style="--s:${sz}px;transform:translate(calc(-50% + ${x}px),-50%) rotate(${r}deg);z-index:${z}">${badgeSVG(at(d),false,{mini:d!==0})}</span>`).join('')}</div>`}
 function npLine(gk){const pr=predAt(today());if(!pr)return tr('Pick a race or a fitness goal and Tarmo builds the weeks around the running you already do.');
   const t=Math.round(riegel(pr.base,pr.d,NP_KM[gk]*1000)),ent=pr.e&&pr.e.entered;
   return `${ent?tr('The time you entered points to about'):tr('Your running points to about')} <b>${esc(fmtClock(t))}</b> ${tr('for')} ${tr(gk==='half'||gk==='marathon'?'a '+NP_NAME[gk]:NP_NAME[gk])}. ${tr('A 12-week plan builds from there.')}`}
@@ -10472,66 +10472,82 @@ function nextPlanStripHTML(){if(S.readonly||npBetween())return '';const cw=curre
   if(Q.length){const q=Q[Q.length-1],gk=badgeKind((q.cfg||{}).goal||'fitness'),nm=q.label||(q.cfg&&q.cfg.name)||BDG_NAME[gk]||tr("Next plan");
     return `<div class="npnx npnx2"><span class="npb">${badgeSVG(gk,false)}</span><span class="npt"><b>${esc(nm)}${q.weeks?` · ${q.weeks} ${tr('weeks')}`:''}</b><small>${tr('Starts')} ${esc(fmtDate(q.startDate,{weekday:'short',day:'numeric',month:'short'}))}</small></span><button class="linkbtn small" data-act="queueNew">${tr('Add another')}</button></div>`}
   const left=N-cw, o=BDG_ORDER, k0=npGoal(), i=Math.max(0,o.indexOf(k0)), ks=[o[(i+1)%o.length],k0,o[(i+2)%o.length]];
-  return `<div class="npnx"><div class="npfan2" aria-hidden="true">${ks.map((k,n)=>`<span style="--s:${n===1?92:78}px;transform:translate(calc(-50% + ${[-62,0,62][n]}px),-50%) rotate(${[-8,0,8][n]}deg);z-index:${n===1?2:1}">${badgeSVG(k,false)}</span>`).join('')}</div>
+  return `<div class="npnx"><div class="npfan2" aria-hidden="true">${ks.map((k,n)=>`<span style="--s:${n===1?92:78}px;transform:translate(calc(-50% + ${[-62,0,62][n]}px),-50%) rotate(${[-8,0,8][n]}deg);z-index:${n===1?2:1}">${badgeSVG(k,false,{mini:n!==1})}</span>`).join('')}</div>
    <p class="npk">${tr('After')} ${esc(fmtDate(end,{day:'numeric',month:'long'}))}</p><h2>${tr('Add your next plan')}</h2>
    <p class="npd">${left>0?`${tr('This plan ends in')} ${left} ${tr(left===1?'week':'weeks')}. `:''}${tr('Add the next one now and it starts the Monday after, with no gap.')}</p>
    <button class="btn primary block nppill" data-act="queueNew">${tr('Add a plan after this')}</button><button class="btn block nppill npo" data-act="buildNew">${tr('Build a new plan')}</button></div>`}
 /* ---------- plan badges: one for each plan finished with at least 3 in 4 of its key sessions done ---------- */
-const BDG_GOLD='#c9a24a',BDG_HI='#f1d98c',BDG_CRE='#f4efe3',BDG_CH='#26272b',BDG_RED='#F2A007',BDG_BLU='#4f9ff2',BDG_NAVY='#1d2b4f',BDG_GRN='#2fd47a';
 const BDG_ORDER=['c25k','5k','10k','tenmile','half','marathon','track','xc','trail','ultra','season','return','fitness','base','recovery','hybrid','fitrace','gstrength','gpower','gmob','gdrills'];
 const BDG_NAME={c25k:'First 5K','5k':'5K plan','10k':'10K plan',tenmile:'10 miles',half:'Half marathon',marathon:'Marathon',track:'Middle distance',xc:'Cross-country',trail:'Trail or fell',ultra:'Ultra',season:'Race season',return:'Back running',fitness:'General fitness',base:'Base building',recovery:'Recovery',hybrid:'Run + lift',fitrace:'Fitness race',gstrength:'Strength',gpower:'Jumps and power',gmob:'Mobility',gdrills:'Running drills'};
-const BDG={
-  '5k':{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:BDG_RED,pat:['stripe',[BDG_RED,BDG_CRE],-35,26],big:'5K',by:106,bs:56,outline:1,rib:'5K PLAN',ry:138,rw:130,sq:[84,34]},
-  '10k':{shape:'M100,14L176,40L168,120Q160,158 100,186Q40,158 32,120L24,40Z',fill:BDG_CH,pat:['split',BDG_CH,BDG_RED,BDG_CRE],big:'10K',by:86,bs:44,rib:'10K PLAN',ry:118,rw:124,rs:15,sq:[84,26]},
-  half:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:BDG_BLU,pat:['hex',BDG_BLU,BDG_NAVY],big:'21.1',by:84,bs:40,rib:'HALF MARATHON',ry:104,rw:156,rs:15,sq:[84,150]},
-  marathon:{medal:1,fill:BDG_NAVY,big:'42.2',by:112,bs:46,rib:'MARATHON',ry:142,rw:130,rcol:BDG_RED,rtc:BDG_CRE,sq:[84,56]},
-  fitness:{shape:'M30,24L170,24L170,120L100,182L30,120Z',fill:BDG_GRN,pat:['stripe',[BDG_GRN,'#1f8f55'],0,28],big:'FIT',by:92,bs:34,outline:1,rib:'GENERAL FITNESS',ry:104,rw:160,rs:14,sq:[84,36]},
-  season:{star:1,fill:BDG_HI,big:'',by:118,bs:30,btc:BDG_CH,rib:'RACE SEASON',ry:140,rw:140,rs:15,rcol:BDG_CH,rtc:BDG_HI},
-  c25k:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:BDG_CRE,pat:['stripe',[BDG_CRE,'#e6dcc6'],-35,22],big:'FIRST',by:96,bs:40,btc:BDG_RED,rib:'FIRST 5K',ry:116,rw:128,rs:16,sq:[84,40]},
-  tenmile:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:BDG_NAVY,pat:['stripe',[BDG_NAVY,'#2a3d6e'],90,24],big:'10 MI',by:92,bs:40,rib:'10 MILES',ry:112,rw:124,rs:16,sq:[84,140]},
-  track:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:'#b8452e',pat:['rings','#b8452e','#f4efe3'],big:'1500',by:94,bs:38,outline:1,rib:'MIDDLE DISTANCE',ry:112,rw:156,rs:13,sq:[84,140]},
-  xc:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#4f6b2c',pat:['stripe',['#4f6b2c','#3d5521'],45,26],big:'XC',by:98,bs:44,outline:1,rib:'CROSS-COUNTRY',ry:110,rw:150,rs:13,sq:[84,52]},
-  trail:{shape:'M30,24L170,24L170,120L100,182L30,120Z',fill:'#7a5a3a',pat:['stripe',['#7a5a3a','#5f4429'],-20,30],big:'TRAIL',by:90,bs:34,outline:1,rib:'TRAIL & FELL',ry:102,rw:150,rs:14,sq:[84,36]},
-  ultra:{medal:1,fill:BDG_CH,big:'ULTRA',by:112,bs:36,rib:'ULTRA',ry:142,rw:120,rcol:BDG_RED,rtc:BDG_CRE,sq:[84,56]},
-  return:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:BDG_GRN,pat:['stripe',[BDG_GRN,'#1f8f55'],90,30],big:'BACK',by:108,bs:40,outline:1,rib:'BACK RUNNING',ry:126,rw:140,rs:14,sq:[84,52]},
-  base:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:'#cdbb92',big:'BASE',by:108,bs:40,btc:BDG_CH,rib:'BASE BUILDING',ry:126,rw:146,rs:14,sq:[84,52]},
-  recovery:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:'#9fd3e8',big:'REST',by:96,bs:40,btc:BDG_CH,rib:'RECOVERY',ry:114,rw:124,rs:16,sq:[84,44]},
-  hybrid:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:BDG_CH,pat:['split',BDG_CH,'#5f6168',BDG_RED],big:'R+L',by:104,bs:50,rib:'RUN + LIFT',ry:138,rw:130,rs:15,sq:[84,34]},
-  fitrace:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:BDG_NAVY,pat:['hex','#ffcf1a',BDG_NAVY],big:'8×8',by:84,bs:40,btc:BDG_CH,rib:'FITNESS RACE',ry:104,rw:150,rs:14,sq:[84,150]},
-  gstrength:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:BDG_CH,pat:['rings',BDG_CH,'#3a3b40'],big:'LIFT',by:96,bs:42,rib:'STRENGTH',ry:114,rw:128,rs:16,sq:[84,44]},
-  gpower:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#ffcf1a',big:'JUMP',by:98,bs:36,btc:BDG_CH,rib:'JUMPS & POWER',ry:110,rw:150,rs:13,sq:[84,52]},
-  gmob:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:'#7a5bd6',pat:['rings','#7a5bd6','#8f74e0'],big:'FLEX',by:96,bs:40,rib:'MOBILITY',ry:114,rw:124,rs:16,sq:[84,44]},
-  gdrills:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:BDG_GRN,pat:['stripe',[BDG_GRN,BDG_CRE],0,24],big:'FORM',by:104,bs:48,outline:1,rib:'RUNNING DRILLS',ry:138,rw:144,rs:13,sq:[84,34]}};
-let BDG_N=0,BDG_EM=.62,BDG_FW=700;
-const bdgFit=(t,fs,max)=>t.length*fs*BDG_EM>max?` textLength="${max}" lengthAdjust="spacingAndGlyphs"`:'';
-function bdgRibbon(y,text,w,col,tc,fs,L){const x=100-w/2,g=L?'var(--bdgl2)':BDG_GOLD;if(L){col='var(--bdgl)';tc='var(--bdgl2)'}
-  return `<path d="M${x-14},${y+4}L${x},${y+4}L${x},${y+30}L${x-14},${y+30}L${x-6},${y+17}Z" fill="${g}"/><path d="M${x+w+14},${y+4}L${x+w},${y+4}L${x+w},${y+30}L${x+w+14},${y+30}L${x+w+6},${y+17}Z" fill="${g}"/>`+
-   `<rect x="${x}" y="${y}" width="${w}" height="30" rx="3" fill="${col}" stroke="${g}" stroke-width="3"/><text x="100" y="${y+21}" text-anchor="middle" style="font-family:var(--display);font-weight:${BDG_FW}" font-size="${fs}" fill="${tc}" letter-spacing="1"${bdgFit(text,fs,w-14)}>${esc(text)}</text>`}
-function bdgSquares(x,y,L){const c=L?['var(--bdgl2)','var(--bdgl2)','var(--bdgl2)']:[BDG_RED,'#8d8f95','#8d8f95'];return c.map((f,i)=>`<rect x="${x+i*11}" y="${y}" width="8" height="8" fill="${f}" stroke="${L?'var(--bdgl)':BDG_GOLD}" stroke-width="1"/>`).join('')}
-function bdgPattern(p,id){if(!p)return '';
-  if(p[0]==='stripe'){let s='';for(let i=0;i<40;i++)s+=`<rect x="${-200+i*p[3]}" y="-50" width="${p[3]/2}" height="400" fill="${p[1][i%p[1].length]}"/>`;return `<g clip-path="url(#${id})"><g transform="rotate(${p[2]} 100 100)">${s}</g></g>`}
-  if(p[0]==='split')return `<g clip-path="url(#${id})"><rect width="100" height="200" fill="${p[1]}"/><rect x="100" width="100" height="200" fill="${p[2]}"/><rect y="92" width="200" height="16" fill="${p[3]}" transform="rotate(-18 100 100)"/></g>`;
-  if(p[0]==='rings'){let s='';for(let r=90;r>10;r-=14)s+=`<circle cx="100" cy="100" r="${r}" fill="none" stroke="${p[2]}" stroke-width="3" opacity=".55"/>`;return `<g clip-path="url(#${id})"><rect width="200" height="200" fill="${p[1]}"/>${s}</g>`}
-  if(p[0]==='hex'){let s='';for(let i=0;i<7;i++)s+=`<rect x="${20+i*24}" y="100" width="12" height="100" fill="${p[1]}" opacity=".35"/>`;return `<g clip-path="url(#${id})"><rect width="200" height="100" fill="${p[1]}"/><rect y="100" width="200" height="100" fill="${p[2]}"/>${s}</g>`}
-  return ''}
-function badgeSVG(kind,locked,o){const B=BDG[kind]||BDG[BDG_ORDER[0]],L=!!locked,id='bdg'+(++BDG_N),o2=o||{},big=o2.big||B.big||'',rib=(o2.rib||B.rib).toUpperCase();const d=[];
-  const ink=L?'var(--bdgl2)':BDG_CRE;
-  if(B.medal){
-    if(!L)d.push(`<circle cx="100" cy="107" r="80" fill="${BDG_GOLD}" opacity=".35"/>`);
-    d.push(`<path d="M78,8L100,40L122,8" fill="none" stroke="${L?'var(--bdgl2)':BDG_RED}" stroke-width="12"/><circle cx="100" cy="104" r="78" fill="${L?'var(--bdgl)':B.fill}" stroke="${L?'var(--bdgl2)':BDG_GOLD}" stroke-width="6"/>`);
-    if(!L){d.push(`<circle cx="100" cy="104" r="64" fill="none" stroke="${BDG_GOLD}" stroke-width="2" stroke-dasharray="2 6"/>`);
-      for(const sg of [-1,1])for(let i=0;i<6;i++){const a=sg<0?150+i*14:30-i*14,r=a*Math.PI/180,x=(100+52*Math.cos(r)).toFixed(1),y=(118-52*Math.sin(r)).toFixed(1);d.push(`<ellipse cx="${x}" cy="${y}" rx="5" ry="10" fill="${BDG_GRN}" stroke="${BDG_GOLD}" stroke-width="1" transform="rotate(${90-a} ${x} ${y})"/>`)}}
-  }else{
-    let p=B.shape;if(B.star){const pts=[];for(let i=0;i<10;i++){const r=i%2?40:86,a=(-90+i*36)*Math.PI/180;pts.push(`${(100+r*Math.cos(a)).toFixed(1)},${(104+r*Math.sin(a)).toFixed(1)}`)}p='M'+pts.join('L')+'Z'}
-    if(L)d.push(`<path d="${p}" fill="var(--bdgl)" stroke="var(--bdgl2)" stroke-width="5"/>`);
-    else d.push(`<clipPath id="${id}"><path d="${p}"/></clipPath><path d="${p}" fill="${BDG_GOLD}" transform="translate(0,3)" opacity=".35"/><path d="${p}" fill="${B.fill}" stroke="${BDG_GOLD}" stroke-width="6" stroke-linejoin="round"/>${bdgPattern(B.pat,id)}<path d="${p}" fill="none" stroke="${BDG_GOLD}" stroke-width="6" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${BDG_HI}" stroke-width="1.5" opacity=".8" transform="translate(-1,-1)"/>`)}
-  const bt=B.star?(o2.year||String(today()).slice(0,4)):big, btc=L?'var(--bdgl2)':(B.btc||BDG_CRE);
-  if(bt)d.push(`<text x="100" y="${B.by}" text-anchor="middle" style="font-family:var(--display);font-weight:${BDG_FW}" font-size="${B.bs}" fill="${btc}"${B.outline&&!L?` stroke="${BDG_CH}" stroke-width="3" paint-order="stroke"`:''}${bdgFit(bt,B.bs,B.bw||110)}>${esc(bt)}</text>`);
-  d.push(bdgRibbon(B.ry,rib,B.rw,B.rcol||BDG_CRE,B.rtc||BDG_CH,B.rs||17,L));
-  if(B.sq)d.push(bdgSquares(B.sq[0],B.sq[1],L));
-  if(o2.met&&!L)d.push(`<g transform="rotate(-24 150 168)"><rect x="104" y="158" width="96" height="20" rx="2" fill="${BDG_RED}" stroke="${BDG_CRE}" stroke-width="2"/><text x="152" y="172.5" text-anchor="middle" style="font-family:var(--display);font-weight:${BDG_FW}" font-size="12" fill="#fff" letter-spacing="1.5">${esc(tr('TARGET MET'))}</text></g>`);
-  let out=d.join('');const tier=L?0:+o2.tier||1;if(tier===1)out=out.split(BDG_GOLD).join('#b07a4a').split(BDG_HI).join('#e0a878');else if(tier===2)out=out.split(BDG_GOLD).join('#aeb2b9').split(BDG_HI).join('#eef0f3');
-  return `<svg class="bdg" viewBox="0 0 200 200" aria-hidden="true" focusable="false">${out}</svg>`}
+const BDG=Object.fromEntries(BDG_ORDER.map(k=>[k,1]));
+let BDG_N=0;
+/* ---------- badge artwork: bold line graphics, all worked out here so there are no pictures to load ----------
+   The art fills a 200 by 160 box above the name. @M@ marks the part that turns bronze, silver or gold. */
+const BX={K:'#15171B',D:'#30343C',G:'#5B5F68',S:'#8A8F99',L:'#C9CCD2',W:'#F5F5F2',R:'#E10600',RD:'#A30400',RX:'#5A0300',RP:'#FF8A78',A:'#F2A007',AD:'#8A5600',AX:'#4A2F00',AP:'#F6D08A'};
+const bxN=n=>String(+(+n).toFixed(1)), bxP=(P,z)=>'M'+P.map(p=>bxN(p[0])+' '+bxN(p[1])).join('L')+(z?'Z':'');
+const bxL=(P,c,w,z,cap)=>`<path d="${typeof P==='string'?P:bxP(P,z)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"${cap?' stroke-linecap="round"':''}/>`;
+const bxF=(d,c)=>`<path d="${typeof d==='string'?d:bxP(d,1)}" fill="${c}"/>`, bxR=(x,y,w,h,c,r)=>`<rect x="${bxN(x)}" y="${bxN(y)}" width="${bxN(w)}" height="${bxN(h)}" fill="${c}"${r?` rx="${bxN(r)}"`:''}/>`, bxC=(x,y,r,c)=>`<circle cx="${bxN(x)}" cy="${bxN(y)}" r="${bxN(r)}" fill="${c}"/>`;
+const bxDot=(x,y,r)=>`M${bxN(x-r)} ${bxN(y)}a${bxN(r)} ${bxN(r)} 0 1 0 ${bxN(2*r)} 0a${bxN(r)} ${bxN(r)} 0 1 0 ${bxN(-2*r)} 0`;
+const bxI=(n,f)=>Array.from({length:n},(_,i)=>f(i)), bxJ=(n,f)=>bxI(n,f).join('');
+const bxMix=(a,b,t)=>'#'+[1,3,5].map(i=>{const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);return Math.round(x+(y-x)*t).toString(16).padStart(2,'0')}).join('').toUpperCase();
+const bxRamp=(cs,n)=>bxI(n,i=>{const q=n>1?i/(n-1)*(cs.length-1):0,j=Math.min(Math.floor(q),cs.length-2);return bxMix(cs[j],cs[j+1],q-j)});
+/* a path with rounded corners, and lines running alongside it */
+function bxRoute(p,r,z){const n=p.length,o=z?[]:[p[0]];for(let i=z?0:1;i<(z?n:n-1);i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n],un=q=>{const x=q[0]-b[0],y=q[1]-b[1],l=Math.hypot(x,y);return [x/l,y/l]},u=un(a),v=un(c),R=Array.isArray(r)?r[i]:r,an=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]))),d=R/Math.tan(an/2),bx=u[0]+v[0],by=u[1]+v[1],lb=Math.hypot(bx,by),h=R/Math.sin(an/2),C=[b[0]+bx/lb*h,b[1]+by/lb*h],
+    t0=Math.atan2(b[1]+u[1]*d-C[1],b[0]+u[0]*d-C[0]),t1=Math.atan2(b[1]+v[1]*d-C[1],b[0]+v[0]*d-C[0]),dt=((t1-t0+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,m=Math.max(4,Math.floor(Math.abs(dt)/.14));for(let k=0;k<=m;k++)o.push([C[0]+R*Math.cos(t0+dt*k/m),C[1]+R*Math.sin(t0+dt*k/m)])}
+  if(z)o.push(o[0]);else o.push(p[n-1]);return o}
+const bxOff=(P,d,z)=>P.map(([x,y],i)=>{const n=P.length,a=i?P[i-1]:z?P[n-2]:P[0],b=i<n-1?P[i+1]:z?P[1]:P[n-1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return [x-dy/l*d,y+dx/l*d]});
+const bxB=(P,cs,w,g)=>cs.map((c,i)=>bxL(bxOff(P,(i-(cs.length-1)/2)*(w+g)),c,w)).join('');
+/* [name on the badge, background, colour of the name, artwork] */
+function bxArt(kind){const T=isTarmo(),{K,D,G,S,L,W,R,RD,RX,RP,A,AD,AX,AP}=BX,M='@M@',H=T?A:R,HD=T?AD:RD,HX=T?AX:RX,HP=T?AP:RP,ON=T?K:W;
+ const nested=(cs)=>cs.map((q,i)=>{const r=168-i*18.6,a=(r,c)=>bxF(`M${bxN(100-r)} 162V160A${bxN(r)} ${bxN(r)} 0 0 1 ${bxN(100+r)} 160V162Z`,c);return a(r,q)+a(Math.max(r-13,1),K)}).join('')+bxC(100,160,19,M);
+ const X={
+ '5k':()=>['5K',R,W,bxB(bxRoute([[-40,24],[162,24],[162,138],[-40,138]],56.9),['#7A0300',RD,K,M,W],15,4.2)],
+ '10k':()=>['10K',K,W,bxB(bxRoute([[-40,58],[52,58],[150,140],[150,300]],[0,95,75,0]),bxRamp(['#4A0200',R],7).concat([RP,W,M]),6.6,3.5)],
+ tenmile:()=>['10 mi',W,K,bxJ(10,i=>{const x=-34+i*21.5,w=5+i*1.15;return bxL([[x,-14],[x+58,80],[x,174]],i===9?M:bxMix(RP,RX,i/8),w)})],
+ half:()=>{const c=bxRamp([R,RD,K],21);return ['21.1',W,K,bxJ(21,i=>{const t=i/20,y=12+t*136,e=6+t*150;return bxL(`M${bxN(124-e)} 148L124 ${bxN(y)}L${bxN(124+e)} 148`,c[i],2.1)})+bxR(119.5,0,9,148,M)+bxR(0,146,200,14,K)]},
+ marathon:()=>{const c=bxRamp([W,'#FF7A66',R,'#7A0300'],42);return ['42.2',K,W,bxJ(42,i=>{const y=8+i*3.95;return bxL(bxI(23,j=>{const x=-4+j*9.5,d=Math.exp(-(((x-132)/44)**2)-((y-84)/42)**2),e=Math.exp(-(((x-44)/38)**2)-((y-104)/40)**2);return [x,y-40*d+20*e+3*Math.sin(x/31+i*.16)]}),i===20?M:c[i],i===20?3.4:1.7)})]},
+ track:()=>{const O=q=>{const w=52+q,h=8+q;return `M${bxN(100-w+h)} ${bxN(80-h)}H${bxN(100+w-h)}A${bxN(h)} ${bxN(h)} 0 0 1 ${bxN(100+w-h)} ${bxN(80+h)}H${bxN(100-w+h)}A${bxN(h)} ${bxN(h)} 0 0 1 ${bxN(100-w+h)} ${bxN(80-h)}Z`};return ['1500',K,W,`<g transform="rotate(-24 100 80)">${[M,W,R,R,RD,RD,'#7A0300',RX].map((c,i)=>bxL(O(4+i*13.2),c,9.6)).join('')}</g>`]},
+ xc:()=>['XC',K,W,bxR(0,0,200,160,G)+bxB(bxI(35,i=>{const y=-40+i*7;return [100+46*Math.sin(y/50-.5),y]}),[K,D,'#7F848E',M,W,R,RD,'#6E0300'],9.5,1.8)],
+ trail:()=>{const c=bxRamp([W,L,S,D,K],11);return ['Trail',K,W,bxJ(11,i=>{const r=158-i*14.4,q=i/10;return bxF(bxI(48,j=>{const t=2*Math.PI*j/48,f=1+.16*Math.sin(2*t+.6+q*1.1)+.09*Math.sin(3*t+2.1-q)+.05*Math.sin(5*t+q*3);return [92+34*q+r*f*Math.cos(t),88-18*q+r*f*.86*Math.sin(t)]}),i===10?M:c[i])})]},
+ ultra:()=>{const sp=(o,w,c)=>bxL(bxI(150,i=>{const t=i*.21,r=6+t*5.4+o;return [112+r*Math.cos(t),74+r*Math.sin(t)]}),c,w);return ['Ultra',R,W,sp(0,17,K)+sp(0,4.5,W)+bxC(112,74,17,K)+bxC(112,74,11,M)]},
+ c25k:()=>['First',W,K,[[7,.62],[5,.66],[3,.74],[2,.8],[1,1]].map(([n,f],i)=>{const y=14+i*28.5,s=(200+18)/n;return bxJ(n,k=>bxR(n===1?-20:-6+k*s,y,n===1?240:s*f,20,i===4?M:bxMix(RP,RD,i/3),10))}).join('')],
+ return:()=>['Back',R,W,bxB(bxRoute([[-60,-30],[66,142],[260,-62]],[0,62,0]),['#7A0300',RD,K,M,W,W,K],11,3.6)],
+ season:()=>[null,H,ON,(T?[AX,AD,K,K,M,K,W,K,AD]:[RX,RD,K,K,M,K,W,K,RD]).map((c,i)=>bxL([[-20,66],[24,20],[62,84],[102,2],[142,76],[180,-10],[226,60]].map(p=>[p[0],p[1]-14+i*17]),c,11.5)).join('')],
+ fitness:()=>{const c=[K,H,W,G,HD],b=[H,K,HD,W,K],n=[0,2,1,3, 3,1,4,0, 1,0,2,4],r=[0,1,2,3, 2,3,0,1, 1,0,3,2],p=[1,0,4,1, 4,2,0,3, 0,3,1,2];return ['Fit',K,W,bxJ(12,i=>{const x=i%4*50,y=(i/4|0)*53.4,v=[[0,0],[1,0],[1,1],[0,1]][r[i]],q=c[n[i]],m=i===6;return `<svg x="${x}" y="${bxN(y)}" width="50.3" height="53.7" viewBox="0 0 50 50" preserveAspectRatio="none">${bxR(0,0,50,50,b[p[i]]===q?K:b[p[i]])}${i%3?bxC(v[0]*50,v[1]*50,50,m?M:q===(b[p[i]]===q?K:b[p[i]])?S:q)+(i%2?bxC(v[0]*50,v[1]*50,25,b[p[i]]===q?W:b[p[i]]):''):bxC(25,25,25,q===K&&b[p[i]]===K?H:q)+bxC(25,25,11,b[p[i]]===q?K:b[p[i]])}</svg>`})]},
+ base:()=>['Base',K,W,nested(T?[D,G,S,L,W,AP,A,AD]:[D,G,S,L,W,RP,R,RD])],
+ recovery:()=>{const id='bxr'+(++BDG_N);return ['Rest',D,W,bxJ(13,i=>bxL([[0,92+i*(4+i*.42)],[200,92+i*(4+i*.42)]],bxMix(S,T?A:R,i/12),1.2+i*.32))+`<clipPath id="${id}">${[[0,60],[64,13],[81,12],[97,10.5],[112,9],[126,7],[139,5]].map(([y,h])=>`<rect x="0" y="${y}" width="200" height="${h}"/>`).join('')}</clipPath><g clip-path="url(#${id})">${bxC(100,80,64,M)}</g>`]},
+ hybrid:()=>['R+L',K,W,bxJ(20,i=>{const x=i%5*40,y=(i/5|0)*40,v=(i%5+(i/5|0))%2;return bxR(x,y,40.2,40.2,v?RD:K)+bxJ(4,k=>{const c=i===7?M:v?W:R;return v?bxR(x+2.6+k*9.6,y,5.8,40.2,c):bxR(x,y+2.6+k*9.6,40.2,5.8,c)})})],
+ fitrace:()=>['8×8',K,W,bxJ(64,i=>{const x=i%8,y=i/8|0,d=Math.hypot(x-5,(y-3)*.9),s=Math.max(5,19.5-d*2.5);return bxR(12.5+x*25-s*.6,10+y*20-s/2,s*1.2,s,x===5&&y===3?M:(x+y)%2?R:bxMix(W,S,Math.min(1,d/7)),s*.16)})],
+ gstrength:()=>{const h=[44,72,104,138],c=[H,K,HD,K],o=[0,1,2,3];return ['Lift',G,W,bxJ(9,i=>bxR(0,4+i*18.5,200,1.4,S))+bxR(0,72,200,16,M)+o.map(i=>{const x=18+i*20.5,q=h[i],y=80-q/2;return [x,200-x-16].map(X=>bxR(X,y,16,q,c[i],5)+bxR(X+3.4,y+8,2.6,q-16,i%2?G:W,1.3)).join('')}).join('')]},
+ gpower:()=>{const hop=(x,r,n)=>bxJ(n,i=>{const q=r-i*9.4;return q<4?'':bxF(`M${bxN(x-q)} 160V${bxN(160-r*.62+q*0)}A${bxN(q)} ${bxN(q)} 0 0 1 ${bxN(x+q)} ${bxN(160-r*.62)}V160Z`,i===0&&r>60?M:i%2?H:i%4?HD:K)});return ['Jump',H,ON,hop(8,26,4)+hop(60,38,5)+hop(146,74,8)]},
+ gmob:()=>{const n=25;return ['Flex',W,K,bxJ(n,i=>{const t=i/(n-1);return bxL([[-6,6+t*148],[206,154-t*148]],i===12?M:bxMix(i<12?H:K,i<12?HX:S,Math.abs(t-.5)*2),i===12?6:2.6)})+[0,1].map(s=>bxL([[-6+s*0,0],[-6,0]],W,.1)).join('')]},
+ gdrills:()=>['Form',R,W,bxJ(4,r=>bxJ(10,i=>{const x=-26+i*24,y=r*40,s=r%2?-1:1,a=x+(s>0?18:0),b=x+(s>0?0:18);return bxF([[a,y+3],[a+12,y+3],[b+12,y+37],[b,y+37]],r===1?M:r===0?W:r===2?K:RX)}))],
+ tt:()=>['TT',K,W,bxJ(15,i=>{const q=1-(1-i/15)**1.55;return bxC(40+104*q,104-36*q,12+236*(1-q),[A,K,AD,K][i%4])})+bxC(144,68,12.5,M)],
+ sportive:()=>['Long',A,K,[[30,15,.4,A,K],[68,18,2.6,'#C27B00',K],[108,20,4.5,K,A]].map(([y0,am,ph,bg,ln],a)=>{const P=bxI(26,i=>{const x=-6+i*8.6;return [x,y0+am*Math.sin(x/36+ph)+am*.35*Math.sin(x/17+ph*2)]});return bxF(bxP(P)+'V170H-6Z',bg)+bxJ(a<2?9:8,i=>bxL(P.map(p=>[p[0],p[1]+3+i*7.4]),a===1&&!i?M:ln,bxN(Math.max(1,5.2-i*.42))))}).join('')],
+ hillclimb:()=>{const ys=[146,100,54,8,-38,-84],P=[[-40,146]];for(let i=0;i<5;i++){const s=i%2?-1:1,x=s>0?162:38;for(let t=0;t<15;t++)P.push([x+s*23*Math.sin(t*Math.PI/14),(ys[i]+ys[i+1])/2+23*Math.cos(t*Math.PI/14)])}return ['Climb',A,K,bxB(P,[K,M,AD,K],7,3.6)]},
+ roadrace:()=>['Road',K,W,bxR(0,0,200,160,AD)+`<g transform="rotate(-32 100 80)">${bxJ(63,i=>{const c=i%7,r=i/7|0,x=-52+c*46+(r%2)*23,y=-62+r*32;return i===31?bxR(x,y,37,21,M,10.5):bxR(x,y,37,21,[A,K,W,A,K,AP,K][(c*2+r*3)%7],10.5)})}</g>`],
+ crit:()=>{const P=bxRoute([[58,98],[88,58],[142,68],[130,98]],[7,9,6,9],1);return ['Crit',W,K,bxF(P,A)+[K,M,A,K,K,A,K,K].map((c,i)=>bxL(bxOff(P,-(7+i*13.2),1),c,9.4,1)).join('')]},
+ gravel:()=>{const o={a:'',b:'',m:''},g=11.2;for(let r=0;r<18;r++)for(let q=0;q<19;q++){const x=q*g+(r%2)*g/2-1,y=r*g*.866+2,u=.5+.5*Math.sin((x*.9+y*1.25)/34+1.1*Math.sin(y/46));o[(x-136)**2+(y-64)**2<1089?'m':u>.5?'a':'b']+=bxDot(x,y,.7+4.9*u)}return ['Gravel',AP,K,bxF(o.b,'#C27B00')+bxF(o.a,K)+bxF(o.m,M)]},
+ cx:()=>{const P=[[-60,196]];for(let i=0;i<9;i++){const x=-60+i*38,y=196-i*30;P.push([x+38,y],[x+38,y-30])}return ['CX',W,K,[AX,AD,K,A,K,M,K,A,K,AD,AX].map((c,i)=>bxL(P.map(p=>[p[0]+(i-5)*8.6,p[1]+(i-5)*10.9]),c,8.4)).join('').replace(/stroke-linejoin="round"/g,'stroke-linejoin="miter"')]},
+ audax:()=>{const id='bxa'+(++BDG_N),ring=(a,b)=>bxR(0,0,200,160,a)+bxJ(9,i=>bxC(100,80,122-i*13,i%2?a:b));return ['200+',K,W,ring(A,K)+`<clipPath id="${id}"><rect x="100" y="0" width="100" height="160"/></clipPath><g clip-path="url(#${id})">${ring(K,A)}</g>`+bxC(100,80,15,M)]},
+ multiday:()=>['Days',K,W,[[A,[8,18,6,20,10,22,8]],[K,[14,6,22,10,24,8,14]],[AP,[6,20,12,24,8,18,10]],[M,[10,24,8,20,26,8,20]],[AD,[20,8,18,6,14,24,10]]].map(([c,h],i)=>bxF('M-2 170V'+(26+i*30-h[0])+h.map((q,j)=>`L${bxN(j*34)} ${26+i*30-q}`).join('')+'V170Z',c)+(c===K?'':bxL(h.map((q,j)=>[j*34,34+i*30-q]),K,1.6))).join('')],
+ ftp:()=>['FTP',K,W,bxJ(13,i=>{const k=300+i*i*95+i*260;return bxL(bxI(30,j=>{const x=-6+j*7.4;return [x,150-i*1.5-k/(x+26+i*2)]}),i===8?M:bxMix(AX,i>8?W:A,Math.min(1,i/9)),i===8?6:3.2)})],
+ first100:()=>['100',K,W,bxJ(100,i=>{const x=i%10,y=i/10|0,s=2.4+i*.052;return i===99?bxC(179,149,9.6,M):bxC(17+x*18,8+y*15.7,s,A)})],
+ gcore:()=>['Core',K,W,bxJ(11,i=>{const s=250*.8**i;return `<rect x="${bxN(-s/2)}" y="${bxN(-s/2)}" width="${bxN(s)}" height="${bxN(s)}" rx="${bxN(s*.13)}" fill="${i===10?M:[A,K,AD,K,W,K][i%6]}" transform="translate(100 80) rotate(${i*9})"/>`})]};
+ X.rseason=X.season;X.winterbase=X.base;return (X[kind]||X.fitness)()}
+const BX_MET={1:['#E3A477','#A8663A','#6E3F20'],2:['#F4F6F9','#AEB4BE','#717783'],3:['#FFE9A6','#D8A93F','#8F6712']}, BX_AW={'.':.278,K:.722,T:.611,r:.389,i:.278,l:.278,X:.667,C:.722,L:.611,m:.889,t:.333,G:.778,B:.722,R:.722,F:.611,P:.667,D:.722,U:.722,J:.556,' ':.278,'+':.584,'×':.584,f:.333,c:.556,k:.556,x:.556,y:.556,s:.556,u:.611,p:.611,n:.611,o:.611,b:.611,g:.611,d:.611};
+const BX_CACHE={};
+/* greys for a badge still to earn: eight steps from dark to light, set for each theme in the page */
+const bxGrey=s=>s.replace(/#[0-9A-F]{6}\b/g,h=>{const v=i=>parseInt(h.slice(i,i+2),16)/255,l=.35*v(1)+.5*v(3)+.15*v(5);return `var(--bq${Math.min(7,Math.floor(l*8))})`});
+function badgeSVG(kind,locked,o){const L=!!locked,q=o||{},id='bdg'+(++BDG_N),k=BDG[kind]?kind:BDG_ORDER[0],B=BX_CACHE[k]||(BX_CACHE[k]=bxArt(k)),m=BX_MET[+q.tier||1],mini=!!q.mini,z0=62,
+    word=B[0]==null?(q.year||String(today()).slice(0,4)):B[0],w=[...word].reduce((a,c)=>a+(BX_AW[c]||.556)-.05,0)*z0,z=w>162?z0*162/w:z0;
+  /* a badge drawn twice needs its own clip names */
+  let art=B[3].replace(/bx([ra])\d+/g,(x,c)=>`bx${c}${id}`),bg=B[1],ink=B[2];
+  if(L){art=bxGrey(art.split('@M@').join('#B0B0B0'));bg=bxGrey(bg);ink='var(--bqi)'}else art=art.split('@M@').join(`url(#${id}m)`);
+  const defs=(L?'':`<linearGradient id="${id}e" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m[0]}"/><stop offset=".45" stop-color="${m[1]}"/><stop offset=".7" stop-color="${m[0]}"/><stop offset="1" stop-color="${m[2]}"/></linearGradient><linearGradient id="${id}m" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200"><stop offset="0" stop-color="${m[0]}"/><stop offset=".3" stop-color="${m[1]}"/><stop offset=".5" stop-color="${m[0]}"/><stop offset=".75" stop-color="${m[1]}"/><stop offset="1" stop-color="${m[0]}"/></linearGradient>`),
+    edge=L?'var(--bqe)':`url(#${id}e)`;
+  if(mini)return `<svg class="bdg mini" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs>${defs}<clipPath id="${id}"><rect x="7" y="7" width="186" height="186" rx="42"/></clipPath></defs><rect width="200" height="200" rx="48" fill="${edge}"/><g clip-path="url(#${id})"><rect width="200" height="200" fill="${bg}"/><g transform="translate(-25) scale(1.25)">${art}</g></g></svg>`;
+  return `<svg class="bdg" data-notr viewBox="0 0 200 240" aria-hidden="true" focusable="false"><defs>${defs}<clipPath id="${id}"><rect x="5" y="5" width="190" height="230" rx="33"/></clipPath><clipPath id="${id}t"><rect width="200" height="160"/></clipPath></defs><rect width="200" height="240" rx="38" fill="${edge}"/><g clip-path="url(#${id})"><rect width="200" height="240" fill="${bg}"/><g clip-path="url(#${id}t)">${art}</g>${L?'<rect y="160" width="200" height="80" fill="var(--bqn)"/>':''}<text x="${bxN(18-z*.03)}" y="217" style="font-family:var(--display);font-weight:700;letter-spacing:${bxN(-z*.05)}px" font-size="${bxN(z)}" fill="${ink}">${esc(word)}</text></g>${q.met&&!L?`<circle cx="167" cy="33" r="27" fill="${BX.K}"/><circle cx="167" cy="33" r="21" fill="#2FD47A"/><path d="M157 34l7 7 13-14" fill="none" stroke="#0C2015" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`:''}</svg>`}
 /* the rim: bronze the first time, silver after three, gold after five */
 const bdgTier=n=>n>=5?3:n>=3?2:1;
 function badgeKind(g){g=String(g||'').toLowerCase();if(g==='sub35')return '10k';return BDG[g]?g:'fitness'}
@@ -10576,7 +10592,7 @@ function badgeShelfHTML(){if(S.readonly)return '';const c=badgeCounts(),got=BDG_
    <span class="bdgrow">${show.map(k=>`<span>${badgeSVG(k,false,bdgOpts(c[k]))}${c[k].length>1?`<i>×${c[k].length}</i>`:''}</span>`).join('')}${next.map(k=>`<span>${badgeSVG(k,true)}</span>`).join('')}</span></button>`}
 function openBadges(){const c=badgeCounts(),n=BDG_ORDER.filter(k=>c[k]).length;S.sheetKind='badges';
   showSheet(`<div class="bar"><span class="lbl">${tr('You')}</span><button class="btn sm ghost" data-act="close">${tr('Close')}</button></div>
-   <h2>${tr('Your badges')}</h2><p class="mut" style="margin:6px 0 14px">${n} ${tr('of')} ${BDG_ORDER.length} ${tr('earned')}. ${tr('Badges are for finishing plans: do at least 3 in 4 of the most important sessions.')} ${tr(isTarmo()?'Single rides earn stickers instead, which are on You.':'Single runs earn stickers instead, which are on You.')} ${tr('The rim turns silver after three and gold after five. Hit your race target for a ribbon.')}</p>
+   <h2>${tr('Your badges')}</h2><p class="mut" style="margin:6px 0 14px">${n} ${tr('of')} ${BDG_ORDER.length} ${tr('earned')}. ${tr('Badges are for finishing plans: do at least 3 in 4 of the most important sessions.')} ${tr(isTarmo()?'Single rides earn stickers instead, which are on You.':'Single runs earn stickers instead, which are on You.')} ${tr('The rim turns silver after three and gold after five. Hit your race target for a green tick.')}</p>
    <div class="bdggrid">${BDG_ORDER.map(k=>{const L=c[k],b=L&&L[L.length-1];
      return `<${b?`button type="button" data-act="badgeOne" data-id="${esc(b.id)}"`:'div'} class="bdgcell">${badgeSVG(k,!b,b?bdgOpts(L):null)}<b>${tr(BDG_NAME[k])}${L&&L.length>1?` ×${L.length}`:''}</b><small>${b?`${tr('Earned')} ${esc(fmtDate(b.at,{month:'short',year:'numeric'}))}`:tr('To earn')}</small></${b?'button':'div'}>`}).join('')}</div>`)}
 /* ---------- stickers: small, collectable, earned for the odd and stubborn things a runner does ---------- */
@@ -17614,35 +17630,10 @@ npGoal=function(){const g=String(planMeta().goal||'').toLowerCase();if(NP_T[g])r
 npLine=function(){return tr('Pick an event or a fitness goal and Tarmo builds the weeks around the riding you already do.')}
 
 /* ---------- plan badges: Tarmo's own set, one for each cycling goal ---------- */
-BDG_EM=.62;BDG_FW=700;
-{const AMB='#F2A007',CH=BDG_CH,CRE=BDG_CRE,BLU=BDG_BLU,NAVY=BDG_NAVY,GRN=BDG_GRN;
- BDG_ORDER.splice(0,BDG_ORDER.length,'tt','sportive','hillclimb','roadrace','crit','gravel','cx','audax','multiday','rseason','ftp','fitness','first100','winterbase','recovery','gstrength','gpower','gmob','gcore');
+{ BDG_ORDER.splice(0,BDG_ORDER.length,'tt','sportive','hillclimb','roadrace','crit','gravel','cx','audax','multiday','rseason','ftp','fitness','first100','winterbase','recovery','gstrength','gpower','gmob','gcore');
  Object.keys(BDG).forEach(k=>delete BDG[k]);Object.keys(BDG_NAME).forEach(k=>delete BDG_NAME[k]);
  Object.assign(BDG_NAME,{tt:'Time trial',sportive:'Sportive',hillclimb:'Hill climb',roadrace:'Road race',crit:'Criterium',ftp:'Raise my FTP',fitness:'General fitness',rseason:'Race season',gravel:'Gravel',cx:'Cyclocross',audax:'Audax',multiday:'Multi-day',first100:'First 100 km',winterbase:'Winter base',recovery:'Recovery',gstrength:'Strength',gpower:'Power and jumps',gmob:'Mobility',gcore:'Core and stability'});
- Object.assign(BDG,{
-  tt:{shape:'M100,14L176,40L168,120Q160,158 100,186Q40,158 32,120L24,40Z',fill:CH,pat:['split',CH,AMB,CRE],big:'TT',by:88,bs:46,rib:'TIME TRIAL',ry:118,rw:130,rs:15,sq:[86,26]},
-  sportive:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:BLU,pat:['hex',BLU,NAVY],big:'LONG',by:84,bs:36,rib:'SPORTIVE',ry:104,rw:130,rs:16,sq:[86,150]},
-  hillclimb:{shape:'M100,14L184,172L16,172Z',fill:GRN,pat:['stripe',[GRN,'#1f8f55'],0,28],big:'HILL',by:128,bs:26,outline:1,bw:70,rib:'HILL CLIMB',ry:140,rw:130,rs:15,sq:[86,70]},
-  roadrace:{medal:1,fill:NAVY,big:'RACE',by:112,bs:36,rib:'ROAD RACE',ry:142,rw:130,rcol:AMB,rtc:CH,sq:[86,56]},
-  crit:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:CH,pat:['check',CH,CRE],big:'CRIT',by:104,bs:40,outline:1,rib:'CRITERIUM',ry:138,rw:130,rs:15,sq:[86,34]},
-  ftp:{shape:'M44,20L156,20Q170,20 170,34L170,146Q170,160 156,160L44,160Q30,160 30,146L30,34Q30,20 44,20Z',fill:CH,pat:['stripe',[CH,AMB],-35,30],big:'FTP',by:104,bs:44,outline:1,rib:'RAISE FTP',ry:138,rw:124,rs:15,sq:[86,32]},
-  fitness:{shape:'M30,24L170,24L170,120L100,182L30,120Z',fill:GRN,pat:['stripe',[GRN,'#1f8f55'],0,28],big:'FIT',by:92,bs:36,outline:1,rib:'GENERAL FITNESS',ry:104,rw:160,rs:14,sq:[86,36]},
-  gravel:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:'#8a6a44',pat:['stripe',['#8a6a44','#735634'],30,24],big:'DIRT',by:96,bs:40,outline:1,rib:'GRAVEL',ry:114,rw:120,rs:16},
-  cx:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#5b6b3a',pat:['stripe',['#5b6b3a','#4a5830'],45,22],big:'CX',by:98,bs:46,outline:1,rib:'CYCLOCROSS',ry:110,rw:140,rs:14},
-  audax:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:NAVY,pat:['rings',NAVY,'#2a3d6e'],big:'200+',by:96,bs:40,rib:'AUDAX',ry:114,rw:110,rs:16},
-  multiday:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:'#b8452e',pat:['stripe',['#b8452e','#9c3a26'],90,26],big:'DAYS',by:108,bs:40,outline:1,rib:'MULTI-DAY',ry:126,rw:130,rs:15},
-  first100:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:CRE,pat:['stripe',[CRE,'#e6dcc6'],-35,22],big:'100',by:98,bs:46,btc:AMB,rib:'FIRST 100 KM',ry:116,rw:140,rs:14},
-  winterbase:{shape:'M100,12L176,56L176,144L100,188L24,144L24,56Z',fill:'#9fd3e8',big:'BASE',by:84,bs:40,btc:CH,rib:'WINTER BASE',ry:104,rw:140,rs:15},
-  recovery:{shape:'M28,184V96A72,72 0 0,1 172,96V184Z',fill:'#cdbb92',big:'REST',by:108,bs:40,btc:CH,rib:'RECOVERY',ry:126,rw:124,rs:15},
-  gstrength:{shape:'M132.9,20.5L179.5,67.1L179.5,132.9L132.9,179.5L67.1,179.5L20.5,132.9L20.5,67.1L67.1,20.5Z',fill:CH,pat:['rings',CH,'#3a3b40'],big:'LIFT',by:96,bs:40,rib:'STRENGTH',ry:114,rw:124,rs:16},
-  gpower:{shape:'M100,8L192,100L100,192L8,100Z',fill:'#ffcf1a',big:'JUMP',by:98,bs:36,btc:CH,rib:'POWER',ry:110,rw:110,rs:15},
-  gmob:{shape:'M100,18A82,82 0 1,1 99.9,18Z',fill:'#7a5bd6',pat:['rings','#7a5bd6','#8f74e0'],big:'FLEX',by:96,bs:40,rib:'MOBILITY',ry:114,rw:124,rs:16},
-  gcore:{shape:'M40,30Q40,20 50,20L150,20Q160,20 160,30L160,150Q160,160 150,160L50,160Q40,160 40,150Z',fill:GRN,pat:['stripe',[GRN,'#1f8f55'],0,24],big:'CORE',by:104,bs:46,outline:1,rib:'STABILITY',ry:138,rw:130,rs:15},
-  rseason:{star:1,fill:BDG_HI,by:118,bs:26,btc:CH,bw:56,rib:'RACE SEASON',ry:140,rw:140,rs:15,rcol:CH,rtc:BDG_HI}});
- const bp0=bdgPattern;
- bdgPattern=function(p,id){if(p&&p[0]==='check'){let s='';for(let y=0;y<10;y++)for(let x=0;x<10;x++)if((x+y)%2)s+=`<rect x="${x*20}" y="${y*20}" width="20" height="20" fill="${p[2]}"/>`;return `<g clip-path="url(#${id})"><rect width="200" height="200" fill="${p[1]}"/><g opacity=".9">${s}</g></g>`}return bp0(p,id)};
- /* Passo's three squares are its mark, so Tarmo's badges leave them off */
- bdgSquares=function(){return ''};
+ BDG_ORDER.forEach(k=>BDG[k]=1);
  document.head.insertAdjacentHTML('beforeend','<style>.bdgrow{grid-template-columns:repeat(4,1fr);gap:4px 6px}</style>')}
 badgeKind=function(g){g=String(g||'').toLowerCase();if(g==='gdrills')return 'gstrength';return BDG[g]?g:'fitness'};
 badgeRib=function(){return ''};
