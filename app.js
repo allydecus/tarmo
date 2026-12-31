@@ -6384,7 +6384,7 @@ function hrRangeFor(s){
 /* ================= race week ================= */
 function raceSoon(days){
   const t=today(), lim=addDays(t,days);
-  const s=allSessions().find(x=>(x.type==='test'||x.event?.kind==='race')&&x.date>=t&&x.date<=lim&&!reviewFor(x.id));
+  const s=allSessions().find(x=>(x.type==='test'||x.event?.kind==='race'||isTarmo()&&x.kind==='event')&&x.date>=t&&x.date<=lim&&!reviewFor(x.id));
   return s||null;
 }
 /* one source for race-day carbohydrate (Thomas et al. 2016; Jeukendrup 2014), used by race week and the Fuel page */
@@ -6893,7 +6893,7 @@ const ltEnd=()=>addDays(S.profile.startDate,planLen()*7-1);
 const raceS=()=>allSessions().filter(x=>x.date>=today()&&(x.event?.kind==='race'||x.kind==='event')&&!x.noDate&&!x.ownDate&&!/^(your|il tuo|la tua) /i.test(x.title||'')).pop();
 /* ---------- one slim row of news on Today: the first that applies ----------
    Each one opens the page it's about, or the card with its choices (the "news" panel). */
-const NEWS={coach:()=>coachChangesHTML(),done:()=>homeHead(),race:()=>raceWeekHTML(),watch:()=>watchReadyHTML(),best:()=>breakthroughHTML(),ask:()=>reviewAskHTML(),rem:()=>remBannerHTML(),pace:()=>paceTodayHTML(),undo:()=>planUndoHTML()};
+const NEWS={coach:()=>coachChangesHTML(),done:()=>homeHead(),race:()=>raceWeekHTML(),watch:()=>watchReadyHTML(),best:()=>breakthroughHTML(),ask:()=>reviewAskHTML(),rem:()=>remBannerHTML(),pace:()=>paceTodayHTML(),undo:()=>planUndoHTML(),rcask:()=>raceAskHTML()};
 /* a row that has been opened is not news any more: the next one takes its place. Kept on this phone */
 const newsSeen=()=>{try{return JSON.parse(localStorage.getItem('tarmo-newsseen')||'[]')}catch(e){return []}};
 function newsOpened(k){if(!k)return;const L=newsSeen();if(!L.includes(k))L.push(k);try{localStorage.setItem('tarmo-newsseen',JSON.stringify(L.slice(-60)))}catch(e){}(S.newsS||(S.newsS=[])).push(k)}
@@ -6904,6 +6904,7 @@ const weekNm=a=>`${tr('Your week')}: ${wkDates([a,addDays(a,6)])}`;
 function newsList(){const t=today(),off=onBreakNow(),N=[],add=(id,l,act)=>N.push([id,l,act]),own=(k,id,l)=>add(k+':'+id,l,`data-act="newsOpen" data-k="${k}"`);
   const u=(S.cnotes||[]).filter(n=>!n.read_at);if(u.length)add('note:'+u[0].id,u.length===1?tr('New note from your coach'):`${u.length} ${tr('new notes from your coach')}`,`data-act="cnOpen" data-id="${esc(u[0].id)}"`);
   if(NEWS.coach())own('coach',allSessions().filter(x=>x.coachEdit).map(x=>x.coachEdit.at).sort().pop(),tr('Your coach changed your plan'));
+  {const q=raceAsks()[0];if(q)own('rcask',q.id+t,`${tr(isTarmo()?'Which ride was your race?':'Which run was your race?')} ${ltName(q)}`)}
   if(NEWS.race()){const s=raceSoon(7),k=diffDays(t,s.date);own('race',s.id+(k<2?k:'w'),tr(k===0?'Race day: food, timings and kit':k===1?'Race tomorrow: food, timings and kit':'Race week: food, timings and kit'))}
   const w=watchReady(t);if(w&&w.status!=='green')own('watch',t,tr(w.status==='watch'?'Your watch: one reading is off your normal':'Your watch: an easier day may suit you'));
   const a=newsWeek();if(a)add('week:'+a,weekNm(a),`data-act="weekOv" data-m="${a}"`);
@@ -9830,18 +9831,43 @@ const reviewFor=id=>S.reviews.find(r=>r.sessionId===id);
 /* which planned run each imported activity belongs to. Pairs by best fit on distance (or time if no distance is planned),
    so a shakeout isn't scored as the main session and two-run days pair up the right way round.
    An activity far off every planned run (under 35% or over 2.5×) stays a run of its own. */
-const linkable=x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&!reviewFor(x.id);
+const linkable=x=>(isRun(x.type)||isTarmo()&&x.type==='ride')&&!reviewFor(x.id);
 function fitCost(s,km,dur){const pk=+s.distanceKm||0,pm=+s.durationMin||0;let r=null;if(pk&&km)r=km/pk;else if(pm&&dur)r=dur/60/pm;if(r==null)return 1;if(!(r>=0.35&&r<=2.5))return Infinity;return Math.abs(Math.log(r))}
+/* a race is matched more carefully than training, because a warm-up is often recorded on its own that day */
+const mRace=x=>x.kind==='event'||x.event?.kind==='race'||x.type==='test'&&!x.fitTest;
+const mWarm=t=>/warm|cool|\bspin\b|recovery|commut|shake.?out|recce|\beasy\b|riscald|defatic|scarico/i.test(String(t||''));
+const mWords=t=>String(t||'').toLowerCase().split(/[^a-zà-ú0-9]+/).filter(w=>w.length>3&&!/^(race|ride|road|circuit|morning|afternoon|evening|night|lunch|with|from|your|indoor|outdoor|virtual|running|cycling|zwift|activity|time|trial|hill|climb|monday|tuesday|wednesday|thursday|friday|saturday|sunday|half|marathon|miles?)$/.test(w));
+/* how well an activity fits a race: null = not it, sure = clearly it, otherwise it could be */
+function raceFit(s,o){const t=o.title||'';if(mWarm(t))return null;const km=+o.km||0,min=(+o.dur||0)/60,pk=+s.raceKm||+s.distanceKm||0,pm=+s.durationMin||0,W=mWords(s.title),nm=W.length>0&&W.some(w=>mWords(t).includes(w)),T=isTarmo();
+  if(pk&&km){const r=km/pk;if(r<.5||r>2.2)return null;const lo=T?.88:.93,hi=T?1.2:1.12;return {c:Math.abs(Math.log(r)),sure:r>=lo&&r<=hi||nm&&r>=.8}}
+  if(T&&pm&&min){const r=min/pm;if(r<.4||r>2.5)return null;return {c:Math.abs(Math.log(r)),sure:r>=.75&&r<=1.35||nm&&r>=.6}}
+  return min&&min<8?null:{c:nm?0:1,sure:nm}}
 function pairRuns(acts){const out=new Map(),byDay={};acts.forEach(a=>{if(a&&a.date)(byDay[a.date]=byDay[a.date]||[]).push(a)});
-  for(const d in byDay){const ss=sessionsOn(d).filter(linkable),pairs=[];byDay[d].forEach(a=>ss.forEach(x=>{const c=fitCost(x,a.km,a.dur);if(c<Infinity)pairs.push([c,a,x])}));
-    pairs.sort((p,q)=>p[0]-q[0]);const ua=new Set(),us=new Set();for(const [,a,x] of pairs){if(ua.has(a)||us.has(x))continue;out.set(a,x);ua.add(a);us.add(x)}}
+  for(const d in byDay){const all=sessionsOn(d).filter(linkable),RC=all.filter(mRace),ss=all.filter(x=>!mRace(x)),A=byDay[d],ua=new Set(),us=new Set(),P=[];
+    RC.forEach(s=>A.forEach(a=>{const f=raceFit(s,a);if(f)P.push({s,a,c:f.c,sure:f.sure})}));
+    /* two activities that fit one race about as well: nobody can tell, so it's left for the runner or rider to say */
+    const doubt=s=>{const L=P.filter(p=>p.s===s&&p.sure).sort((p,q)=>p.c-q.c),same=RC.filter(x=>P.some(p=>p.s===x&&p.sure&&L.some(l=>l.a===p.a))).length;return L.length>same&&L[1]&&L[1].c-L[0].c<.08};
+    P.filter(p=>p.sure).sort((p,q)=>p.c-q.c||String(p.a.start||'').localeCompare(String(q.a.start||''))).forEach(p=>{if(ua.has(p.a)||us.has(p.s)||doubt(p.s))return;out.set(p.a,p.s);ua.add(p.a);us.add(p.s)});
+    /* what could still be a race isn't counted as another session that day */
+    P.forEach(p=>{if(!us.has(p.s)&&!p.s.raceNo)ua.add(p.a)});
+    const pairs=[];A.forEach(a=>{if(!ua.has(a))ss.forEach(x=>{const c=fitCost(x,a.km,a.dur);if(c<Infinity)pairs.push([c,a,x])})});
+    pairs.sort((p,q)=>p[0]-q[0]);for(const [,a,x] of pairs){if(ua.has(a)||us.has(x))continue;out.set(a,x);ua.add(a);us.add(x)}}
   return out}
+/* races from the last two weeks with something logged that day that could be the race */
+const raceActs=d=>S.reviews.filter(r=>r.date===d&&!r.sessionId&&!r.noPair&&(isTarmo()?r.type==='ride':isRun(r.type||'run'))&&doneish(r.completion||'done')).map(r=>({r,date:d,km:+(r.an?r.an.dist/1000:r.distanceKm)||0,dur:+(r.an?r.an.mov:r.durationSec)||0,title:r.srcTitle||r.title,start:r.startTime}));
+function raceWait(s){const t=today();if(!s||!mRace(s)||!(s.date<=t)||s.date<addDays(t,-14)||s.raceNo||s.status&&s.status!=='planned'||S.reviews.some(r=>r.sessionId===s.id))return null;const L=raceActs(s.date).filter(a=>raceFit(s,a));return L.length?L:null}
+const raceAsks=()=>S.readonly||!hasPlan()?[]:allSessions().filter(s=>raceWait(s));
+function raceAskHTML(id){const s=raceAsks().find(x=>!id||x.id===id);if(!s)return '';const T=isTarmo();return `<section class="kc stack rask"><h3>${tr(T?'Which ride was your race?':'Which run was your race?')}</h3><p class="mut">${esc(String(s.title||tr('Race')).split(' · ')[0])}, ${esc(fmtDate(s.date))}</p>${raceWait(s).map(a=>`<button type="button" class="btn block" data-act="raceIs" data-id="${esc(a.r.id)}" data-s="${esc(s.id)}">${esc([a.title||tr(T?'Ride':'Run'),a.km?fmtKm(Math.round(a.km*10)/10)+' km':'',a.dur?fmtClock(Math.round(a.dur)):''].filter(Boolean).join(' · '))}</button>`).join('')}<button type="button" class="btn ghost block" data-act="raceNone" data-s="${esc(s.id)}">${tr('None of these')}</button></section>`}
+/* a ride or run already logged as an extra is matched to its race when it clearly is the race. Anything the user has unpaired is left alone */
+let RACE_BUSY=0;
+async function raceTick(){if(RACE_BUSY||S.readonly||!hasPlan()||!S.weeksLoaded||!S.rvLoaded)return;const W=raceAsks();if(!W.length)return;const A=[...new Set(W.map(s=>s.date))].flatMap(raceActs),k=A.map(a=>a.r.id).sort().join();if(S.raceKey===k)return;S.raceKey=k;RACE_BUSY=1;
+  try{const M=pairRuns(A);for(const [a,s] of M)if(mRace(s)){await pairRun(a.r.id,s.id)}}catch(e){}finally{RACE_BUSY=0;}if(S.raceKey===k&&A.some(a=>!S.reviews.some(r=>r.id===a.r.id)))render()}
 const checkinFor=id=>S.checkins.find(c=>c.sessionId===id);
 function effStatus(s){
   const r=reviewFor(s.id); if(r)return revStatus(r,s);
   if(s.type==='rest')return 'rest';
   if(s.status&&s.status!=='planned')return s.status;
-  return s.date<today()?'missed':'planned';
+  return s.date<today()&&!raceWait(s)?'missed':'planned';
 }
 /* someone chose to rest instead: shown as "Rested" with no icon, and counted neither as done nor as missed */
 const isRested=s=>!!s&&s.type!=='rest'&&effStatus(s)==='rest';
@@ -9868,7 +9894,7 @@ const sesFull=(s,needLog)=>{const st=effStatus(s);return doneish(st)&&st!=='part
 /* one tally for every count and percentage: whole sessions done, partly done, and the share of the plan completed */
 function sesTally(L,needLog){L=L.filter(s=>!isRested(s));let full=0,part=0,credit=0;for(const s of L){const c=sesCredit(s,needLog);if(sesFull(s,needLog))full++;else if(c>0)part++;credit+=c}return {n:L.length,full,part,credit,share:L.length?credit/L.length:0,pct:L.length?Math.round(full/L.length*100):0}}
 /* only sessions that were due by now count: one still to do today, or later this week, hasn't been missed. One done early counts as done */
-const isDue=s=>s.type!=='rest'&&!isRested(s)&&(s.date<today()||doneish(effStatus(s)));
+const isDue=s=>s.type!=='rest'&&!isRested(s)&&!(s.date<today()&&raceWait(s))&&(s.date<today()||doneish(effStatus(s)));
 const dueSes=L=>L.filter(isDue);
 const partTxt=n=>n?`, ${n} ${tr('partly done')}`:'';
 function currentWeek(){
@@ -10801,7 +10827,7 @@ function sysNote(){let el=document.getElementById('sysnote');const h=S.readonly?
   if(!el){if(!h)return;el=document.createElement('div');el.id='sysnote';el.setAttribute('role','status');document.body.appendChild(el)}
   if(el.innerHTML!==h)el.innerHTML=h;el.hidden=!h;document.body.classList.toggle('syswait',!!h)}
 function doRender(){const _r=route();if(!['settings','profile'].includes(_r))S.fbPrev=_r;if(_r!=='settings'||S.setPage!=='feedback'){if(S.fb&&(S.fb.state==='sent'||!S.fb.text&&!S.fb.kind))S.fb=null}else if((document.activeElement||{}).id==='fbT'){S.fbHold=true;return}if(_r==='settings'&&S.setPage==='fbadmin'&&(document.activeElement||{}).id==='fbCode'){S.fbHold=true;return}
-  setTimeout(()=>backEase(),1500);if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0),setTimeout(recGate,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
+  setTimeout(()=>raceTick(),900);setTimeout(()=>backEase(),1500);if(!S.ciTried&&S.weeksLoaded&&S.profileLoaded)setTimeout(ciDraftRestore,0);try{const tn=document.querySelector('.tdnum'),dn=String(new Date().getDate());if(tn&&tn.textContent!==dn)tn.textContent=dn}catch(e){}MEMO_GEN++;if(S.profileLoaded&&(planQueue().length||isSeason()&&planEnd()&&planEnd()<=today()))setTimeout(runQueue,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&hasPlan())setTimeout(badgeTick,0),setTimeout(recGate,0);if(S.profileLoaded&&S.weeksLoaded&&S.rvLoaded&&!S.readonly&&STK_ON)setTimeout(stkTick,30);
   const r=route();
   $$('.nav a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!(S.profileLoaded&&S.weeksLoaded&&S.ciLoaded&&S.rvLoaded&&S.ntLoaded)){
@@ -12285,7 +12311,7 @@ function openDetail_P(id,refresh){
     ${s.coachEdit?`<p class="small"><span class="stepmk"></span> ${tr('Changed by')} ${esc(s.coachEdit.by||tr('your coach'))}, ${esc(fmtDate(s.coachEdit.at.slice(0,10),{day:'numeric',month:'short'}))}. ${s.coachNotes?tr('See the tips under More information.'):''}</p>`:''}${s.objective?`<p class="mut">${esc(s.objective)}</p>`:''}
     ${!S.readonly&&((missedKey()||{}).miss||{}).id===s.id?missedHTML().replace(/<details class="misscard" data-k="miss" (open)?>/,'<details class="misscard" open>'):''}
     ${isRun(s.type)?keyNumbers(s):''}
-    ${watchLineHTML(s)}${hillyLineHTML(s)}
+    ${raceWait(s)&&!S.readonly?raceAskHTML(s.id):''}${watchLineHTML(s)}${hillyLineHTML(s)}
     ${isRun(s.type)?`<div class="tmsw" role="group" aria-label="${esc(tr('Where you’ll run'))}"><button type="button" data-act="tmToggle" data-v="0" aria-pressed="${!S.tmOn}">${tr('Outdoor')}</button><button type="button" data-act="tmToggle" data-v="1" aria-pressed="${!!S.tmOn}">${tr('Treadmill')}</button></div>`:''}
     ${S.tmOn?tmHTML(s):''}
     ${isRun(s.type)?(steps&&!S.tmOn?structureHTML(s,{noChart:true,noTm:true}):''):structureHTML(s,{noTm:true})}
@@ -13025,7 +13051,7 @@ function pairRowHTML(r,s){
   if(S.readonly||r.type!=='ride'&&!isRun(r.type||'run')||r.completion==='rest'||!doneish(r.completion))return '';
   return `<div class="pairrow"><div><p class="lbl">${tr('Plan session')}</p><p class="pv"><span class="pdot ${s?dotCls(s)||'dg':'dn'}"></span>${s?esc(s.title):tr('Extra ride, not paired')}</p></div><button class="btn sm" data-act="pairOpen" data-id="${esc(r.id)}">${tr(s?'Change':'Pair')}</button></div>`}
 function pairChoices(r){
-  const near=allSessions().filter(x=>(isRun(x.type)||x.type==='ride')&&x.kind!=='event'&&x.date<=today()&&Math.abs(diffDays(x.date,r.date))<=3);
+  const near=allSessions().filter(x=>(isRun(x.type)||x.type==='ride')&&x.date<=today()&&Math.abs(diffDays(x.date,r.date))<=3);
   const same=near.filter(x=>x.date===r.date), other=near.filter(x=>x.date!==r.date&&(!reviewFor(x.id)||x.id===r.sessionId)).sort((a,b)=>Math.abs(diffDays(a.date,r.date))-Math.abs(diffDays(b.date,r.date))||a.date.localeCompare(b.date));
   return {same,other}}
 function openPair(id){
@@ -13048,8 +13074,8 @@ async function pairRun(id,sid){
   const r=S.reviews.find(x=>x.id===id); if(!r)return null; sid=sid||null; const from=r.sessionId||null; if(sid===from)return null;
   const tgt=sid?sessionById(sid):null, fromS=from?sessionById(from):null, other=sid?S.reviews.find(x=>x.sessionId===sid&&x.id!==id):null, now=new Date().toISOString();
   const onto=(x,ss)=>{const y=clone(x);delete y.splits;
-    if(ss){if(!y.sessionId)y.srcTitle=y.srcTitle||y.title;Object.assign(y,{id:ss.id,sessionId:ss.id,week:ss.week,type:ss.type,title:ss.title});delete y.planned;delete y.plannedNo}
-    else{Object.assign(y,{id:'run-'+rid(),type:'ride',title:y.srcTitle||tr('Ride')});delete y.sessionId;delete y.week}
+    if(ss){if(!y.sessionId)y.srcTitle=y.srcTitle||y.title;Object.assign(y,{id:ss.id,sessionId:ss.id,week:ss.week,type:ss.type,title:ss.title});delete y.noPair;delete y.planned;delete y.plannedNo}
+    else{Object.assign(y,{id:'run-'+rid(),type:'ride',title:y.srcTitle||tr('Ride'),noPair:true});delete y.sessionId;delete y.week}
     y.updatedAt=now;if(ss&&y.laps&&y.laps.length){const sp=lapSplits(ss,y.laps);if(sp)y.splits=sp}else if(ss&&y.file&&y.file.laps){const sp=lapSplits(ss,y.file.laps);if(sp)y.splits=sp}return y};
   const nr=onto(r,tgt), no=other?onto(other,fromS):null, olds=[r,other].filter(Boolean), news=[nr,no].filter(Boolean), keep=new Set(news.map(x=>x.id));
   await saveAll(news.map(y=>[S.refs.reviews.doc(y.id),y]));
@@ -15447,7 +15473,7 @@ const ACT={
 };
 Object.assign(ACT,{
   wbOpen:el=>openWB(el.dataset.d),wbNext:()=>openWB(wbNextDay(),null,{from:'plan'}),
-  mySess:()=>openMySessions(),newsOpen:el=>openNews(el.dataset.k),
+  mySess:()=>openMySessions(),newsOpen:el=>openNews(el.dataset.k),raceIs:async el=>{el.disabled=true;const d=S.sheetKind,s=el.dataset.s;try{const U=await pairRun(el.dataset.id,s);if(U){S.pairUndoData=U;if(d==='news')newsKeep();else if(d==='detail')openDetail(s,true);render();toastUndo(tr('Matched to your race'),pairUndo)}}catch(e){toast(errMsg(e),true)}},raceNone:async el=>{const d=S.sheetKind,s=el.dataset.s;try{await mutateSession(s,x=>{x.raceNo=true},'',{noAudit:true});if(d==='news')newsKeep();else if(d==='detail')openDetail(s,true);render()}catch(e){toast(errMsg(e),true)}},
   perMonth:el=>perMonth(el),
   goSet:el=>{S.prefDraft=null;S.setPage=el.dataset.v;S.setFrom=el.dataset.from||'';if(location.hash==='#settings')render();else location.hash='#settings'},
   themeSet:el=>{setThemeMode(el.dataset.v);render()},
@@ -17630,7 +17656,7 @@ function rideDetailHTML(s){const mc=missRideHTML(s);
    <div class="stack detp">
     ${heroHTML(s,{kick:`${esc(fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'}))} · ${esc(kick)}${markLine(s)}`})}
     ${mc}${s.why?`<p class="mut">${esc(s.why)}</p>`:''}
-    ${ev?rideCourseHTML(s)+tacticsHTML(s):leadSwitchHTML()+rideStepsHTML(s)}
+    ${raceWait(s)&&!S.readonly?raceAskHTML(s.id):''}${ev?rideCourseHTML(s)+tacticsHTML(s):leadSwitchHTML()+rideStepsHTML(s)}
     ${s.notes?`<div class="prose"><p class="lbl">${tr('Your notes')}</p><p>${esc(s.notes)}</p></div>`:''}
     ${mc?'':sesMark(s)==='miss'&&!S.readonly&&!reviewFor(s.id)?`<div class="sesbtns"><button class="btn primary block" data-act="review" data-id="${esc(s.id)}">${tr('I did it: log it')}</button></div>`:ev||S.readonly||s.date<today()?'':`<div class="sesbtns">${S.sync?.apiKey?`<button class="btn primary" data-act="pushNow">${tr(sent?'Send again':'Send to GPS device')}</button>`:`<button class="btn" data-act="goSet" data-v="watch">${tr('Send rides to a GPS device')}</button>`}</div>`}
     ${moreBtn('detMore',`data-id="${esc(s.id)}"`,tr('Fuel, changes and why it helps'))}
