@@ -3990,7 +3990,8 @@ function effortZones(r){const z=[0,0,0],sec=runNums(r).sec;if(!(sec>0)||r.comple
   if(b===2&&s&&+s.reps>=2){const tg=repTarget(s),one=+s.intervalSec||(+s.intervalKm&&tg?s.intervalKm*(tg[0]+tg[1])/2:0),h=Math.min(sec,one*s.reps);if(h>0){z[2]=h;z[0]=sec-h;return z}}
   z[b]=sec;return z}
 /* one rule for every page: time in each heart-rate band when there is a trace, or for a ride its own zones; otherwise the effort you gave it, then pace, then the plan. [easy, moderate, hard] in seconds */
-function mixOf(r,ref){const z=[0,0,0];if(r.type==='ride'){const Z=r.zt||[];if(Z.some(q=>q&&q.secs>0)){Z.forEach((q,i)=>{z[i<=1?0:i<=2?1:2]+=+q.secs||0});return z}const sec=+r.durationSec||0,s=r.sessionId?sessionById(r.sessionId):null,e=+r.rpe||0;
+const ztOf=r=>(r&&r.zt||[]).filter(q=>!q||q.id!=='SS');
+function mixOf(r,ref){const z=[0,0,0];if(r.type==='ride'){const Z=ztOf(r);if(Z.some(q=>q&&q.secs>0)){Z.forEach((q,i)=>{z[i<=1?0:i<=2?1:2]+=+q.secs||0});return z}const sec=+r.durationSec||0,s=r.sessionId?sessionById(r.sessionId):null,e=+r.rpe||0;
     if(!e&&s&&typeof rideZoneMin==='function'){const m=rideZoneMin(s),T=m[0]+m[1]+m[2];if(T)return m.map(v=>v/T*sec)}z[e>=7?2:e>=5?1:0]=sec;return z}
   const h=r.an?.hist;if(h&&ref){h.c.forEach((sec,i)=>{const f=(h.s+i*5+2.5)/ref.v;z[f<0.8?0:f<0.87?1:2]+=sec});return z}return effortZones(r)}
 function effortRows(ref){const m0=mondayOf(today()), W=Array.from({length:12},(_,k)=>addDays(m0,-7*(11-k)));
@@ -16815,7 +16816,7 @@ function rideReviewHTML(r,s){if(s===undefined)s=r.sessionId?sessionById(r.sessio
   if(!reps.length&&r.durationSec){const P0=+(s&&s.durationMin)||0,m0=r.durationSec/60,easyP=s?tEff(s)===0:null,I=R.ftp&&(r.wAvgW||r.avgW)?(r.wAvgW||r.avgW)/R.ftp:R.lthr&&r.avgHr?(r.avgHr/R.lthr-.15)*.95:null,feltE=r.rpe?r.rpe<=4:null,wasE=I!=null?I<=.76||feltE===true&&I<=.8:feltE;N.length=0;
     const hurt=!!(r.painLvl&&r.painLvl!=='none'||r.pain&&r.pain!=='none'||r.fainted),w=r.wAvgW||r.avgW,fm=m=>fmtMin(Math.round(m)),near=P0&&Math.abs(m0-P0)<=Math.max(5,P0*.05);
     /* minutes at tempo or harder: ridden, from the time in zones, against planned */
-    const z=(r.zt||[]).map(q=>+(q&&q.secs)||0),hardD=z.some(v=>v>0)?z.slice(2).reduce((x,v)=>x+v,0)/60:null,hardP=plan.reduce((x,p)=>x+p.min,0),okH=hardD!=null&&hardP>0&&hardD>=hardP*.8&&hardD<=hardP*1.25;
+    const z=(ztOf(r)).map(q=>+(q&&q.secs)||0),hardD=z.some(v=>v>0)?z.slice(2).reduce((x,v)=>x+v,0)/60:null,hardP=plan.reduce((x,p)=>x+p.min,0),okH=hardD!=null&&hardP>0&&hardD>=hardP*.8&&hardD<=hardP*1.25;
     const asP=near&&(easyP===true?wasE===true:okH);
     N.push(['',`${tr('You rode')} ${fm(m0)}${P0&&!near?` ${tr('of the')} ${fm(P0)} ${tr('planned')}`:''}${w?` ${tr('at')} ${w} W${r.wAvgW?' '+tr('weighted power'):''}`:r.avgHr?` ${tr('at')} ${r.avgHr} bpm`:''}${hardD!=null&&(hardP>0||hardD>=5)&&easyP!==true?`, ${tr('with')} ${fm(hardD)} ${tr('at tempo or harder')}${hardP>0&&!okH?` (${fm(hardP)} ${tr('planned')})`:''}`:''}${asP?', '+tr('as planned'):''}.`]);
     if(P0&&m0>P0*1.05+5)N[N.length-1][1]=N[N.length-1][1].replace(` ${tr('of the')} ${fm(P0)} ${tr('planned')}`,` (${fm(P0)} ${tr('planned')})`);
@@ -16824,7 +16825,7 @@ function rideReviewHTML(r,s){if(s===undefined)s=r.sessionId?sessionById(r.sessio
   if((r.painLvl&&r.painLvl!=='none'||r.pain&&r.pain!=='none')&&next)next=HURT_NEXT;
   if(next)N.push([nextL,next]);
   /* time in zones from intervals.icu when it sent them */
-  const zt=(r.zt||[]).filter(z=>z&&z.secs>0), ZN=['Recovery','Endurance','Tempo','Threshold','VO2','Anaerobic','Sprint'];
+  const zt=(ztOf(r)).filter(z=>z&&z.secs>0), ZN=['Recovery','Endurance','Tempo','Threshold','VO2','Anaerobic','Sprint'];
   const zHTML=zt.length?tzRows(zt.map((z,i)=>[fmtMin(z.secs/60)])).replace('class="tzl"','class="tzl tight"'):'';
   const bw=r.bestW?[['5 s',5],['1 min',60],['5 min',300],['20 min',1200]].filter(([,k])=>r.bestW[k]).map(([l,k])=>`${l} ${r.bestW[k]} W`).join(' · '):'';
   const mk=s?markOf(revStatus(r,s)):'',hm=tHM((r.durationSec||0)/60),T=sessionTSS(r),when=[r.startTime?`${tr('Started')} ${esc((String(r.startTime).match(/(\d{1,2}:\d{2})/)||[,''])[1]||String(r.startTime))}`:'',r.device?`<span data-notr>${esc(r.device)}</span>`:''].filter(Boolean).join(' · ');
