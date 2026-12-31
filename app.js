@@ -3858,7 +3858,7 @@ function recScore(d){const w=wellOf(d);if(!w)return null;const bh=wellBase('hrv'
 function recoveryHTML(){
   const days=Array.from({length:42},(_,i)=>addDays(today(),i-41)), v=days.map(d=>({d,s:recScore(d),w:wellOf(d)}));
   if(v.filter(x=>x.s!=null).length<5)return S.sync?.apiKey?`<div class="panel stack small"><p class="lbl">${tr('Recovery history')}</p><p class="mut">${tr('Needs a week of HRV, resting heart rate or sleep from your watch. In intervals.icu, turn on wellness sync from COROS or Garmin.')}</p></div>`:'';
-  const col=x=>x>=66?'var(--ok)':x>=33?'var(--warn)':'var(--brand)', c=[0,0,0]; v.forEach(x=>{if(x.s!=null)c[x.s>=66?0:x.s>=33?1:2]++});
+  const col=x=>x>=66?'var(--ok)':x>=33?'var(--x-mod)':'var(--brand)', c=[0,0,0]; v.forEach(x=>{if(x.s!=null)c[x.s>=66?0:x.s>=33?1:2]++});
   const sl=v.filter(x=>x.w?.sleep!=null), asl=avg(sl.map(x=>x.w.sleep));
   return `<div class="panel stack small"><div class="row" style="justify-content:space-between;align-items:baseline"><p class="lbl">${tr('Recovery history · 6 weeks')}</p><span class="small mut mono">${c[0]} ${tr('good')} · ${c[1]} ${tr('so-so')} · ${c[2]} ${tr('poor')}</span></div>
     ${(()=>{const D=(x,b)=>({id:x.d,lab:esc(fmtDate(x.d,{day:'numeric',month:'short'})),ttl:esc(fmtDate(x.d,{weekday:'long',day:'numeric',month:'long'})),sub:x.s!=null?`${tr('Recovery')} ${x.s}, ${tr(x.s>=66?'good':x.s>=33?'so-so':'poor')}`:tr('No data from your watch'),det:()=>x.w?`<div class="xbz two">${[['Sleep',x.w.sleep!=null?`${r1(x.w.sleep)} h`:''],['HRV',x.w.hrv!=null?`${Math.round(x.w.hrv)} ms`:''],['Resting heart rate',x.w.rhr!=null?`${Math.round(x.w.rhr)} bpm`:'']].filter(q=>q[1]).map(([l,q])=>`<div><span>${tr(l)}</span><b>${q}</b></div>`).join('')}</div>`:'',...b});
@@ -7896,7 +7896,7 @@ function plannedTg(r){const s=r.sessionId?sessionById(r.sessionId):null;if(!s)re
 
 function reportHTML(r){
   const R=runReport(r); if(!R)return '';
-  const ic={good:'var(--ok)',warn:'var(--warn)',note:'var(--chrome)'};
+  const ic={good:'var(--ok)',warn:'var(--x-mod)',note:'var(--chrome)'};
   /* the coach's notes headline already says this, so don't say it twice */
   let dupe=false;try{dupe=!(r.needsReview&&!(S.notesNow||{})[r.id])&&!!coachNotes(r)}catch(e){}
   if(dupe&&!R.plan)return '';
@@ -13615,7 +13615,7 @@ function anTileData(){const t=today(),y=t.slice(0,4),D={},km=v=>Math.round(v).to
   D.best=()=>{const R=pbTable(pbEfforts(),'all'),b=R.find(x=>x.D===5000)||R.find(x=>x.D===10000)||R[0];return b?[fmtClock(b.b.sec),`${tr('best')} ${tr(b.label)}`,antBars([{v:26,c:'#b9bfc8'},{v:38,c:'#c9a24a'},{v:17,c:'#a5693f'}])]:['–',tr('None yet')]};
   D.effort=()=>{const z=[0,0,0];effortRows(hrMaxRef()).slice(-4).forEach(r=>r.z.forEach((v,i)=>z[i]+=v));
     const T=z[0]+z[1]+z[2];return T?[Math.round(z[0]/T*100)+'%',tr('easy, 4 weeks'),antSplit(z,['var(--x-easy)','var(--c-mod)','var(--hard)'])]:['–',tr('Log a run to start')]};
-  D.rec=()=>{const V=Array.from({length:14},(_,i)=>recScore(addDays(t,i-13))),n=V.filter(v=>v!=null);const w=v=>v>=66?'Good':v>=33?'So-so':'Poor',c=v=>v>=66?'var(--ok)':v>=33?'var(--warn)':'var(--brand)';
+  D.rec=()=>{const V=Array.from({length:14},(_,i)=>recScore(addDays(t,i-13))),n=V.filter(v=>v!=null);const w=v=>v>=66?'Good':v>=33?'So-so':'Poor',c=v=>v>=66?'var(--ok)':v>=33?'var(--x-mod)':'var(--brand)';
     const LC=lastCheckin(14),now=V[13]??V[12];if(LC&&(now==null||LC.date>=(V[13]!=null?t:addDays(t,-1)))){
       return [`<i style="background:${CI_COL[LC.status]}"></i>${tr(CI_WORD[LC.status])}`,`${tr('check-in')} ${LC.date===t?tr('today'):LC.date===addDays(t,-1)?tr('yesterday'):fmtDate(LC.date,{day:'numeric',month:'short'})}`,`<span class="kmini" aria-hidden="true">${CI_LINES.filter(([l,k])=>+LC[k]).map(([l,k,c])=>`<span>${tr(l)}</span><i>${[1,2,3,4,5].map(n=>`<u style="background:${n<=+LC[k]?c:'var(--line)'}"></u>`).join('')}</i>`).join('')}</span>`]}
     if(now!=null)return [tr(w(now)),V[13]!=null?tr('today'):tr('yesterday'),antBars(V.map(v=>({v:v||0,c:c(v||0)})))];
