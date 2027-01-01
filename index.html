@@ -2466,6 +2466,13 @@ html :is(input,select,textarea)[aria-invalid=true]:is(:focus,:not(:focus)){borde
 .povn{margin:-10px 0 0;font:400 17px/1.3 var(--body);color:var(--mut)}
 
 .bpsub{margin:-8px 0 0;font:400 17px/1.4 var(--body);color:var(--mut);max-width:62ch}
+
+/* Activities: every picture sits in the same square */
+.arow .athumb,.arow .athumb.map{width:52px;height:52px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center}
+.arow .athumb:not(.map) .sxs{position:relative;left:auto;bottom:auto;width:40px;height:28px;border-radius:3px}.arow .athumb:not(.map) svg:not(.sxs){width:36px;height:28px}
+.fmon{align-items:center!important;padding-bottom:10px}.fmon .fmt{display:flex;flex-direction:column;gap:3px;min-width:0}.fmon .fmt .mut{margin:0;font:400 15px/1.3 var(--body)}.fmon .shico{margin-left:auto}
+.arow.same .ad{visibility:hidden}
+.mapcr{margin:0;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body class="noauth">

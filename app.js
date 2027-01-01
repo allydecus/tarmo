@@ -4302,7 +4302,7 @@ function drawRoute(g,route,bx,by,bw,bh,col,lw,outline){
   if(outline){g.strokeStyle=outline;g.lineWidth=lw+8;path();g.stroke()}
   g.strokeStyle=col;g.lineWidth=lw;path();g.stroke();
   if(br)return true;
-  const s0=xy[0];g.fillStyle='#C9CDD3';g.fillRect(ox+(s0[0]-x0)*sc-lw*1.3,oy+(s0[1]-y0)*sc-lw*1.3,lw*2.6,lw*2.6);
+  const s0=xy[0];g.beginPath();g.arc(ox+(s0[0]-x0)*sc,oy+(s0[1]-y0)*sc,lw*1.3,0,Math.PI*2);g.fillStyle='#fff';g.fill();
   return true;
 }
 function shareCanvas(o,opt){
@@ -7174,13 +7174,15 @@ function mapSVG(route,opt){
   const br=rhCuts(route);if(br)opt.scrub=null;
   if(opt.scrub)(S.mapRoute||(S.mapRoute={}))[opt.scrub]=route;
   if(opt.scrub){let c=0;const cum=[0];for(let i=1;i<L.xy.length;i++){c+=Math.hypot(L.xy[i][0]-L.xy[i-1][0],L.xy[i][1]-L.xy[i-1][1]);cum.push(c)}(S.mapScrub||(S.mapScrub={}))[opt.scrub]={xy:L.xy,cum:cum.map(v=>v/(c||1))}}
+  if(opt.thumb){const el=(c,w)=>`<${br?'path d="'+rhD(P.split(' '),br)+'"':'polyline points="'+P+'"'} fill="none" style="stroke:${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    return `<svg class="runmap" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><rect width="${W}" height="${H}" style="fill:var(--surf)"/><g>${tiles.map(t=>`<image href="${esc(t.u)}" x="${t.x.toFixed(1)}" y="${t.y.toFixed(1)}" width="256.5" height="256.5" preserveAspectRatio="none"/>`).join('')}</g>${el('var(--bg)',16)}${el('var(--sb)',9)}</svg>`}
   return `<svg class="runmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr('Map of this run'))}" preserveAspectRatio="xMidYMid slice"${opt.scrub?` data-rid="${esc(opt.scrub)}"`:''}>
     <rect width="${W}" height="${H}" style="fill:var(--surf)"/>
     <g>${tiles.map(t=>`<image href="${esc(t.u)}" x="${t.x.toFixed(1)}" y="${t.y.toFixed(1)}" width="256.5" height="256.5" preserveAspectRatio="none"/>`).join('')}</g>
     ${dim?`<rect width="${W}" height="${H}" fill="rgba(0,0,0,.42)"/>`:''}
     <${br?'path d="'+rhD(P.split(' '),br)+'"':'polyline points="'+P+'"'} fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
     <${br?'path d="'+rhD(P.split(' '),br)+'"':'polyline points="'+P+'"'} fill="none" stroke="#F2A007" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${br?'':`<g stroke="#111" stroke-width="2"><rect x="${(s[0]-11).toFixed(1)}" y="${(s[1]-1).toFixed(1)}" width="11" height="11" fill="#F2A007"/><rect x="${(s[0]-1).toFixed(1)}" y="${(s[1]-11).toFixed(1)}" width="11" height="11" fill="#C9CDD3"/></g>
+    ${br?'':`<circle cx="${s[0].toFixed(1)}" cy="${s[1].toFixed(1)}" r="7" fill="#fff" stroke="#111" stroke-width="2.5"/>
     <circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="7" fill="#111" stroke="#fff" stroke-width="2.5"/>`}
     ${opt.scrub?`<g class="mapcur" transform="translate(${s[0].toFixed(1)} ${s[1].toFixed(1)})"><g class="mapface">${MAP_MARK}</g></g>`:''}
     <text x="${W-6}" y="${H-6}" text-anchor="end" font-size="11" fill="${dark?'#ddd':'#333'}" style="paint-order:stroke;stroke:${dark?'#000':'#fff'};stroke-width:3px">${esc(mapAttrib())}</text></svg>`;
@@ -7198,7 +7200,7 @@ async function drawMapCanvas(g,route,bx,by,bw,bh,dark){
   if(!MAPKEY()&&dark){g.fillStyle='rgba(0,0,0,.42)';g.fillRect(bx,by,bw,bh)}
   const br=rhCuts(route),path=()=>{g.beginPath();L.xy.forEach((p,i)=>i&&!(br&&br.has(i))?g.lineTo(bx+p[0],by+p[1]):g.moveTo(bx+p[0],by+p[1]))};
   g.lineJoin='round';g.lineCap='round';g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=16;path();g.stroke();g.strokeStyle='#F2A007';g.lineWidth=9;path();g.stroke();
-  const s=L.xy[0];if(!br){g.fillStyle='#C9CDD3';g.fillRect(bx+s[0]-11,by+s[1]-11,22,22)}
+  const s=L.xy[0];if(!br){g.beginPath();g.arc(bx+s[0],by+s[1],12,0,Math.PI*2);g.fillStyle='#fff';g.fill();g.lineWidth=4;g.strokeStyle='#111';g.stroke()}
   g.font='500 18px system-ui,sans-serif';g.textAlign='right';g.fillStyle=dark?'#ddd':'#333';g.fillText(mapAttrib(),bx+bw-10,by+bh-10);g.textAlign='left';
   try{g.canvas.toDataURL()}catch(e){g.restore();return 'tainted'}
   g.restore(); return true;
@@ -13432,20 +13434,20 @@ function actShape(r){const s=r.sessionId&&sessionById(r.sessionId),x=s||revSess(
   const k=/parkrun|race|time trial|marathon|\btest\b/.test(t)&&isRun(r.type||'run')?'race':sessionKind(x),m={threshold:/progress|fast.finish/.test(t)?'progression':'tempo',intervals:/200|sprint|speed|stride/.test(t)?'speed':'intervals',cross:''}[k];
   if(k==='cross')return shapeBars(footKey(x,'cross'));return R(m||k,TILEX)||R('easy',TILEX)}
 function feedHTML(rows){
-  const pbs=pbHolders(), TI={run:'<circle cx="12.5" cy="3.5" r="1.700"/><path d="M4 11l3-4 4 .5 1.500 4-3 2.500 1 4M11 7.500l3 2.500h3M7.500 13L6 16H2.500"/>',gym:'<path d="M2 10h16M5 5.500v9M8 7v6M12 7v6M15 5.500v9"/>',drills:'<path d="M3 16l3-9 3 9 3-9 3 9 2-6"/>',ride:'<circle cx="5" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><path d="M5 13l3-6h5l2 6M8 7L11 13H5"/>'}, lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='';
+  const pbs=pbHolders(), TI={run:'<circle cx="12.5" cy="3.5" r="1.700"/><path d="M4 11l3-4 4 .5 1.500 4-3 2.500 1 4M11 7.500l3 2.500h3M7.500 13L6 16H2.500"/>',gym:'<path d="M2 10h16M5 5.500v9M8 7v6M12 7v6M15 5.500v9"/>',drills:'<path d="M3 16l3-9 3 9 3-9 3 9 2-6"/>',ride:'<circle cx="5" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><path d="M5 13l3-6h5l2 6M8 7L11 13H5"/>'}, lim=S.hist.lim||15, show=rows.slice(0,lim); let lastM='',lastD='';
   const out=show.map(r=>{
-    const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);const gy=mr.filter(x=>!isRun(x.type||'run')&&x.type!=='rest'&&x.completion!=='rest').length;
-      return `<p class="fmon">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))} <span class="mut">${[n||!gy?`${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}`:'',gy&&!n?`${gy} ${tr(gy===1?'gym session':'gym sessions')}`:''].filter(Boolean).join(' · ')}</span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</p>`})()):'';
+    const m=r.date.slice(0,7), head=m!==lastM?(lastM=m,(()=>{const mr=rows.filter(x=>x.date.slice(0,7)===m), km=mr.reduce((a,x)=>a+(isRun(x.type||'run')?+x.distanceKm||0:0),0), n=mr.filter(x=>x.type==='ride').length, hrs=mr.reduce((a,x)=>a+(x.type==='ride'?(x.durationSec||0)/3600:0),0);const gy=mr.filter(x=>!isRun(x.type||'run')&&x.type!=='ride'&&x.type!=='rest'&&x.completion!=='rest').length;
+      return `<div class="fmon"><span class="fmt">${esc(fmtDate(m+'-01',{month:'long',year:m.slice(0,4)===today().slice(0,4)?undefined:'numeric'}))}<span class="mut">${[n||!gy?`${n} ride${n===1?'':'s'}${hrs?` · ${fmtMin(hrs*60)}`:''}`:'',gy?`${gy} ${tr(gy===1?'gym session':'gym sessions')}`:''].filter(Boolean).join(' · ')}</span></span>${n?shIco('shareMonth',`data-m="${m}"`,'Share this month'):''}</div>`})()):'';
     const run=isRun(r.type||'run'), np=(pbs[r.id]||[]).length;
     const st=r.type==='ride'?[[r.distanceKm?fmtKm(Math.round(r.distanceKm*10)/10):'','km'],[r.durationSec?fmtClock(r.durationSec):'',''],[(r.avgW||r.wAvgW)?(r.avgW||r.wAvgW):r.distanceKm&&r.durationSec?Math.round(r.distanceKm/(r.durationSec/3600)*10)/10:'',r.avgW?tr('W average'):r.wAvgW?tr('W weighted'):'km/h']]
       :run?[[r.distanceKm?fmtKm2(r.distanceKm):'','km'],[runNums(r).sec?fmtClock(runNums(r).sec):'',''],[runNums(r).pace?fmtClock(runNums(r).pace):'','/km']]
       :[[r.durationSec?Math.round(r.durationSec/60):'',tr('min')],[r.rpe?`${tr('Effort')} ${r.rpe}`:'',tr('of 10')]];
     const ps=r.sessionId?sessionById(r.sessionId):null,pm=ps?markOf(r.completion?revStatus(r,ps):'done'):'',mv=ps&&r.date!==ps.date?`${tr('planned for')} ${tr(DOWS[dowIdx(ps.date)])}`:'',nt=[pm==='part'?partOf(ps,r)||tr('Partly done'):'',mv].filter(Boolean).join(', ');
-    return `${head}<button class="arow" data-act="hist" data-id="${esc(r.id)}"><span class="ad">${esc(fmtDate(r.date,{weekday:'short'}))}<b>${pd(r.date).getDate()}</b></span>
+    const same=r.date===lastD;lastD=r.date;return `${head}<button class="arow${same?' same':''}" data-act="hist" data-id="${esc(r.id)}"><span class="ad">${esc(fmtDate(r.date,{weekday:'short'}))}<b>${pd(r.date).getDate()}</b></span>
       <span class="atx"><b>${esc(String(r.title||TYPE_LABEL[r.type]||'Session').split(' · ')[0])}${np?`<span class="kpill g">${np>1?np+' ':''}PB${np>1?'s':''}</span>`:''}</b>
       <span class="anums">${st.filter(x=>x[0]!=='').map(([v,u])=>`<span>${esc(String(v))}${u?`<small>${u}</small>`:''}</span>`).join('')}</span>${nt?`<small class="aplan">${pm==='part'?markIc(pm,0,ltC(ps)):''}<span>${esc(nt)}</span></small>`:''}${isGarmin(r)?`<small class="aplan"><span data-notr>${esc(r.device)}</span></small>`:''}</span>
-      <span class="athumb${r.route?' map':''}" style="--sb:${sessionColour(revSess(r))}">${r.route?mapSVG(r.route,{w:160,h:160}):actShape(r)}</span><i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></button>`}).join('');
-  return `<div class="afeed">${out}</div>${rows.length>lim?`<button class="btn block" data-act="histMore">Show more (${rows.length-lim} older)</button>`:''}`;
+      <span class="athumb${r.route?' map':''}" style="--sb:${sessionColour(revSess(r))}">${r.route?mapSVG(r.route,{w:160,h:160,thumb:1}):actShape(r)}</span><i class="go" aria-hidden="true"><svg class="ar" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"></path></svg></i></button>`}).join('');
+  return `<div class="afeed">${out}</div>${rows.length>lim?`<button class="btn block" data-act="histMore">Show more (${rows.length-lim} older)</button>`:''}${mapAttrib()&&show.some(x=>x.route)?`<p class="mapcr">${tr('Maps')}: ${esc(mapAttrib())}</p>`:''}`;
 }
 function vHistory(){
   const H=S.hist, q=(H.q||'').toLowerCase(), tab=['run','gym','pb'].includes(H.tab)?H.tab:'all', per=H.per||'all', from=per==='30'||per==='90'?addDays(today(),-per):null, pbs=pbHolders();
@@ -13454,7 +13456,7 @@ function vHistory(){
     &&(!q||[r.title,r.reflection,r.notes,r.pain,r.date].join(' ').toLowerCase().includes(q)));
   const T=[['all','All activities'],['run','Rides'],['gym','Gym']],yrs=[...new Set(S.reviews.filter(r=>isDate(r.date)).map(r=>r.date.slice(0,4)))].sort().reverse();
   const ic=(d,l,a,on)=>`<button type="button" class="hib${on?' on':''}" ${a} aria-label="${esc(tr(l))}" title="${esc(tr(l))}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></button>`;
-  return `<div class="stack"><div class="hrow"><h1>${tr('Activities')}</h1><span class="hibs">${ic('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>','Search',`data-act="histFind" aria-expanded="${!!H.find}"`,H.find)}${ic('<path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/>','Import','data-act="goSet" data-v="imp" data-from="hist"')}</span></div>
+  return `<div class="stack"><div class="hrow"><h1>${tr('Activities')}</h1><span class="hibs">${ic('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>','Search',`data-act="histFind" aria-expanded="${!!H.find}"`,H.find)}${ic('<path d="M12 4v11M8 11l4 4 4-4M5 14v5h14v-5"/>','Import','data-act="goSet" data-v="imp" data-from="hist"')}</span></div>
    ${H.find?`<div class="fld"><label class="sr-only" for="h_q">${tr('Search')}</label><input id="h_q" data-hist="q" value="${esc(H.q||'')}" placeholder="${esc(tr('Search titles, notes and dates'))}"></div>`:''}
    <div class="ddr">${ddSel('histTab',T.map(([k,l])=>[k,tr(l)]),tab,'Type')}${ddSel('histPer',[['all',tr('All time')],['30',tr('Last 30 days')],['90',tr('Last 3 months')],...yrs.map(v=>[v,v])],H.per||'all','Dates')}</div>
    ${!S.reviews.length?`<div class="empty"><p>Nothing logged yet. Your sessions show here once you log or sync one.</p><a class="btn sm" href="#today">Go to today</a></div>`
