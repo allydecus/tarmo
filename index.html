@@ -2452,6 +2452,18 @@ html :is(input,select,textarea)[aria-invalid=true]:is(:focus,:not(:focus)){borde
 /* fitness, fatigue and form have the same three colours in both apps: the app's colour, white and grey */
 .fftog,.chartx:has(.pmc),.pmcbox,.pmc-tip,.cxfull,#cxfull{--tfit:#F2A007;--fatigue:#ECECEC;--form:#8E949C}
 :root[data-theme="light"] :is(.fftog,.chartx:has(.pmc),.pmcbox,.pmc-tip,#cxfull){--tfit:#C07A00;--fatigue:#17181A;--form:#8E949C}
+
+/* plan overview: one mark for the chosen week, a scale at the side, this week marked with a dot */
+.pcc.sel .pcn em{width:auto;height:auto;border-radius:0;background:none;color:var(--fg);box-shadow:none;top:50%;display:block}
+.pc:not(.long) .pcc.sel .pct b{width:100%!important}
+.pc.big .pcc.cur .pcn em{color:var(--fg);font-weight:700}
+.pc.big .pcc.cur .pcn em::after{content:"";position:absolute;left:50%;bottom:-8px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--fg)}
+.pcax.ovx{flex:none;height:206px;margin:22px 0 0!important}.pcax.ovx .pc{flex:1;min-width:0}.pcax.ovx .pct{padding-top:0}.pcax.ovx .pct .pcf{position:static;margin:-15px 0 0}
+.pc.big .pcc.fut .pct b{opacity:1!important;background:var(--pcb)!important}.pc.big .pcc.fut .pct b i{opacity:.42}
+.pcax .gl em{font-size:11px;top:-13px}.pcax .pc{position:relative}
+.povx .pvpl,.povx .pvpb{margin-left:32px}.povx .pvpl{margin-top:8px}.povx .pvpb i{opacity:.35}.povx .pvpb i.on{opacity:1}
+.povkey{gap:8px 16px!important}.povkey span{gap:6px!important}.povkey i{margin:0!important}.povkey i.now{width:6px;height:6px;border-radius:50%;background:var(--fg)}
+.povn{margin:-10px 0 0;font:400 17px/1.3 var(--body);color:var(--mut)}
 </style>
 </head>
 <body class="noauth">
