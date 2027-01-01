@@ -1118,7 +1118,7 @@ const NO_PLAN={id:'',goal:'',label:'',weeks:0,raceKm:0,goalPace:'',targetTime:''
 const planMeta=()=>S.profile?.plan||(Object.keys(S.weeks||{}).length?LEGACY_PLAN:NO_PLAN);
 const planLen=()=>planMeta().weeks||Math.max(10,...Object.keys(S.weeks).map(Number));
 const wkLoad=w=>S.weeks[w]?.load||LOAD[w]||'moderate';
-const PHASE_L={recovery:'Recovery',base:'Base',build:'Build',specific:'Specific',deload:'Deload',taper:'Taper',race:'Race week',benchmark:'Benchmark'};
+const PHASE_L={recovery:'Recovery',base:'Base',build:'Build',specific:'Specific',deload:'Deload',taper:'Taper',race:'Race week',benchmark:'Test week'};
 const LOADMAP={base:'moderate',build:'hard',specific:'hard',deload:'deload',taper:'taper',race:'taper',benchmark:'taper'};
 
 /* the pace a runner could hold for an hour, from a 5K time (Riegel): about 7% slower than 5K pace at 18:00, 4% at 30:00 */
@@ -1486,7 +1486,7 @@ function gSharpen(goal,P,newer){
 }
 function gRace(G,cfg,P){
   const fit=cfg.goal==='fitness'||cfg.goal==='hybrid', km=G.km, [a,b]=pf(P.goal), tgt=cfg.targetSec?fmtClock(cfg.targetSec):null, wu=km>=42?0:km>=21?1.5:km<2?3:2, cd=km>=21?0:km<2?2:1.5;
-  return base({type:'test',title:fit?'5K benchmark':`${G.label} race`,raceKm:km,warmup:{km:wu,text:wu?`${wu} km easy jog, then drills.`:'A few minutes of walking and gentle jogging.'},
+  return base({type:'test',title:fit?'5K test':`${G.label} race`,raceKm:km,warmup:{km:wu,text:wu?`${wu} km easy jog, then drills.`:'A few minutes of walking and gentle jogging.'},
     drills:km>=21?'':'5 minutes: leg swings, A-skips, high knees.',strides:km>=21?'':'4 × 20 s building to goal pace.',
     mainSet:`${fmtKm(km)} km ${a?`at ${a}–${b}/km`:'at an even, hard effort'}${tgt?` (target ${tgt})`:''}`,paceMin:a,paceMax:b,rpe:'9–10',cooldownKm:cd,
     objective:fit?'Run 5 km as evenly as you can to measure progress since the start of the plan.':`Race the ${G.label.toLowerCase()} as evenly as possible${tgt?`, aiming for ${tgt}`:''}.`,
@@ -1494,7 +1494,7 @@ function gRace(G,cfg,P){
     feel:km>=21?'Controlled for the first half, focused through the third quarter, then race the final stretch.':'Controlled early, hard through the middle, all-out only near the end.',
     mistakes:'A first kilometre more than 5 s/km quicker than target. Surging to pass people. Trying new shoes, food or gels on the day.',
     coachNotes:(a?`Start at about ${b}/km, settle at goal pace, and only push from ${Math.round(km*0.8)} km. `:'')+'Only race if your check-in is green and you have no niggles. The target is a guide, not a promise.',
-    alternative:'Not recovered or any niggle: run easy and move the race or benchmark if you can.',
+    alternative:'Not recovered or any niggle: run easy and move the race or test if you can.',
     ...(cfg.goal==='track'?{rpe:'10',mainSet:`${Math.round(km*1000)} m race${tgt?` (target ${tgt})`:''}`,title:`${G.label} race`,
       drills:'Full track warm-up: 3 km jog, 10 minutes of drills, then 4–6 strides building to race pace, finishing 10–15 minutes before the start.',strides:'',
       objective:`Race the ${G.label} with a controlled first lap and a strong finish${tgt?`, aiming for ${tgt}`:''}.`,
@@ -1910,7 +1910,7 @@ function weekObjective(ph,G,P){
   return {base:'Build consistency and aerobic volume. Faster work stays controlled.',build:'Develop speed and threshold fitness. Progress only if recovery is good.',
     specific:`Race-specific work around ${gp}. Rehearse pacing without racing sessions.`,deload:'Lighter week to absorb the training so far.',
     taper:'Reduce volume and keep some intensity so you arrive fresh.',race:`Race week: ${G.label}. Everything easy apart from a short sharpener.`,
-    benchmark:'Lighter week finishing with a 5K benchmark to measure progress.'}[ph];
+    benchmark:'Lighter week, with a 5K test at the end to measure progress.'}[ph];
 }
 /* ---------- 10% single-run cap ----------
    No planned run is more than 10% longer than the longest run in the previous 30 days
@@ -2310,7 +2310,7 @@ function readBuilder0(){
   if(b.goal==='hybrid'||b.goal==='fitrace'){cfg.gym=Math.max(b.goal==='hybrid'?2:1,cfg.gym||0)}
   if(b.goal==='fitrace'){cfg.frDiv=FR_W[b.frDiv]?b.frDiv:'std-m';const ft=String(b.target||'').trim();if(ft){const v=parseClock(ft);if(!Number.isFinite(v)||v<1800||v>4*3600)errs.push('Enter a race target between 30 minutes and 4 hours, like 1:30:00, or leave it blank.');else cfg.frTarget=fmtClock(v)}}
   if(b.goal!=='sub35'){cfg.masters=!!b.masters;if(RW_OPTS.some(o=>o[0]&&o[0]===b.runWalk)&&!['track','xc'].includes(b.goal))cfg.runWalk=b.runWalk}
-  if(b.goal==='base')b.raceDate='';
+  if(['base','fitness','hybrid'].includes(b.goal))b.raceDate='';
   cfg.variant=plansBuilt();cfg.dislikes=S.profile?.dislikes||[];
   cfg.history=isDate(start)?loggedRuns(start).filter(r=>r.date>=addDays(start,-30)):[];
   if(String(b.longestKm||'').trim()){const l=Number(b.longestKm);if(!(l>=1&&l<=100))errs.push('Longest recent run should be 1–100 km.');else cfg.longestKm=l}
@@ -2343,7 +2343,7 @@ const CUR_WHEN=[['3','Up to 3 months ago',45],['12','3 to 12 months ago',200],['
 const INJ_AREAS=['Calf or Achilles','Shin','Knee','Hip','Foot','Back'];
 function builderFields_P(){
   const b=S.bp, g=b.goal; if(g==='hybrid'&&!b.gymStyle)b.gymStyle='general';if(!b.injury)b.injury='none';
-  const sub=g==='sub35', sea=g==='season', fit=g==='fitness'||g==='base'||g==='hybrid'||sea, noRace=g==='base'||sea, hyb=g==='hybrid'||g==='fitrace';
+  if(['fitness','hybrid','base'].includes(g))b.raceDate='';const sub=g==='sub35', sea=g==='season', fit=g==='fitness'||g==='base'||g==='hybrid'||sea, noRace=g==='base'||sea, hyb=g==='hybrid'||g==='fitrace';
   const sel=(k,opts)=>`<select id="bp_${k}" data-bp="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(b[k])===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const inp=(k,extra='')=>`<input id="bp_${k}" data-bp="${k}" value="${esc(b[k]??'')}" ${extra}>`;
   const seg=(k,lab,opts,hint)=>`<div class="fld"><span class="bplab" id="bpl_${k}">${lab}</span><div class="bpseg${opts.some(o=>String(o[1]).length>10)?' sm':''}" role="radiogroup" aria-labelledby="bpl_${k}">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(b[k])===String(v)}" class="${String(b[k])===String(v)?'on':''}" data-act="bpSeg" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>${sel(k,opts).replace('<select ','<select hidden tabindex="-1" aria-hidden="true" ')}${hint!=null?`<span class="hint">${hint}</span>`:''}</div>`;
@@ -2382,9 +2382,9 @@ function builderFields_P(){
   ${g==='ultra'?`<div class="fld"><label for="bp_ultraKm">Ultra distance</label>${sel('ultraKm',ULTRA_KM)}<span class="hint">For trail ultras, paces are a guide: train and race by effort, and practise hiking the climbs.</span></div>`:''}
   ${g==='xc'?`<div class="fld"><label for="bp_xcKm">Race distance</label>${sel('xcKm',XC_KM)}<span class="hint">Mud, grass and hills make paces a rough guide. Many sessions use time and effort.</span></div>`:''}
   ${g==='trail'?`<div class="fld"><label for="bp_trailKm">Race distance</label>${sel('trailKm',TRAIL_KM)}<span class="hint">Trail and fell races are run by effort. A target time is optional and only a guide.</span></div>`:''}
-  ${g==='fitness'?'<p class="small mut">Regular running to get fitter, with a 5K test at the end to see how far you have come.</p>':''}
+  ${g==='fitness'?'<p class="small mut">Regular running to get fitter.</p>':''}
   ${noRace&&!sea?'<p class="small mut">No race at the end: steady aerobic running, hills and relaxed fartlek, with lighter weeks built in. Use it between race plans or over the winter.</p>':''}
-  ${g==='hybrid'?'<p class="small mut">Running and two strength sessions a week, planned together: strength moves from building to heavy to power as the running builds, and both count towards your fatigue. Ends with a 5K benchmark.</p>':''}
+  ${g==='hybrid'?'<p class="small mut">Running and two strength sessions a week, planned together: strength moves from building to heavy to power as the running builds, and both count towards your fatigue.</p>':''}
   ${g==='fitrace'?`<p class="small mut">For races that mix eight 1 km runs with eight stations (ski machine, sled push and pull, burpee broad jumps, rowing, farmers carry, sandbag lunges, wall balls). Running sessions, station work and runs straight after a station.</p>
    <div class="fld"><label for="bp_frDiv">Division (sets the station weights)</label>${sel('frDiv',FR_DIV)}<span class="hint">Weights follow the common race standards. Check your own event’s rulebook.</span></div>`:''}
   ${sea?`<p class="small mut">${tr('Train all year in phases: base, build, sharpen, then race season. Add races as they come up and mark them A, B or C. It keeps going year after year until you stop it.')}</p>
@@ -2394,9 +2394,9 @@ function builderFields_P(){
    ${seasonRaceListHTML()}`:''}`}`);
   const realWks=!sea&&isDate(b.raceDate)&&isDate(b.start)?Math.floor(diffDays(mondayOf(b.start),b.raceDate)/7)+1:0;
   const whenCard=(sub||sea?card(2,tr('When'),startFld):card(2,tr('When'),`
-   ${noRace?'':`<div class="fld"><label for="bp_raceDate">${opt(fit?tr('5K test date'):tr('Race date'))}</label>${inp('raceDate','type="date"')}<span class="hint">${tr(fit?'If blank, the 5K test is in the last week.':'If blank, choose the number of weeks below.')}</span></div>`}
+   ${fit?'':`<div class="fld"><label for="bp_raceDate">${opt(tr('Race date'))}</label>${inp('raceDate','type="date"')}<span class="hint">${tr('If blank, choose the number of weeks below.')}</span></div>`}
    ${startFld}
-   <div class="fld"><label for="bp_weeks">${tr('Number of weeks')}</label>${b.raceDate?`<input id="bp_weeks" type="number" value="${realWks>0?realWks:''}" disabled>`:inp('weeks','type="number" inputmode="numeric" min="4" max="24"')}<span class="hint">${b.raceDate?tr('From the start date to your race'):tr('4 to 24 weeks')}</span></div>`))+(sub?'':more(2,'Plan name',`<div class="fld"><label for="bp_name">${opt(tr('Plan name'))}</label>${inp('name','maxlength="60" placeholder="e.g. Spring half"')}</div>`));
+   <div class="fld"><label for="bp_weeks">${tr('Number of weeks')}</label>${b.raceDate?`<input id="bp_weeks" type="number" value="${realWks>0?realWks:''}" disabled>`:inp('weeks','type="number" inputmode="numeric" min="4" max="24"')}<span class="hint">${b.raceDate?tr('From the start date to your race'):tr(fit&&!noRace?'4 to 24 weeks. There’s a 5K test in the last week, so you can see how far you’ve come.':'4 to 24 weeks')}</span></div>`))+(sub?'':more(2,'Plan name',`<div class="fld"><label for="bp_name">${opt(tr('Plan name'))}</label>${inp('name','maxlength="60" placeholder="e.g. Spring half"')}</div>`));
   const EXPO=[['new',tr('Under 1 year')],['intermediate',tr('1–2 years')],['experienced',tr('3 years +')]];
   const nowCard=sub?'':card(3,'',`<div class="fld"><label for="bp_baseKm">${tr('Km a week')}</label>${inp('baseKm','type="number" inputmode="numeric" min="10" max="200"')}${b.fromKm?`<span class="hint">${tr('Your 4-week average')}</span>`:''}</div>
    <div class="bppair"><div class="fld"><label for="bp_curKm">${tr('Recent race')}</label>${sel('curKm',CUR_DISTS)}</div><div class="fld"><label for="bp_curTime">${tr('Time')}</label>${inp('curTime','inputmode="decimal" data-clock placeholder="28:00"')}</div></div>
@@ -2471,8 +2471,12 @@ function phaseStripHTML(){
   const P=[['Base','Easy volume','--c-easy',3],['Build','Harder sessions','--c-thr',4],['Race-specific','Goal-pace work','--c-int',3],['Taper','Less, still sharp','--c-long',1.5]];
   return `<div class="phstrip" role="img" aria-label="Plan phases: base, build, race-specific, taper">${P.map(([a,b,c,w])=>`<div style="flex:${w}"><i style="background:var(${c})"></i><strong>${a}</strong><span>${b}</span></div>`).join('')}</div>`;
 }
-const BP_STEPS=['What are you training for?','When is it?','Where are you now?','What’s your week like?','Your commute','Check your plan'].map(x=>[x]);
-const bpHead=n=>n===3&&!isTarmo()&&!(S.bpHave||[]).includes(3)?'About you':isTarmo()?n===2?(S.bp.goal==='rseason'?'When are your races?':TEVG.includes(S.bp.goal)?'When is your event?':'When do you start?'):n===3?'What do you ride with?':BP_STEPS[n-1][0]:n===2?(k=>k==='race'?'When is your race?':'When do you start?')(bpKind(S.bp.goal)):BP_STEPS[n-1][0];
+const bpHS=n=>{const T=isTarmo(),g=S.bp.goal,k=bpKind(g),ev=T&&TEVG.includes(g);
+  if(n===1)return ['Your goal','Choose what you’re working towards.'];
+  if(n===2)return T&&g==='rseason'?['Your races','Add each race and its date. Your plan fits around them.']:ev?['Event day','Your plan builds towards this date, then eases off just before it.']:!T&&k==='race'?['Race day','Your plan builds towards this date, then eases off just before it.']:['Plan dates',(T?TGYM.includes(g):k==='season'||k==='gym')?'Pick the day you want to start.':'Pick when you start and how many weeks you want to train.'];
+  if(n===3)return T?['Your kit','Tick what you have. Your sessions will use power, heart rate or feel to match.']:(S.bpHave||[]).includes(3)?['Your current running','Your plan starts from what you do now, so it doesn’t ask too much too soon.']:['About you','Used for your drink and fuelling advice.'];
+  return n===4?['Your training week','Choose what fits a normal week, not your best one.']:n===5?['Your commute',T?'Choose the rides to work you want to count.':'Choose the runs to work you want to count.']:['Check your plan','Tap a line to change it.']};
+const bpHead=n=>bpHS(n)[0],bpSub=n=>`<p class="bpsub">${tr(bpHS(n)[1])}</p>`;
 /* which step each builder message belongs to, so it shows before you move on */
 const BP_ERR_STEP=e=>/commute|Each way|tragitt|Ogni tratto/i.test(e)?5:/^Choose a goal|Tick the box|race target/i.test(e)?1:/Event distance|Climbing|race with a date/i.test(e)?2:/^FTP|Threshold heart|^Weight/i.test(e)?3:/at least three days/i.test(e)?4:/start date|Race date|race date|weeks|each race|one race|season|marathon|event/i.test(e)?2:/Recent time|Target time|Km a week|weekly volume|Longest/i.test(e)?3:4;
 function bpStepCSS(){return [1,2,3,4,5,6].map(i=>`.bps${i} .bpcard:not([data-s="${i}"]){display:none}`).join('\n')}
@@ -2496,7 +2500,7 @@ function cmCard(card,seg,sel,inp){const b=S.bp,T=isTarmo(),D=cmDays(b),e=cmEach(
 function cmTotL(){const b=S.bp,T=isTarmo(),tot=cmDays(b).length*cmEach(b)*cmWays(b);return tot?`${tr('That’s')} ${T?wrHM(tot):fmtKm(Math.round(tot*10)/10)+' km'} ${tr(T?'a week. It counts towards your weekly hours.':'a week. It counts towards your weekly distance.')}`:tr(T?'Commutes take the place of easy rides, so your week doesn’t get longer.':'Commutes take the place of easy runs, so your week doesn’t get longer.')}
 /* the last step: every choice on one line, and a tap goes back to it */
 function bpCheckRows(){if(isTarmo())return tbCheckRows();const b=S.bp,g=b.goal,d=x=>fmtDate(x,{weekday:'short',day:'numeric',month:'long'}),st=isDate(b.start)?mondayOf(b.start):'',L=[[1,'Goal',tr(BP_SHORT[g]||GOALS_L(g))]],H=S.bpHave||[];
-  if(isDate(b.raceDate)&&!['base','season'].includes(g)&&!SIMPLE_GOALS.includes(g)&&!GYM_GOALS.includes(g))L.push([2,g==='fitness'||g==='hybrid'?'5K test date':'Race date',d(b.raceDate)]);if(st)L.push([2,'Starts',d(st)]);
+  if(isDate(b.raceDate)&&!['base','season'].includes(g)&&!SIMPLE_GOALS.includes(g)&&!GYM_GOALS.includes(g))L.push([2,'Race date',d(b.raceDate)]);if(st)L.push([2,'Starts',d(st)]);
   if(!isDate(b.raceDate)&&g!=='season'&&+b.weeks)L.push([2,'Length',`${b.weeks} ${tr('weeks')}`]);
   if(GYM_GOALS.includes(g)){L.push([4,'Sessions',`${b.gdays} ${tr('a week')}`]);return L}
   if(!SIMPLE_GOALS.includes(g)){L.push([3,'Km a week',`${b.baseKm} km`]);if(b.curTime)L.push([3,'Recent race',`${tr((CUR_DISTS.find(x=>x[0]===String(b.curKm))||[,b.curKm+' km'])[1])}, ${b.curTime}`]);if(b.injury&&b.injury!=='none')L.push([3,'Injuries',tr(b.injury==='minor'?'Minor':'Ongoing')])}
@@ -2519,7 +2523,7 @@ function vBuilder_P(){
    <div class="bpprog">${F.V.map((_,i)=>`<i class="${i<=F.i?'on':''}"></i>`).join('')}</div>
    ${ageSportHTML()}
    ${n===1?ageEventHTML():''}
-   <h1>${tr(bpHead(n))}</h1>
+   <h1>${tr(bpHead(n))}</h1>${n===1&&hasPlan()?'':bpSub(n)}
    ${n===1&&hasPlan()?`<p class="mut" id="bpModeL" style="max-width:62ch">${bpModeLine()}</p>`:''}
    <form id="bpForm" class="panel bpform" novalidate><div id="bpFields">${F.f}</div>
     <p class="err" id="bpErr" hidden></p>
@@ -8472,7 +8476,7 @@ async function submitBreak(form){
    ${out.length?`<div class="panel stack small" style="margin-bottom:14px">${out.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}
    <div class="stack">
     <button class="btn primary block" data-act="brApply" data-push="0">${ch.length?'Apply changes':'Save'}</button>
-    ${pw?`<button class="btn block" data-act="brApply" data-push="${pw}">Apply and push the plan back ${pw} week${pw===1?'':'s'}</button><p class="small mut">Pushing back adds ${pw} easier week${pw===1?'':'s'} after the break and moves every later week back. ${planMeta().raceDate?` Your race or benchmark moves ${pw} week${pw===1?'':'s'} later too.`:''} This part can’t be undone automatically.</p>`:''}
+    ${pw?`<button class="btn block" data-act="brApply" data-push="${pw}">Apply and push the plan back ${pw} week${pw===1?'':'s'}</button><p class="small mut">Pushing back adds ${pw} easier week${pw===1?'':'s'} after the break and moves every later week back. ${planMeta().raceDate?` Your race or test moves ${pw} week${pw===1?'':'s'} later too.`:''} This part can’t be undone automatically.</p>`:''}
     <button class="btn ghost block" data-act="close">Cancel</button></div>`);
 }
 async function applyBreak(push){
@@ -9188,7 +9192,7 @@ function addRunTilesHTML_P(date){
 }
 /* the kind of week the session is being added to: 'recovery' (recovery or deload), 'taper', 'race' or '' for a normal week */
 function libWeek(d){try{const w=hasPlan()?weekOfDate(d||S.lib?.date||today()):null;if(!w)return '';const ph=String(S.weeks[w].phase||''),ld=wkLoad(w);
-  return /race week|benchmark/i.test(ph)?'race':/recover|deload/i.test(ph)||ld==='deload'?'recovery':/taper/i.test(ph)||ld==='taper'?'taper':''}catch(e){return ''}}
+  return /race week|benchmark|test week/i.test(ph)?'race':/recover|deload/i.test(ph)||ld==='deload'?'recovery':/taper/i.test(ph)||ld==='taper'?'taper':''}catch(e){return ''}}
 /* a lighter week whose phase name doesn't say so (a Build week with a deload load) reads as a deload */
 function libPhase(d){try{const w=hasPlan()?weekOfDate(d||S.lib?.date||today()):null;if(!w)return '';const ph=String(S.weeks[w].phase||'');return libWeek(d)==='recovery'&&!/deload|recover/i.test(ph)?'Deload':ph}catch(e){return ''}}
 /* what "For you" may offer in that week: recovery = easy only, race week = short and easy, taper = easy or a short hard session (never a time trial) */
@@ -11218,7 +11222,7 @@ function vSetupPlan_P(){
   return `<div class="stack bps${st}" style="max-width:680px"><style>${bpStepCSS()}</style>
   <div class="row" style="justify-content:space-between;align-items:center">${F.prev?`<button class="btn sm ghost" data-act="bpStep" data-v="${F.prev}">← ${tr('Back')}</button>`:`<p class="lbl" style="margin:0">${n?tr('Set-up'):tr('Set up your profile')}</p>`}<span class="small mut">${tr('Step')} ${sc.n} ${tr('of')} ${sc.T}</span></div>
   <div class="bpprog">${Array.from({length:sc.T},(_,i)=>`<i class="${i<sc.n?'on':''}"></i>`).join('')}</div>
-  <h1>${st===1?(n?tr(bpHead(1)):'Welcome to<br><span class="acc">Tarmo</span>'):tr(bpHead(st))}</h1>
+  <h1>${st===1?(n?tr(bpHead(1)):'Welcome to<br><span class="acc">Tarmo</span>'):tr(bpHead(st))}</h1>${bpSub(st)}
   ${st===1&&n?(icuReady(),!S.icuApp?'':`<div class="wline2"><i></i>${tr('Connect your watch (about 5 minutes)')}${S.obWatch||S.obLater?'':S.icuApp?`<button type="button" data-act="obWatch">${tr('Connect')}</button>`:`<button type="button" data-act="obLater">${tr('Do this later')}</button>`}</div><p class="small mut" style="margin:-4px 0 0">${S.obWatch?tr('Watch set-up opens as soon as you finish set-up.'):S.obLater?tr('No problem. It’s in Settings, under Devices and sync, when you’re ready.'):tr('Runs then arrive by themselves and sessions can go to your watch.')}</p>`):''}
   ${ageSportHTML()}
   <form id="setupForm" class="panel bpform" novalidate>
@@ -17167,7 +17171,7 @@ function builderFields(){
    ${rec?'':seg('dayT','Does your time change from day to day?',[[0,'No'],[1,'Yes, set each day']],b.dayT?tr('These hours replace the weekly total.'):tr('Choose Yes to set your own hours for each day, indoors or outdoors.'))+(b.dayT?dayTimeHTML(b):'')}`);
   const inj=card('Injuries',`${seg('injury','Injuries in the last 3 months',[['none','None'],['minor','Minor'],['ongoing','Ongoing']],b.injury==='ongoing'?tr('No sprints, standing starts or big-gear work in the first third of the plan. See a physio if it hurts to ride.'):b.injury==='minor'?tr('Knee or hip: no big-gear work in the first third of the plan. Back or neck: worth checking your bike fit.'):null)}
    ${b.injury&&b.injury!=='none'?`<div class="chips">${TINJ_AREAS.map(a=>`<label class="chipc"><input type="checkbox" data-bpinj="${a}" ${(b.injAreas||[]).includes(a)?'checked':''}> ${tr(a)}</label>`).join('')}</div>`:''}`,4);
-  const kit=S.route0==='setup'?'':card('',`<p class="hint">${tr('Tick everything you have.')}</p><div id="kitBox">${kitFields()}</div><div id="numBox">${numFields()}</div>`,3);
+  const kit=S.route0==='setup'?'':card('',`<div id="kitBox">${kitFields()}</div><div id="numBox">${numFields()}</div>`,3);
   return `<div class="bpcards">${fill([goal1,ev,card('',start,2),kit,week,inj,weekMore()])}</div>`;
 }
 function readBuilder(){return ageRule(readBuilder0T())}
@@ -17363,7 +17367,7 @@ function vBuilder(){
    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn sm ghost" data-act="${F.prev?'bpStep':'bpLeave'}" data-v="${F.prev}">← ${F.prev?tr('Back'):esc(S.bldFrom?navName(S.bldFrom):tr('Plan'))}</button><span class="small mut">${tr('Step')} ${F.i+1} ${tr('of')} ${F.V.length}</span></div>
    <div class="bpprog">${F.V.map((_,i)=>`<i class="${i<=F.i?'on':''}"></i>`).join('')}</div>
    ${ageSportHTML()}${n===1?ageEventHTML():''}
-   <h1>${tr(bpHead(n))}</h1>
+   <h1>${tr(bpHead(n))}</h1>${n===1&&hasPlan()?'':bpSub(n)}
    ${n===1&&hasPlan()?`<p class="mut" id="bpModeL">${bpModeLine()}</p>`:''}
    <form id="tbForm" class="panel bpform" novalidate><div id="bpFields">${F.f}</div>
     <p class="err" id="bpErr" hidden></p>
@@ -17402,7 +17406,7 @@ function vSetupPlan(){
   return `<div class="stack bps${st}" style="max-width:680px"><style>${bpStepCSS()}</style>
   <div class="row" style="justify-content:space-between;align-items:center">${st>1?`<button class="btn sm ghost" data-act="bpStep" data-v="${F.prev}">← ${tr('Back')}</button>`:`<p class="lbl" style="margin:0">${tr('Set up Tarmo')}</p>`}<span class="small mut">${tr('Step')} ${sc.n} ${tr('of')} ${sc.T}</span></div>
   <div class="bpprog">${Array.from({length:sc.T},(_,i)=>`<i class="${i<sc.n?'on':''}"></i>`).join('')}</div>
-  <h1>${tr(bpHead(st))}</h1>
+  <h1>${tr(bpHead(st))}</h1>${bpSub(st)}
   ${st===1&&n?(icuReady(),!S.icuApp?'':`<div class="wline2"><i></i>${tr('Connect your GPS device (about 5 minutes)')}${S.obWatch||S.obLater?'':S.icuApp?`<button type="button" data-act="obWatch">${tr('Connect')}</button>`:`<button type="button" data-act="obLater">${tr('Do this later')}</button>`}</div><p class="small mut" style="margin:-4px 0 0">${S.obWatch?tr('Device set-up opens as soon as you finish set-up.'):S.obLater?tr('No problem. It’s in Settings, under Devices and sync, when you’re ready.'):tr('Rides then arrive by themselves and sessions can go to your device.')}</p>`):''}
   ${ageSportHTML()}
   <form id="setupForm" class="panel stack bpform" novalidate>
