@@ -2386,15 +2386,15 @@ body.front header.top .brand{visibility:visible!important;position:relative!impo
 
 /* slide bar: two to four views or settings. five or more stay as separate buttons. it never starts or saves anything */
 :root{--sw:#1F2126}:root[data-theme="light"]{--sw:#E7E4DE}
-html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5))){position:relative;isolation:isolate;background:var(--sw)!important;border-radius:14px!important;padding:4px!important;gap:2px!important;height:auto!important;border:0!important}
-html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc),.fuelseg.fuelseg span{position:relative;border:0!important;border-radius:10px!important;min-height:36px!important;transition:color .18s}
-html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc)::after{content:'';position:absolute;inset:-4px 0}.flx.flx{display:flex!important;flex-wrap:nowrap}.flx>.chipc{flex:1 1 auto;justify-content:center;text-align:center}
-html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc):not(:has(input:checked),.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true]),.fuelseg.fuelseg input:not(:checked)+span{background:none!important;color:var(--fg)!important;opacity:.75}
-html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
-.slth{position:absolute;z-index:-1;border-radius:10px;background:var(--fg)}:is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5))).sliding>:is(button,.chipc),.fuelseg.sliding span{background:none!important}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth))){position:relative;isolation:isolate;background:var(--sw)!important;border-radius:14px!important;padding:4px!important;gap:2px!important;height:auto!important;border:0!important}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth)))>:is(button,.chipc),.fuelseg.fuelseg span{position:relative;border:0!important;border-radius:10px!important;min-height:36px!important;transition:color .18s}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth)))>:is(button,.chipc)::after{content:'';position:absolute;inset:-4px 0}.flx.flx{display:flex!important;flex-wrap:nowrap}.flx>.chipc{flex:1 1 auto;justify-content:center;text-align:center}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth)))>:is(button,.chipc):not(:has(input:checked),.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true]),.fuelseg.fuelseg input:not(:checked)+span{background:none!important;color:var(--fg)!important;opacity:.75}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth)))>button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.slth{position:absolute;z-index:-1;border-radius:10px;background:var(--fg)}:is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5):not(.slth))).sliding>:is(button,.chipc),.fuelseg.sliding span{background:none!important}
 .calseg.calseg{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}.calseg.calseg:has(.calbuild){grid-template-columns:minmax(0,1fr) auto!important}.calseg .swb{display:grid;grid-template-columns:1fr 1fr}
 .calseg .calbuild.calbuild{background:var(--bt)!important;border:0!important;border-radius:14px!important;color:var(--fg)!important;padding:0 18px!important;min-height:44px!important}.calseg .calbuild.on{background:var(--fg)!important;color:var(--bg)!important}
-.chipc.chipc,.nobar>button,.seg:has(>:nth-child(5))>button,.bpseg:has(>:nth-child(5))>button{border-radius:10px!important}
+.chipc.chipc,.nobar>button,.seg:has(>:nth-child(5):not(.slth))>button,.bpseg:has(>:nth-child(5):not(.slth))>button{border-radius:10px!important}
 .sosask .btn.btn{border:2px solid var(--fg)!important}.chip#topchip,#topchip{border-radius:14px!important}
 /* the small ones: icon buttons and small actions share the button's corner and grey; numbers and days to pick from share the choice's */
 .shico,.hib,.pvar,.nod,.lgb,.habt,.wline2 button,.fmon .fmshare,.ailink,.x:not(.wkdone .x){border-radius:14px!important;border-color:transparent!important;background-color:var(--bt)!important;color:var(--fg)}
