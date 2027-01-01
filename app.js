@@ -3293,7 +3293,7 @@ function strideHTML(r){const m=r.an.sm, B=strideBase(r), cmp=STC_CMP;
       return `${G.length?`<div class="stc-wrap">${G.map(x=>strideChart(r,x)).join('')}</div>`:''}
       ${rest.length?`<div class="stgrid">${rest.map(([k,l,v,u,c])=>`<div class="stt"><span class="small mut">${l}</span><span class="num">${v}<small>${u}</small></span>${c}</div>`).join('')}</div>`:''}
       ${G.length?`<button type="button" class="btn sm" data-act="stkShow" data-rid="${esc(r.id)}" data-k="${lines.join(',')}">${tr('See them together with pace and heart rate')}</button>`:''}`})()}
-    ${notes.length?`<p class="small">${notes.join(' ')}</p>`:''}${det('smHow',tr('What these mean'),`<div class="stack small"><p>${tr('Stride length is how far you travel with each step. Ground contact time is how long each foot is on the ground; shorter can mean you use less energy at the same pace. Vertical oscillation is how much you bounce, and vertical ratio is bounce compared with step length; lower is usually better. Running power, if your watch or footpod records it, is the work you’re putting in, so it rises on hills and into the wind even when pace drops. Each number is compared with your own steady runs over the last three months. Each graph shows how it changed from start to finish; the dashed line is your average for the run.')}</p>${m.dyn?'':`<p>${tr('Your watch didn’t record ground contact or bounce for this run, so only step length (worked out from your speed and cadence) is shown. Many Garmin and Coros watches record them, some with a chest strap or footpod.')}</p>`}</div>`,false)}</div>`}
+    ${notes.length?`<p class="small">${notes.join(' ')}</p>`:''}${det('smHow',tr('What these mean'),`<div class="stack small"><p>${tr('Stride length is how far you travel with each step. Ground contact time is how long each foot is on the ground; shorter can mean you use less energy at the same pace. Vertical oscillation is how much you bounce, and vertical ratio is bounce compared with step length; lower is usually better. Running power, if your watch or footpod records it, is the work you’re putting in, so it rises on hills and into the wind even when pace drops. Each number is compared with your own steady runs over the last three months. Each graph shows how it changed from start to finish; the thin line across is your average for the run.')}</p>${m.dyn?'':`<p>${tr('Your watch didn’t record ground contact or bounce for this run, so only step length (worked out from your speed and cadence) is shown. Many Garmin and Coros watches record them, some with a chest strap or footpod.')}</p>`}</div>`,false)}</div>`}
 /* one graph per stride measure, sharing a cursor: drag any of them to read all at the same point */
 const STC_COL={st:'#2FD4C8',c:'var(--violet)',gc:'#E8C547',pw:'#FF7A00'}, STC_SPAN={st:0.1,c:8,gc:15,pw:20};
 function strideChart(r,[k,l,v,u,c]){const an=r.an, ser=an[k], W=640,H=104,pl=40,pr=8,top=6,bot=18,RH=H-top-bot, col=STC_COL[k];
@@ -3749,7 +3749,7 @@ function periodHTML(){
     let B=[];
     if(k==='y'){for(let m=0;m<12;m++){const x=`${a.slice(0,4)}-${String(m+1).padStart(2,'0')}-01`,y=isoD(new Date(+a.slice(0,4),m+1,0,12));B.push({a:x,b:y,x:esc(fmtDate(x,{month:'narrow'})),tip:fmtDate(x,{month:'long'}),v:x>t?0:perStats(x,y).km,on:t>=x&&t<=y&&b>=t})}}
     else{let w=mondayOf(a);while(w<=b&&w<=t){const y=addDays(w,6),on=t>=w&&t<=y;B.push({a:w,b:y,x:esc(on?tr('This week'):sd(w)),tip:`${sd(w)} – ${sd(y)}`,v:perStats(w,y).km,on});w=addDays(w,7)}}
-    const mx=Math.max(1,...B.map(x=>x.v)),TT=isTarmo(),V=B.map(x=>{const Q=x.a>t?null:perStats(x.a,x.b<t?x.b:t),L=Q&&Q.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);return {id:x.a,lab:x.x,top:x.v?fmtKm(Math.round(x.v)):'',on:x.v>0,say:`${x.tip}: ${fmtKm(Math.round(x.v))} km`,cols:[[[x.v/mx*100,TT?x.on?'var(--fitl)':'var(--tbar)':'var(--fitl)',x.on&&!TT?.55:0]]],ttl:esc(k==='y'?x.tip:'')||xbWk(x.a),sub:Q&&Q.n?`${Q.n} ${tr(TT?(Q.n===1?'ride':'rides'):(Q.n===1?'run':'runs'))}${k==='y'?'':xbNow(x.a)}`:'',
+    const mx=Math.max(1,...B.map(x=>x.v)),TT=isTarmo(),V=B.map(x=>{const Q=x.a>t?null:perStats(x.a,x.b<t?x.b:t),L=Q&&Q.R.reduce((m,r)=>(+r.distanceKm||0)>(+m?.distanceKm||0)?r:m,null);return {id:x.a,lab:x.x,top:x.v?fmtKm(Math.round(x.v)):'',on:x.v>0,say:`${x.tip}: ${fmtKm(Math.round(x.v))} km`,cols:[[[x.v/mx*100,x.on?'var(--fitl)':'var(--tbar)',0]]],ttl:esc(k==='y'?x.tip:'')||xbWk(x.a),sub:Q&&Q.n?`${Q.n} ${tr(TT?(Q.n===1?'ride':'rides'):(Q.n===1?'run':'runs'))}${k==='y'?'':xbNow(x.a)}`:'',
       det:()=>!Q||!Q.n?`<p class="mut xbn">${tr(x.a>t?'Still to come.':TT?'No rides logged.':'No runs logged.')}</p>`:`<div class="xbz two"><div><span>${tr('Distance')}</span><b>${fmtKm(Math.round(Q.km*10)/10)} km</b></div><div><span>${tr('Time')}</span><b>${wrHM(Q.sec/60)}</b></div>${Q.up>0?`<div><span>${tr('Elevation')}</span><b>${Math.round(Q.up).toLocaleString('en-GB')} m</b></div>`:''}</div>${L?`<p class="mut xbn">${tr(TT?'Longest ride':'Longest run')}</p>${xbRow(L)}`:''}${k==='y'?cfGo(`data-act="perMonth" data-m="${x.a}"`,`${tr('See')} ${esc(x.tip)}`,''):cfGo(`data-act="weekOv" data-m="${x.a}"`,tr('See the whole week'),'')}`}});
     chart=UI.chart(tr(k==='y'?'Kilometres each month':'Kilometres each week'),xbHTML('perkm',V,{labs:k==='y'?12:6,a:tr(k==='y'?'Choose a month':'Choose a week')})+(B.some(x=>x.on&&x.v)?UI.m(tr(k==='y'?'Amber bar: this month, not finished yet.':'Amber bar: this week, not finished yet.')):'')+xbBox('perkm'));
   }
@@ -4096,7 +4096,7 @@ function effortMixHTML(){
   const mix=rows.filter(r=>r.tot>600).length?UI.chart(tr('Easy, moderate and hard'),`${F}${MW.bars}
     ${UI.key([['var(--x-easy)',tr('Easy')],['var(--c-mod)',tr('Moderate')],['var(--hard)',tr('Hard')],['var(--fg)',tr('80% easy'),'dash']])}${MW.det}${msg?`<p>${msg}</p>`:''}${det('emHow',tr('How this works'),`<p class="small">${isTarmo()?tr('Each bar is a week, split by time spent with your heart rate under 80% of your maximum (easy), 80 to 87% (moderate) and above 87% (hard).'):thrHr()?`${tr('Each bar is a week. Easy is a heart rate under 80% of your maximum. Moderate goes up to 2% above your threshold heart rate, and hard is above that.')} ${tr('Planned reps quicker than your threshold pace count as hard.')}`:`${tr('Each bar is a week. Easy is a heart rate under 80% of your maximum, moderate is 80 to 92%, and hard is above that.')} ${tr('Planned reps quicker than your threshold pace count as hard.')}`} ${tr('A run with no heart rate is counted from the effort you gave it: 1 to 4 is easy, 5 and 6 moderate, 7 and over hard. Many coaches aim for around 80% easy over a training block.')}</p>`,false)}`):UI.card(tr('Easy, moderate and hard'),F+UI.m(tr('Log a run to start')));
   if(rp.length>=3)S.charts.arpe4={type:'line',xLabels:rp.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Effort',values:rp.map(r=>+r.rpe),cls:'acc'}],yMin:1,yMax:10,h:150,dots:1,area:0,ticks:[1,5,10],go:goRev(rp,r=>`${tr('effort')} ${r.rpe}`)};
-  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${chGo('arpe4')}${UI.m(tr('Your effort score for each session in the last four weeks. 10 is maximum effort.'))}`:UI.m(tr('Give three sessions an effort score and this chart appears.')));
+  return mix+(rp.length>=3?UI.chart:UI.card)(tr('How hard sessions felt'),rp.length>=3?`<div class="chart" data-chart="arpe4"></div>${chGo('arpe4')}${UI.m(tr('Your effort score for each session in the last four weeks. 10 is maximum effort.'))}`:UI.m(tr('Give three sessions an effort score to see this chart.')));
 }
 function weekOverview(a){
   const b=addDays(a,6), rs=runReviews().filter(r=>r.date>=a&&r.date<=b), km=rs.reduce((x,r)=>x+(+r.distanceKm||0),0), sec=rs.reduce((x,r)=>x+runNums(r).sec,0);
@@ -8488,7 +8488,7 @@ async function applyBreak(push){
     await save(S.refs.breaks.doc(b.id),b);
     if(push)await pushPlanBack(b,push);
     try{await S.refs.edits.doc(rid()).set({sessionId:'breaks',at:now,summary:`${BREAK_KIND[b.reason].label} ${fmtDate(b.from)}–${fmtDate(b.to)}: ${changes.length} sessions adjusted${push?`, plan pushed back ${push} weeks`:''}`})}catch(e){}
-    closeSheet();toast(push?`Plan adjusted and pushed back ${push} week${push===1?'':'s'}`:'Plan adjusted');
+    closeSheet();toast(push?`Plan moved back ${push} week${push===1?'':'s'}`:'Plan adjusted');
   }catch(e){toast(errMsg(e),true)}
 }
 async function pushPlanBack(b,K){
@@ -10433,7 +10433,7 @@ async function saveFile(filename,data){
 }
 async function importJSON(text,btn){
   let d;try{d=JSON.parse(text)}catch(e){return toast('That file can’t be read. Choose the copy you saved from Settings.',true)}
-  if(!d||!d.profile||!Array.isArray(d.weeks))return toast('That doesn’t look like a Tarmo export.',true);
+  if(!d||!d.profile||!Array.isArray(d.weeks))return toast('That isn’t a Tarmo backup. Choose the file you saved from Settings.',true);
   const n=(d.checkins||[]).length+(d.reviews||[]).length+(d.nutrition||[]).length;
   if(!(await confirmBox(`Restore this export? It contains a ${d.weeks.length}-week plan, ${(d.checkins||[]).length} check-ins, ${(d.reviews||[]).length} reviews and ${(d.nutrition||[]).length} nutrition days. Matching records here will be overwritten.`,'Restore')))return;
   const b=tBase(S.uid), E=[];
@@ -10449,7 +10449,7 @@ async function importJSON(text,btn){
   (d.archive||[]).forEach(x=>{if(x&&x.planId&&x.week)E.push([`${b}/ridelogs/archive/${x.planId}-w${pad(x.week)}`,x])});
   if(!healthOn()||!periodOn())for(let i=E.length-1;i>=0;i--){const x=hIn(E[i][0],E[i][1]);if(x===null)E.splice(i,1);else E[i][1]=x}
   if(btn)btn.disabled=true;
-  try{const extra=Object.keys(S.weeks).map(Number).filter(w=>!keep.has(w));await S.db.batchSet(E,(i,t)=>{if(btn)btn.textContent=`Restoring ${i} of ${t}…`});for(const w of extra)await S.db.doc(`${b}/rideplan/weeks/w${pad(w)}`).delete();toast(`Restored ${n} records and your plan`);location.hash='#dashboard'}
+  try{const extra=Object.keys(S.weeks).map(Number).filter(w=>!keep.has(w));await S.db.batchSet(E,(i,t)=>{if(btn)btn.textContent=`Restoring ${i} of ${t}…`});for(const w of extra)await S.db.doc(`${b}/rideplan/weeks/w${pad(w)}`).delete();toast('Your backup is back in place');location.hash='#dashboard'}
   catch(e){toast(errMsg(e),true)}
   if(btn){btn.disabled=false;btn.textContent='Restore from JSON export'}
 }
@@ -10958,7 +10958,7 @@ function openStkNew(){const L=stkNewList();stkSeen();if(!L.length)return;if(L.le
 function det(k,summary,body,def,id){
   if(GUIDE_K[k]&&!S.inGuide){const [sec,g]=GUIDE_K[k],G=(S.guide||(S.guide={}));G[g]=G[g]||{sec,parts:{}};G[g].parts[k]=[summary,body];
     const shown=S.gShown||(S.gShown=new Set());if(shown.has(g))return '';shown.add(g);
-    return `<button type="button" class="ginfo" data-act="guideGo" data-g="${g}" aria-label="${esc(tr('Guide')+': '+tr(GUIDE_T[g]))}"><span aria-hidden="true">i</span></button>`}
+    return `<button type="button" class="ginfo" data-act="guideGo" data-g="${g}" data-l="${esc(tr('How this works'))}" aria-label="${esc(tr('Guide')+': '+tr(GUIDE_T[g]))}"><span aria-hidden="true">i</span></button>`}
   const o=S.open[k]??def;return `<details data-k="${k}" ${id?`id="${id}"`:''} ${o?'open':''}><summary>${summary}</summary><div>${body}</div></details>`}
 /* "More about this session": one card of rows, each with an icon, a short title and a one-line preview */
 const MICON={bSteps:'<path d="M4 6h12M4 10h12M4 14h8"/>',bWarm:'<path d="M10 3c2 3-2 4 0 7s-2 4 0 7"/>',bWhy:'<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v.5"/>',bEv:'<path d="M4 16V9M8 16V5M12 16v-4M16 16V7"/>',
@@ -12809,7 +12809,7 @@ function ciBoxHTML(){if(S.readonly||isTarmo()&&route()==='x')return '';const T=t
   return UI.card(tr('Your check-in'),`${c?`<div>${UI.st(CI_COL[c.status],tr(CI_WORD[c.status]))}<p style="margin-top:4px">${esc(c.date===today()?ciText(c):(c.summary||'').split(/(?<=\.) /)[0])}</p></div>${ciRowsHTML(c)}${(c.reasons||[]).length?UI.fold('ciWhy',tr('Why this rating'),'',`<ul style="margin:0;padding-left:18px">${c.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`):''}`:`<p>${tr('Three quick questions about sleep, energy and your legs. Tarmo tells you whether to train as planned.')}</p>`}
    <button class="btn ${T.c?'sm':'primary block'}" ${T.c?'style="align-self:flex-start"':''} data-act="checkin" data-id="${esc(T.id)}">${T.c?tr('Edit check-in'):tr('Check in today')}</button>`,{c:'cibox',r:c?`<small>${esc(when(c.date))}</small>`:''})}
 /* sleep, energy and legs on one chart, all scored the same way */
-function feltHTML_P(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times and this chart appears.')));
+function feltHTML_P(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times to see this chart.')));
   const a=ci[0].date,n=diffDays(a,ci[ci.length-1].date)+1,by={};ci.forEach(c=>by[c.date]=c);const D=Object.keys(by).sort();
   S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',0],['Energy','energy','nrg',-.06],['Legs','soreness','lgs',.06]].map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+o:null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:0,area:0,h:170,fmtY:v=>Math.round(v)};
   return UI.chart(tr('How you’ve felt'),`${UI.key(CI_LINES.map(([l,k,c])=>[c,tr(l),'ln']))}<div class="chart" data-chart="afelt"></div>${UI.m(tr('5 is always the best score.'))}`)}
@@ -13243,10 +13243,10 @@ function adjForm(k,id){
 async function submitAdj(form){
   const id=S.sheetCtx, s=sessionById(id), k=form.dataset.k, fd=new FormData(form);
   try{
-    if(k==='move'){const d=fstr(fd,'date');if(!isDate(d))return toast('Choose a valid date',true);
+    if(k==='move'){const d=fstr(fd,'date');if(!isDate(d))return toast('Choose a date.',true);
       if(!(await confirmBox(`Move “${s.title}” to ${fmtDate(d)}?`,'Move')))return;
       await mutateSession(id,x=>{x.date=d},`Moved from ${fmtDate(s.date)} to ${fmtDate(d)}`);toast('Session moved');}
-    if(k==='repeat'){const d=fstr(fd,'date');if(!isDate(d))return toast('Choose a valid date',true);
+    if(k==='repeat'){const d=fstr(fd,'date');if(!isDate(d))return toast('Choose a date.',true);
       if(!(await confirmBox(`Add a repeat of “${s.title}” on ${fmtDate(d)}?`,'Add repeat')))return;
       const W=clone(S.weeks[s.week]);const c=snapshotOf(W.sessions.find(x=>x.id===id));c.id=`w${s.week}-rep-${rid()}`;c.date=d;c.status='planned';c.notes='';c.title=c.title+' (repeat)';derive(c);c.original=snapshotOf(c);W.sessions.push(c);
       await save(weekRef(s.week),W);try{await S.refs.edits.doc(rid()).set({sessionId:c.id,week:s.week,at:new Date().toISOString(),summary:`Created as a repeat of ${s.title} (${fmtDate(s.date)})`})}catch(e){}toast('Repeat added');}
@@ -13714,8 +13714,8 @@ function lineA(vals,o){
   const d=pts.map((p,k)=>(k?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' '), last=pts[pts.length-1], gid='la'+Math.random().toString(36).slice(2,7);
   const F=o.f||(o.inv?'pace':'n0'),fv=v=>F==='pace'?fmtClock(Math.round(v)):F==='n1'?v.toFixed(1):String(Math.round(v)), wk0=i=>addDays(mondayOf(today()),-7*(n-1-i));
   return `<svg class="linea scrub" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label||'')}"${scrubA(W,H,pts.map(q=>[X(q[0]),`${o.xl?o.xl[q[0]]:tr('Week of')+' '+fmtDate(wk0(q[0]),{day:'numeric',month:'short'})}\n${fv(q[1])}${o.u||''}`,Y(q[1])]),{a:[Y(lo),Y(hi)],v:[lo,hi],f:F,x0:pd})}><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".38"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
-    ${o.goal!=null?`<line x1="${pd}" x2="${W-pd}" y1="${Y(o.goal).toFixed(1)}" y2="${Y(o.goal).toFixed(1)}" stroke="var(--mut)" stroke-dasharray="4 4"/><text x="${pd}" y="${(Y(o.goal)-5).toFixed(1)}" fill="var(--mut)" font-size="11" text-anchor="start">${esc(o.goalLabel||'')}</text>`:''}
-    ${o.proj&&o.proj.v!=null?`<line x1="${X(last[0]).toFixed(1)}" y1="${Y(last[1]).toFixed(1)}" x2="${X(tot).toFixed(1)}" y2="${Y(o.proj.v).toFixed(1)}" stroke="var(--brand)" stroke-width="2" stroke-dasharray="2 4" opacity=".7"/><circle cx="${X(tot).toFixed(1)}" cy="${Y(o.proj.v).toFixed(1)}" r="3.5" fill="none" stroke="var(--brand)" stroke-width="1.5" opacity=".8"/>`:''}
+    ${o.goal!=null?`<line x1="${pd}" x2="${W-pd}" y1="${Y(o.goal).toFixed(1)}" y2="${Y(o.goal).toFixed(1)}" stroke="var(--mut)"/><text x="${pd}" y="${(Y(o.goal)-5).toFixed(1)}" fill="var(--mut)" font-size="11" text-anchor="start">${esc(o.goalLabel||'')}</text>`:''}
+    ${o.proj&&o.proj.v!=null?`<line x1="${X(last[0]).toFixed(1)}" y1="${Y(last[1]).toFixed(1)}" x2="${X(tot).toFixed(1)}" y2="${Y(o.proj.v).toFixed(1)}" stroke="var(--brand)" stroke-width="2" opacity=".5"/><circle cx="${X(tot).toFixed(1)}" cy="${Y(o.proj.v).toFixed(1)}" r="3.5" fill="none" stroke="var(--brand)" stroke-width="1.5" opacity=".8"/>`:''}
     <path d="${d} L${X(last[0]).toFixed(1)} ${H-2} L${X(pts[0][0]).toFixed(1)} ${H-2} Z" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round"/>
     ${pts.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="${p===last?5:3.5}" fill="${p===last?'var(--brand)':'var(--bg2)'}" stroke="var(--brand)" stroke-width="2"/>`).join('')}</svg>`;
 }
@@ -13856,7 +13856,7 @@ function yearHTML(){
       return (isTarmo()?hero:'')+UI.card(tr('Year so far'),`${UI.figs([[tr('Distance'),fmtKm(Math.round(km)),'km'],[tr(YR.noun),runs.length],[tr('Time'),Math.round(sec/3600),'h']],3)}
           ${goalKm>0?`<div class="row ysp"><span class="mut">${tr('Goal')} ${fmtKm(goalKm)} km</span><span>${Math.min(999,Math.round(km/goalKm*100))}%</span></div><div class="ybar"><i style="width:${Math.min(100,km/goalKm*100)}%"></i></div>`:''}
           ${UI.row(goalKm>0?tr('Change the distance goal'):tr('Set a distance goal'),'','data-act="yrGoal"')}${UI.m(`${tr('All time')}: ${YR.acts().length.toLocaleString('en-GB')} ${tr(String(YR.noun).toLowerCase())}`)}`)
-        +(S.charts.ypmc&&pm.length>=14?UI.chart(tr('Fitness, fatigue and form'),`${ffTog()}<div class="chart pmc" data-chart="ypmc"></div>${ffNote()}`):UI.card(tr('Fitness, fatigue and form'),UI.m(tr('Two weeks of training with heart rate or effort ratings and this line appears.'))))
+        +(pm.length>=14?UI.card('',UI.row(tr('Fitness this year'),`${Math.round(pm[0].ctl)} → ${Math.round(last.ctl)}`,'data-act="anTab" data-v="fit"')):UI.card(tr('Fitness, fatigue and form'),UI.m(tr('Log two weeks of training with heart rate or effort to see this chart.'))))
         +UI.card(tr('Consistency'),monthsHTML(Y),{r:`<small>${weekStreak()}${tr('-week streak')}</small>`})},
     train:()=>{
       const wk=Array.from({length:8},(_,i)=>mondayOf(addDays(end,-7*(7-i)))), ref=hrMaxRef();
@@ -13949,34 +13949,34 @@ function vAnalytics_P(){
   const weeks=Array.from({length:N},(_,i)=>i+1).filter(w=>{const r=weekRange(w);return r[0]<=rg[1]&&r[1]>=rg[0]&&w<=lastW});
   const ws=weeks.map(weekStats);
   if(A.week==null||A.week>N)A.week=cw>=2&&cw<=N+1?Math.min(N,cw===N+1?N:cw-1):1;
-  const NE=(n,need,what)=>`<div class="empty small"><p>${n} of ${need} ${what} logged. This chart appears when you reach ${need}.</p></div>`;
+  const NE=(n,need,one,many)=>{const k=need-n;return `<p class="nodata">${tr('To see this chart, log')} ${k} ${tr(k===1?one:many)}.</p>`};
   const C=(id,spec)=>{S.charts[id]=spec;return `<div class="chart" data-chart="${id}"></div>${chGo(id)}`};
   /* one chart to a card, each with its own full-screen button when there's something to show */
   const chCard=(t,body,leg,foot)=>/data-chart=|data-xb=/.test(body)?`<div class="panel stack chartx ccard" data-title="${esc(tr(t))}"><p class="lbl">${tr(t)}</p>${leg||''}${body}${foot||''}</div>`:`<div class="panel stack ccard"><p class="lbl">${tr(t)}</p>${body}</div>`;
   // planned vs completed
   const vw=volWeeks(rg[0],rg[1]<t?rg[1]:t,26); 
-  const volume=vw.length&&S.reviews.length?volChart('avol',vw):NE(0,1,'runs');
-  const sess=ws.length&&S.reviews.length?(()=>{const mx=Math.max(1,...ws.map(w=>w.planned));return xbHTML('asess',weeks.map((w,i)=>{const q=ws[i],c=Math.round(q.credit*10)/10;return {id:'w'+w,lab:'W'+w,on:q.planned>0,say:`${tr('Week')} ${w}: ${c} ${tr('of')} ${q.planned}`,cols:[[[q.planned/mx*100,'var(--mut)']],[[c/mx*100,'var(--fitl)']]],ttl:`${tr('Week')} ${w}, ${wkDates(q.rg)}`,sub:`<i class="xbk" style="background:var(--mut)"></i>${q.planned} ${tr('planned')} <i class="xbk" style="background:var(--fitl)"></i>${q.done} ${tr('done')}`,det:()=>wkRows(wkView(w).L)}}))+xbBox('asess')})():NE(0,1,'sessions');
+  const volume=vw.length&&S.reviews.length?volChart('avol',vw):NE(0,1,'more run','more runs');
+  const sess=ws.length&&S.reviews.length?(()=>{const mx=Math.max(1,...ws.map(w=>w.planned));return xbHTML('asess',weeks.map((w,i)=>{const q=ws[i],c=Math.round(q.credit*10)/10;return {id:'w'+w,lab:'W'+w,on:q.planned>0,say:`${tr('Week')} ${w}: ${c} ${tr('of')} ${q.planned}`,cols:[[[q.planned/mx*100,'var(--mut)']],[[c/mx*100,'var(--fitl)']]],ttl:`${tr('Week')} ${w}, ${wkDates(q.rg)}`,sub:`<i class="xbk" style="background:var(--mut)"></i>${q.planned} ${tr('planned')} <i class="xbk" style="background:var(--fitl)"></i>${q.done} ${tr('done')}`,det:()=>wkRows(wkView(w).L)}}))+xbBox('asess')})():NE(0,1,'more session','more sessions');
   /* extra runs count as long when they last 75 minutes, or are half as long again as your usual run */
   const RK=S.reviews.filter(r=>isRun(r.type||'run')&&+r.distanceKm>0&&doneish(r.completion||'done')&&inRange(r.date,rg)),mk=avg(RK.map(r=>+r.distanceKm))||0,longs=RK.filter(r=>r.type==='long'||!r.sessionId&&r.type!=='test'&&(runNums(r).sec>=4500||+r.distanceKm>=Math.max(8,mk*1.5))).sort((a,b)=>a.date.localeCompare(b.date));
-  const longC=longs.length>=3?C('along',{type:'line',xLabels:longs.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Long run km',values:longs.map(r=>r.distanceKm),cls:'acc'}],go:goRev(longs,r=>`${fmtKm(r.distanceKm)} km`)}):NE(longs.length,3,'long runs');
+  const longC=longs.length>=3?C('along',{type:'line',xLabels:longs.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Long run km',values:longs.map(r=>r.distanceKm),cls:'acc'}],go:goRev(longs,r=>`${fmtKm(r.distanceKm)} km`)}):NE(longs.length,3,'more long run','more long runs');
   const qSess=allSessions().filter(s=>s.type==='quality'&&inRange(s.date,rg)&&s.date<=t);
   const qDone=qSess.filter(s=>['done','modified'].includes(effStatus(s))).length;
   const qrv=S.reviews.filter(r=>r.type==='quality'&&inRange(r.date,rg)&&r.splits?.some(x=>x!=null)).sort((a,b)=>a.date.localeCompare(b.date));
   const spread=qrv.map(r=>{const v=r.splits.filter(x=>x!=null);const s=sessionById(r.sessionId);const km=s?.intervalKm||1;return {r,d:r.date,range:Math.round((Math.max(...v)-Math.min(...v))/km),pace:Math.round(avg(v)/km),tgt:s?Math.round((paceSec(s.paceMin)+paceSec(s.paceMax))/2):null}});
-  const paceC=spread.length>=2?C('apace',{type:'line',xLabels:spread.map(x=>fmtDate(x.d,{day:'numeric',month:'short'})),series:[{name:'Avg rep pace',values:spread.map(x=>x.pace),cls:'acc'},{name:'Target midpoint',values:spread.map(x=>x.tgt),cls:'mut',dash:true}],fmtY:v=>fmtClock(v),invert:true,go:goRev(spread.map(x=>x.r))}):NE(spread.length,2,'hard sessions with splits');
+  const paceC=spread.length>=2?C('apace',{type:'line',xLabels:spread.map(x=>fmtDate(x.d,{day:'numeric',month:'short'})),series:[{name:'Avg rep pace',values:spread.map(x=>x.pace),cls:'acc'},{name:'Target midpoint',values:spread.map(x=>x.tgt),cls:'mut',dash:true}],fmtY:v=>fmtClock(v),invert:true,go:goRev(spread.map(x=>x.r))}):NE(spread.length,2,'more hard session with splits','more hard sessions with splits');
   const rpeR=rv.filter(r=>r.rpe);
-  const rpeC=rpeR.length>=3?C('arpe',{type:'line',xLabels:rpeR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Session effort',values:rpeR.map(r=>r.rpe),cls:'acc'}],yMin:1,yMax:10,go:goRev(rpeR,r=>`${tr('effort')} ${r.rpe}`)}):NE(rpeR.length,3,'sessions with an effort score');
+  const rpeC=rpeR.length>=3?C('arpe',{type:'line',xLabels:rpeR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Session effort',values:rpeR.map(r=>r.rpe),cls:'acc'}],yMin:1,yMax:10,go:goRev(rpeR,r=>`${tr('effort')} ${r.rpe}`)}):NE(rpeR.length,3,'more session with an effort score','more sessions with an effort score');
   const ratR=rv.filter(r=>r.rating);
-  const ratC=ratR.length>=3?C('arat',{type:'line',xLabels:ratR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Rating',values:ratR.map(r=>r.rating),cls:'fg'}],yMin:1,yMax:5,go:goRev(ratR)}):NE(ratR.length,3,'rated sessions');
+  const ratC=ratR.length>=3?C('arat',{type:'line',xLabels:ratR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Rating',values:ratR.map(r=>r.rating),cls:'fg'}],yMin:1,yMax:5,go:goRev(ratR)}):NE(ratR.length,3,'more rated session','more rated sessions');
   const wl=(k,name,cls)=>ci.length>=3?C('aw_'+k,{type:'line',xLabels:ci.map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name,values:ci.map(c=>c[k]),cls}],yMin:1,yMax:5,h:130}):'';
   const pairs=S.checkins.filter(c=>inRange(c.date,rg)).map(c=>{const r=reviewFor(c.sessionId);return r&&r.rpe?{x:readinessScore(c),y:r.rpe}:null}).filter(Boolean);
-  const scat=pairs.length>=6?C('ascat',{type:'scatter',points:pairs,xMin:1,xMax:5,yMin:1,yMax:10,xLabel:'Check-in score (1–5)',yLabel:'Effort'}):NE(pairs.length,6,'check-ins paired with a review');
+  const scat=pairs.length>=6?C('ascat',{type:'scatter',points:pairs,xMin:1,xMax:5,yMin:1,yMax:10,xLabel:'Check-in score (1–5)',yLabel:'Effort'}):NE(pairs.length,6,'more session on a day you’ve checked in','more sessions on days you’ve checked in');
   const pastPlanned=allSessions().filter(s=>s.type!=='rest'&&inRange(s.date,rg)&&s.date<t);
   const missed=pastPlanned.filter(s=>effStatus(s)==='missed').length, restInstead=pastPlanned.filter(s=>effStatus(s)==='rest').length;
   const hrR=S.reviews.filter(r=>(r.type==='easy'||r.type==='long')&&r.avgHr&&inRange(r.date,rg)).sort((a,b)=>a.date.localeCompare(b.date));
-  const hrC=hrR.length>=3?C('ahr',{type:'line',xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Average heart rate, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}],go:goRev(hrR,r=>`${r.avgHr} bpm`)}):'';
-  const rhrC=ci.filter(c=>c.rhr).length>=3?C('arhr',{type:'line',xLabels:ci.filter(c=>c.rhr).map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name:'Resting heart rate',values:ci.filter(c=>c.rhr).map(c=>c.rhr),cls:'fg'}]}):'';
+  const hrC=hrR.length>=3?C('ahr',{type:'line',minSpan:20,xLabels:hrR.map(r=>fmtDate(r.date,{day:'numeric',month:'short'})),series:[{name:'Average heart rate, easy & long runs',values:hrR.map(r=>r.avgHr),cls:'acc'}],go:goRev(hrR,r=>`${r.avgHr} bpm`)}):'';
+  const rhrC=ci.filter(c=>c.rhr).length>=3?C('arhr',{type:'line',minSpan:20,xLabels:ci.filter(c=>c.rhr).map(c=>fmtDate(c.date,{day:'numeric',month:'short'})),series:[{name:'Resting heart rate',values:ci.filter(c=>c.rhr).map(c=>c.rhr),cls:'fg'}]}):'';
   const sel=(k,opts)=>`<label class="ddl"><select data-an="${k}" aria-label="${k==='period'?'Time period':'Session type'}">${opts.map(([v,l])=>`<option value="${v}" ${A[k]===v?'selected':''}>${l}</option>`).join('')}</select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></label>`;
   const TABS=AN_TABS, tab=S.anTab;
   const P={year:()=>yearHTML(),fit:()=>fitTabHTML(),
@@ -13991,7 +13991,7 @@ function vAnalytics_P(){
      <div class="panel stat"><p class="lbl">Rest instead</p><div class="num">${restInstead}</div><p class="sub">Planned sessions</p></div>
      <div class="panel stat"><p class="lbl">Not logged</p><div class="num ${missed?'':''}">${missed}</div><p class="sub">Past sessions without a log</p></div></div>
    <div class="grid g2 cgrid">
-     ${chCard('Weekly km',volume)}
+     ${chCard('Planned and done each week',volume)}
      ${chCard('Sessions each week',sess)}
      ${chCard('Long-run distance (km)',longC)}
      ${chCard('Interval pace against target (/km)',paceC,spread.length>=2?`<div class="legend"><span><i style="background:var(--acc)"></i>${tr('Average rep')}</span><span><i style="background:var(--mut)"></i>${tr('Target')}</span></div>`:'',spread.length>=2?`<p class="small mut">${tr('Gap between your quickest and slowest rep, last session')}: ${spread[spread.length-1].range} s ${tr('per km')}.</p>`:'')}
@@ -14000,7 +14000,7 @@ function vAnalytics_P(){
   const WELL=`<div class="grid g2 cgrid wellsec">
      ${ci.length>=3?chCard('Motivation',wl('motivation','Motivation','fg')):''}
      ${chCard('Check-in score against effort',scat)}
-     ${chCard('Heart rate on easy and long runs',hrC||NE(hrR.length,3,'easy or long runs with heart rate'))}${rhrC?chCard('Resting heart rate',rhrC):''}</div>`;
+     ${chCard('Heart rate on easy and long runs',hrC||NE(hrR.length,3,'more easy or long run with heart rate','more easy or long runs with heart rate'))}${rhrC?chCard('Resting heart rate',rhrC):''}</div>`;
   return `<div class="stack anp">${anBack()}<h1>${tr(TABS.find(x=>x[0]===tab)[1])}</h1><div class="stack">${dupHead(P[tab](),TABS.find(x=>x[0]===tab)[1])}${anyGarmin()||S.sync?.device==='garmin'?garminNote():''}</div></div>`;
 }
 function weeklyReviewHTML(w){
@@ -15326,7 +15326,7 @@ function pmcSVG(sp,W){
   /* fatigue and form are drawn first, so the fitness line stays on top */
   [['atl','fatigue',1.8],['tsb','form',2.2],['ctl','tfit',2.8]].filter(([k])=>on(k)).forEach(([k,c,w])=>{
     if(na>1)s+=`<path class="pl-${k}" d="${path(k,YL,0,na)}" fill="none" style="stroke:var(--${c})" stroke-width="${w}" stroke-linejoin="round"/>`;
-    if(nf)s+=`<path class="pl-${k}" d="${path(k,YL,Math.max(0,na-1))}" fill="none" style="stroke:var(--${c})" stroke-width="${w}" stroke-linejoin="round" stroke-dasharray="5 4"/>`;
+    if(nf)s+=`<path class="pl-${k}" d="${path(k,YL,Math.max(0,na-1))}" fill="none" style="stroke:var(--${c})" stroke-width="${w}" stroke-linejoin="round" stroke-opacity=".5"/>`;
     s+=`<circle class="pl-${k}" cx="${X(n-1).toFixed(1)}" cy="${(k==='tsb'?YT:YL)(val(pts[n-1],k)).toFixed(1)}" r="4" style="fill:var(--${c})"/>`});
   const long=n>1&&diffDays(pts[0].d,pts[n-1].d)>400,xd=d=>fmtDate(d,long?{month:'short',year:'2-digit'}:{day:'numeric',month:'short'}),step=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/70))));
   {const m=Math.max(1,Math.min(n-1,Math.floor(iw/70))),tx=nf&&!sp.pure?X(na-1):-99;for(let j=0;j<m;j++){const k=Math.round(j*(n-1)/m);if(j===0&&sp.pure||Math.abs(X(k)-tx)<50||X(n-1)-X(k)<(sp.pure&&sp.endL?105:52))continue;s+=`<text class="ct" x="${X(k).toFixed(1)}" y="${H-8}" text-anchor="${j?'middle':'start'}">${esc(xd(pts[k].d))}</text>`}}
@@ -15476,6 +15476,7 @@ function chartSVG(sp,W){
   }
   const vals=sp.series.flatMap(s=>s.values).filter(v=>v!=null&&isFinite(v));
   let lo=sp.yMin??(sp.type==='bars'?0:Math.min(...vals)), hi=sp.yMax??Math.max(...vals);
+  if(sp.yMin==null&&sp.type!=='bars'&&sp.minSpan&&hi-lo<sp.minSpan){const m_=(hi+lo)/2;lo=m_-sp.minSpan/2;hi=m_+sp.minSpan/2}
   if(sp.yMin==null&&sp.type!=='bars'){const pd_=(hi-lo)*0.15||1;lo=lo-pd_;hi=hi+pd_}
   if(hi===lo)hi=lo+1;
   /* round numbers up the side: 1, 2, 5, 10… (paces in 5, 10, 15, 30 seconds); fixed scales such as RPE keep their own ends */
@@ -15484,7 +15485,7 @@ function chartSVG(sp,W){
     else{if(sp.type==='bars'&&hi<=1)hi=1;const st=St.find(x=>x*(sp.h<160?3:5)>=hi-lo&&!(sp.type==='bars'&&x<1))||St[St.length-1];lo=sp.type==='bars'||sp.yMin===0?0:Math.max(sp.invert||lo<0?-1e9:0,Math.floor(lo/st)*st);hi=lo+Math.ceil((hi-lo)/st)*st;ticks=Math.max(1,Math.round((hi-lo)/st))}}
   const Y=v=>sp.invert?t+(v-lo)/(hi-lo)*ih:t+ih-(v-lo)/(hi-lo)*ih;
   const TK=sp.ticks||Array.from({length:ticks+1},(_,i)=>lo+(hi-lo)*i/ticks);
-  for(let i=0;i<TK.length;i++){const v=TK[i];const y=Y(v);svg+=`<line class="cg" x1="${l}" x2="${l+iw}" y1="${y}" y2="${y}" ${i?'stroke-dasharray="2 3"':''}/><text class="ct" x="${l-6}" y="${y+3}" text-anchor="end">${esc(fmtY(Math.round(v*10)/10))}</text>`}
+  for(let i=0;i<TK.length;i++){const v=TK[i];const y=Y(v);svg+=`<line class="cg" x1="${l}" x2="${l+iw}" y1="${y}" y2="${y}" ${i?'stroke-opacity=".6"':''}/><text class="ct" x="${l-6}" y="${y+3}" text-anchor="end">${esc(fmtY(Math.round(v*10)/10))}</text>`}
   const labels=sp.labels||sp.xLabels, n=labels.length, step=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/62))));
   if(sp.type==='bars'){
     const gw=iw/n, ns=sp.series.length, bw=Math.min(22,(gw*0.72)/ns);
@@ -15541,7 +15542,8 @@ function unlockPage(){if(PGY==null)return;const y=PGY,k=PGK;PGY=null;document.do
 function closeSheet(){if(S.gl&&S.sheetKind==='gym1'){glStop();S.gl=null}if(S.sheetKind==='checkin')ciDraftClear();S.plnOpen=null;S.plnText='';if(S.sheetKind==='coach')coachEnd();$('#sheet').hidden=true;$('#sheetin').innerHTML='';$('#sheethd').innerHTML='';$('#sheetft').innerHTML='';{const s=$('#sheet');s.style.top=s.style.bottom=s.style.height='';s.classList.remove('kb','hasft','onplan')}S.wbPlan=false;S.under=null;S.dirty=false;{const x=$('#toast');if(x&&x.dataset.term){x.hidden=true;delete x.dataset.term}}unlockPage();S.sheetKind=null;S.sheetCtx=null;lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true});render()}
 function confirmBox(msg,ok,kind,typed){
   return new Promise(res=>{const c=$('#confirm');
-    $('#confirmin').innerHTML=`<p style="font-size:17px">${esc(msg)}</p>${typed?`<div class="fld"><label for="cf_t">Type DELETE to confirm</label><input id="cf_t" autocomplete="off"></div>`:''}<div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cfNo">Cancel</button><button class="btn ${kind==='danger'?'danger':'primary'}" id="cfYes" style="${kind==='danger'?'':'font-size:17px'}" ${typed?'disabled':''}>${esc(ok)}</button></div>`;
+    const qm=/^([\s\S]*?\?)\s+([\s\S]+)$/.exec(msg);
+    $('#confirmin').innerHTML=`<p class="cq">${esc(qm?qm[1]:msg)}</p>${qm?`<p class="cx">${esc(qm[2])}</p>`:''}${typed?`<div class="fld"><label for="cf_t">Type DELETE to confirm</label><input id="cf_t" autocomplete="off"></div>`:''}<div class="cb"><button class="btn ghost" id="cfNo">Cancel</button><button class="btn ${kind==='danger'?'danger':'primary'}" id="cfYes" ${typed?'disabled':''}>${esc(ok)}</button></div>`;
     c.hidden=false; const done=v=>{c.hidden=true;res(v)};
     $('#cfNo').onclick=()=>done(false);$('#cfYes').onclick=()=>done(true);
     if(typed){const i=$('#cf_t');i.oninput=()=>{$('#cfYes').disabled=i.value.trim()!=='DELETE'};i.focus()}else $('#cfYes').focus();
@@ -15612,7 +15614,12 @@ function toastPut(t){const sh=$('#sheet'),ft=$('#sheetft'),n=document.querySelec
   if(inS){if(t.nextElementSibling!==ft)ft.before(t);if(!t.classList.contains('insh'))t.classList.add('insh');return}if(t.parentElement!==document.body)document.body.append(t);if(t.classList.contains('insh'))t.classList.remove('insh');const low=nb&&nb.height&&nb.top>innerHeight/2;t.style.bottom=low?Math.round(innerHeight-nb.top)+'px':'0px';t.style.left=nb&&!low&&nb.width<innerWidth/2?Math.round(nb.right)+'px':'0px'}
 new MutationObserver(()=>{const t=document.getElementById('toast');if(!t)return;const on=!t.hidden&&!t.classList.contains('xp');document.body.classList.toggle('toasting',on&&!t.classList.contains('insh'));if(on)toastPut(t)}).observe(document.getElementById('toast'),{attributes:true,attributeFilter:['hidden','class']});
 new MutationObserver(()=>{const t=document.getElementById('toast');if(t&&!t.hidden&&!t.classList.contains('xp'))toastPut(t)}).observe(document.getElementById('sheet'),{attributes:true,attributeFilter:['hidden']});
-function toast(m,bad){const t=$('#toast');t.style.cssText='';t.onclick=null;delete t.dataset.term;t.innerHTML='<span class="tm"></span>';t.firstChild.textContent=m;t.className='toast'+(bad?' bad':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?5200:2600)}
+/* a mistake in a box: the words go under it and the box turns red. Only when it's clear which box is meant; otherwise it pops up */
+function fieldErr(m){const k=/valid date|Choose a date|birthday|date up to|start date/i.test(m)?'input[type=date]':/^(Give the shoes a name|Dai un nome)/i.test(m)?'input[name=name]':/number between|distance between|numero tra|distanza tra/i.test(m)?'input[inputmode],input[type=number]':'';if(!k)return false;
+  const sh=$('#sheet'),box=sh&&!sh.hidden?$('#sheetin'):$('#view');if(!box)return false;let L=[...box.querySelectorAll(k)].filter(e=>e.offsetWidth&&!e.disabled);if(L.length>1){const a=document.activeElement;L=L.includes(a)?[a]:L.filter(e=>!e.value)}if(L.length!==1)return false;
+  const e=L[0];e.parentElement.querySelectorAll('.ferr').forEach(x=>x.remove());const p=document.createElement('span');p.className='ferr';p.id='ferr'+Date.now();p.setAttribute('role','alert');p.textContent=m;e.after(p);e.setAttribute('aria-invalid','true');e.setAttribute('aria-describedby',p.id);e.scrollIntoView({block:'center'});try{e.focus({preventScroll:true})}catch(x){}
+  const off=()=>{p.remove();e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby')};e.addEventListener('input',off,{once:true});e.addEventListener('change',off,{once:true});return true}
+function toast(m,bad){if(bad&&fieldErr(m))return;const t=$('#toast');t.style.cssText='';t.onclick=null;delete t.dataset.term;t.innerHTML='<span class="tm"></span>';t.firstChild.textContent=m;t.className='toast'+(bad?' bad':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,bad?8000:3000);t.onclick=()=>{t.hidden=true}}
 
 /* ================= events ================= */
 const ACT={
@@ -15774,7 +15781,7 @@ const ACT={
   pvPair:()=>{if(!S.bp)return;S.bp.gymPlace='same';const f=$('#bpFields');if(f)f.innerHTML=builderFields();ACT.bpPreview();toast(tr('Strength now goes on a run day, so you have a rest day'))},
   ageDob:()=>ageDobSave().catch(e=>toast(errMsg(e),true)),
   bpPreview:()=>{const er=$('#bpErr')||$('#setupErr');const {cfg,errs}=readBuilder();if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}er.hidden=true;S.bpPreview=previewHTML(buildPlan(cfg),cfg);const pv=$('#bpPrev');pv.innerHTML=S.bpPreview;const hd=document.querySelector('header.top'),off=(hd?hd.getBoundingClientRect().height:0)+14;requestAnimationFrame(()=>scrollTo({top:Math.max(0,scrollY+pv.getBoundingClientRect().top-off),behavior:'smooth'}))},
-  copy:async el=>{const txt=$('#'+el.dataset.src).textContent;try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#'+el.dataset.src));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected: copy with your device')}},
+  copy:async el=>{const txt=$('#'+el.dataset.src).textContent;try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#'+el.dataset.src));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Text selected. Copy it from your phone’s menu.')}},
   pick:el=>{const g=el.closest('.pick');const v=+el.dataset.v;$$('button',g).forEach(b=>{const bv=+b.dataset.v;b.setAttribute('aria-checked',bv===v);if(g.classList.contains('stars'))b.classList.toggle('on',bv<=v)});
     const fs=g.closest('fieldset');$('input[type=hidden]',fs).value=v;const cur=$('[data-cur]',fs);if(cur)cur.textContent=el.getAttribute('aria-label').split(': ')[1]||'';if(el.closest('#ciForm'))ciDraftSave()},
   addRow:el=>{const k=el.dataset.k;const map={gym:['#gymRows',gymRow({})],plyo:['#plyoRows',plyoRow({})],exGym:['#exRows',exRow({name:'',sets:'',reps:'',load:''},'strength')],exPlyo:['#exRows',exRow({name:'',sets:'',reps:'',contacts:''},'plyo')]}[k];
@@ -17728,7 +17735,7 @@ YR.acts=()=>S.reviews.filter(r=>r.type==='ride'&&doneish(r.completion)&&isDate(r
 
 /* a button for each line, as on Fitness */
 const tFeltOn=()=>S.feltOn||(S.feltOn=[1,1,1]);
-function feltHTML(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times and this chart appears.')));
+function feltHTML(ci){if(ci.length<3)return UI.card(tr('How you’ve felt'),UI.m(tr('Check in three times to see this chart.')));
   const by={};ci.forEach(c=>by[c.date]=c);const D=Object.keys(by).sort(),O=tFeltOn(),n=O.filter(Boolean).length;
   S.charts.afelt={type:'line',xLabels:D.map(d=>fmtDate(d,{day:'numeric',month:'short'})),series:[['Sleep','sleepQ','slp',-.06],['Energy','energy','nrg',0],['Legs','soreness','lgs',.06]].filter((_,i)=>O[i]).map(([name,k,cls,o])=>({name,cls,values:D.map(d=>+by[d][k]?+by[d][k]+(n>1?o:0):null)})),yMin:1,yMax:5,ticks:[1,3,5],dots:n===1?1:0,area:0,h:170,fmtY:v=>Math.round(v)};
   return UI.chart(tr('How you’ve felt'),`<div class="fftog" role="group" aria-label="${esc(tr('Lines on the chart'))}">${CI_LINES.map(([l,k,c],i)=>`<button type="button" data-act="tFelt" data-v="${i}" aria-pressed="${!!O[i]}"><i style="background:${c}"></i>${tr(l)}</button>`).join('')}</div><div class="chart" data-chart="afelt"></div>${UI.m(tr('5 is always the best score.'))}`)}

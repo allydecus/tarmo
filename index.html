@@ -2434,6 +2434,24 @@ html :is(input,select,textarea)[aria-invalid=true]{border-color:var(--bad)!impor
 .ln1,.srow,.more1{border-radius:14px!important}
 .kch-svg text{font-size:13px}.stx small{font-size:13px!important}
 .strip.fstrip button.today{--c-str:var(--bg);--c-plyo:var(--bg);--c-mob:var(--bg);--c-drill:var(--bg)}
+
+.ddl select{padding:0 30px 0 12px!important;letter-spacing:-.02em}.pb3 td:nth-child(2) b{font-size:17px!important;white-space:nowrap}.tpb thead .pbmed{position:static!important;margin:0!important;width:18px!important;height:28px!important}
+
+/* charts: titles, target lines and no-data words the same everywhere. Dashes are kept for missed sessions */
+:root{--tbar:#9AA0A8}:root[data-theme="light"]{--tbar:#A9ADB3}
+.ccard>.lbl,.chartx>.lbl{font:700 17px/1.3 var(--body)!important;color:var(--fg)!important;letter-spacing:0;text-transform:none;margin:0 0 6px}
+.ccard>.nodata,.nodata{margin:0;color:var(--mut);font-size:15px;line-height:1.45}
+.em80,.stc-avg,.chcur{stroke-dasharray:none!important}.xbl{border-top-style:solid!important;border-top-width:1px!important}.povbars button.cur:not(.sel){outline:0!important}.wrd.todo i,.wovb i.pl{border-style:solid!important}
+.caladd,.libdesc,.povnext,.wbdrop,.wrep,.pcards .padd.pfree{border-style:solid!important}
+.ginfo span{border-radius:10px!important}:not(h1,h2,h3,summary,.kch,.lbl,.row,b,strong)>.ginfo:only-child::after{content:attr(data-l);font:400 15px var(--body);text-decoration:underline;text-underline-offset:4px;margin-left:8px;color:var(--fg)}:not(h1,h2,h3,summary,.kch,.lbl,.row,b,strong)>.ginfo:only-child{display:inline-flex;align-items:center;width:auto!important;border:0;background:none;padding:0;min-height:44px}
+/* messages */
+html :is(input,select,textarea)[aria-invalid=true]:is(:focus,:not(:focus)){border-color:var(--bad)!important;outline:1px solid var(--bad)!important}
+.ferr+.btn{margin-top:14px}.ferr{display:block;color:var(--bad);font-size:15px;line-height:1.4;margin:6px 0 0}
+#confirmin .cq{font:700 17px/1.35 var(--body);margin:0}#confirmin .cx{font-size:15px;line-height:1.45;color:var(--mut);margin:6px 0 0}#confirmin .cb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}#confirmin .cb .btn{width:100%;margin:0;min-height:52px!important;padding:6px 10px;line-height:1.2}
+
+/* fitness, fatigue and form have the same three colours in both apps: the app's colour, white and grey */
+.fftog,.chartx:has(.pmc),.pmcbox,.pmc-tip,.cxfull,#cxfull{--tfit:#F2A007;--fatigue:#ECECEC;--form:#8E949C}
+:root[data-theme="light"] :is(.fftog,.chartx:has(.pmc),.pmcbox,.pmc-tip,#cxfull){--tfit:#C07A00;--fatigue:#17181A;--form:#8E949C}
 </style>
 </head>
 <body class="noauth">
