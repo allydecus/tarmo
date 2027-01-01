@@ -2376,6 +2376,38 @@ body.front header.top .brand{visibility:visible!important;position:relative!impo
 .bdgrow svg,.bdgcell svg{aspect-ratio:5/6}.bdgcell svg{max-width:104px}.bdgcell b{margin-top:8px}.bdggrid{gap:18px 10px}.bdgrow{gap:8px}.bdgbig{margin:8px 0 14px}.bdgbig svg{width:200px;height:240px}.npfan{height:188px}.npfan>.on svg{height:calc(var(--s)*1.16)}
 .tl .t7 u{position:relative}.tl .t7 .done svg{position:absolute;inset:0;width:100%;height:100%}
 .dmstage{background:#F5F5F2}.exth,.exph svg{background:#F5F5F2}.dmstage .dmctl button{background:#FFFFFF;color:#15171B;border-color:#D9D6CF}.dmstage .dmctl button[aria-pressed="true"]{background:#15171B;color:#FFFFFF;border-color:#15171B}
+
+/* buttons match the tiles: one corner, no outline, two heights. red (amber in Tarmo) is the one main action on a page */
+:root{--bt:#24262B}:root[data-theme="light"]{--bt:#E7E4DE}
+.btn.btn{border-radius:14px!important;border-color:transparent!important;background:var(--bt);color:var(--fg);min-height:44px!important;transition:opacity .12s}
+.btn.btn.primary{background:var(--brand);color:var(--brand-ink);font-weight:700}.btn.btn.primary:not(.sm){min-height:52px!important}
+.btn.btn.danger{color:var(--bad)}.btn.btn:is(.on,[aria-pressed=true]):not(.primary){background:var(--fg)!important;color:var(--bg)!important}
+.btn.btn:active{opacity:.7}.fx .btn.plain.plain{background:var(--bt)!important;border-color:transparent!important}
+
+/* slide bar: two to four views or settings. five or more stay as separate buttons. it never starts or saves anything */
+:root{--sw:#1F2126}:root[data-theme="light"]{--sw:#E7E4DE}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5))){position:relative;isolation:isolate;background:var(--sw)!important;border-radius:14px!important;padding:4px!important;gap:2px!important;height:auto!important;border:0!important}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc),.fuelseg.fuelseg span{position:relative;border:0!important;border-radius:10px!important;min-height:36px!important;transition:color .18s}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc)::after{content:'';position:absolute;inset:-4px 0}.flx.flx{display:flex!important;flex-wrap:nowrap}.flx>.chipc{flex:1 1 auto;justify-content:center;text-align:center}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>:is(button,.chipc):not(:has(input:checked),.on,[aria-pressed=true],[aria-checked=true],[aria-selected=true]),.fuelseg.fuelseg input:not(:checked)+span{background:none!important;color:var(--fg)!important;opacity:.75}
+html :is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5)))>button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.slth{position:absolute;z-index:-1;border-radius:10px;background:var(--fg)}:is(.seg,.bpseg,.tmsw,.tsw,.seg3,.swb,.antabs):not(.nobar,:has(>:nth-child(5))).sliding>:is(button,.chipc),.fuelseg.sliding span{background:none!important}
+.calseg.calseg{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}.calseg.calseg:has(.calbuild){grid-template-columns:minmax(0,1fr) auto!important}.calseg .swb{display:grid;grid-template-columns:1fr 1fr}
+.calseg .calbuild.calbuild{background:var(--bt)!important;border:0!important;border-radius:14px!important;color:var(--fg)!important;padding:0 18px!important;min-height:44px!important}.calseg .calbuild.on{background:var(--fg)!important;color:var(--bg)!important}
+.chipc.chipc,.nobar>button,.seg:has(>:nth-child(5))>button,.bpseg:has(>:nth-child(5))>button{border-radius:10px!important}
+.sosask .btn.btn{border:2px solid var(--fg)!important}.chip#topchip,#topchip{border-radius:14px!important}
+/* the small ones: icon buttons and small actions share the button's corner and grey; numbers and days to pick from share the choice's */
+.shico,.hib,.pvar,.nod,.lgb,.habt,.wline2 button,.fmon .fmshare,.ailink,.x:not(.wkdone .x){border-radius:14px!important;border-color:transparent!important;background-color:var(--bt)!important;color:var(--fg)}
+.shico,.hib,.pvar{width:44px!important;height:44px!important}.hib.on{background-color:var(--fg)!important;color:var(--bg)!important}.nod{min-height:44px!important;padding:0 18px!important}.wline2 button,.fmon .fmshare,.ailink,.lgb,.habt{border-radius:10px!important}
+.pick button,.daychips label,.agd button,.cxbtn,.pgsw button,.wkgroup .pqtick:not(.on),.rcds button{border-radius:10px!important}.opts label,.kdays button,.exlv button,.dmctl button,.tkit button,.tkit label{border-radius:14px!important}.dmctl button{width:44px!important;height:44px!important}
+/* on and off: one switch, white when on. red and amber are kept for the main button */
+.bpsw input:checked+i,.bpsw.bpsw input:checked+i{background:var(--fg)!important}.bpsw input:checked+i:after{background:var(--bg)!important}
+/* one mark per session, in the session's colour: circle to come, tick done, half circle partly done, dashed circle missed */
+.dk{display:inline-grid;place-items:center;width:18px;height:18px;flex:none;color:var(--dk,var(--fg))}.dk svg{width:18px;height:18px;display:block;overflow:visible}.sic.dk{color:var(--dk,var(--fg))!important}
+.dk .ln{fill:none!important;stroke:currentColor!important;stroke-width:2.5!important;stroke-linecap:round;stroke-linejoin:round}.dk .fl{fill:currentColor!important;stroke:none!important}.dk .ln.ds{stroke-width:2.6!important;stroke-dasharray:3.4 3.407!important;stroke-linecap:butt!important}
+.wk7 .wtk{gap:2px}.wk7 .dk,.wk7 .dk svg{width:17px;height:17px}.wk7 .wtk:has(.dk:nth-child(3)) .dk,.wk7 .wtk:has(.dk:nth-child(3)) .dk svg{width:13px;height:13px}.wk7 button[aria-pressed=true] .dk{--sup:var(--bg)}
+.lw .dk{margin-left:-4px}.lay .lw .mk:empty{min-width:0}.calr .cals .dk{margin:0 -2px 0 -4px}
+.tl .t7 .todo{border:0;background:radial-gradient(circle,var(--c) 0 50%,transparent calc(50% + 1px))}.tl .t7 .done{border:0;background:none;color:var(--c)}.tl .t7 .miss{border-color:var(--c)}
 </style>
 </head>
 <body class="noauth">
