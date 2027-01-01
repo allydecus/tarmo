@@ -11503,7 +11503,7 @@ function vPlan(){if(S.planView==='cal'){setTimeout(calHdr,0);setTimeout(calWire,
    Side view: angles in degrees from straight down, positive = forwards. T = trunk lean from upright, rot = whole body
    turned about the hips (90 = lying face down, head forwards; -90 = on the back). Front view (v:'f') uses outward angles.
    Each keyframe is solved, placed on the floor (or a box), and the poses in between are blended. */
-const DM={t:32,h:16.5,th:21,sh:22,ft:9.5,ua:16,fa:13,FL:118,CX:100};
+const DM={t:26.5,h:11.4,th:21.3,sh:21.7,ft:9,ua:15.2,fa:12.6,FL:118,CX:100};
 const dmR=d=>d*Math.PI/180,dmV=(a,L)=>[L*Math.sin(dmR(a)),L*Math.cos(dmR(a))],dmA=(p,v)=>[p[0]+v[0],p[1]+v[1]];
 const DM0={T:0,rot:0,hn:0,na:0,nk:0,nf:0,fa:0,fk:0,ff:0,nu:0,ne:12,fu:0,fe:12,air:0,dx:0,
   la:4,lk:0,ra:4,rk:0,lu:8,le:6,ru:8,re:6,lh:0,lkb:0,rh:0,rkb:0,bf:0,bx:0,by:0,hy:0,cv:0,hx:0,xn:0,yn:3.1,gn:0,xf:0,yf:3.1,gf:0};
@@ -11575,57 +11575,161 @@ function dmIKa(J,g,P){const S=J.sh,A=[DM.CX+g.x,DM.FL-g.y-(P.hy||0)],d0=Math.hyp
   const u=[(A[0]-S[0])/d0,(A[1]-S[1])/d0],ang=Math.acos(Math.max(-1,Math.min(1,(a*a+d*d-b*b)/(2*a*d)))),rot=t=>[u[0]*Math.cos(t)-u[1]*Math.sin(t),u[0]*Math.sin(t)+u[1]*Math.cos(t)];
   const e1=rot(ang),e2=rot(-ang),E1=[S[0]+e1[0]*a,S[1]+e1[1]*a],E2=[S[0]+e2[0]*a,S[1]+e2[1]*a],bend=E=>(E[0]-S[0])*(A[1]-E[1])-(E[1]-S[1])*(A[0]-E[0]),E=bend(E1)<bend(E2)?E1:E2;
   const L=Math.hypot(A[0]-E[0],A[1]-E[1])||1,H=[E[0]+(A[0]-E[0])*b/L,E[1]+(A[1]-E[1])*b/L];for(const s of g.both?['n','f']:[g.arm]){J[s+'e']=E;J[s+'h']=H}}
-/* ================= exercise figure: an athlete in kit, drawn over the same joints as before ================= */
-const DMK={a:{skin:['#C98A5E','#A56C45'],hair:'#1E1512',sho:['#434954','#2F343C'],shoe:['#F5F5F5','#C9CBCF'],sock:['#F5F5F5','#C4C6CA'],bun:0},b:{skin:['#8A5534','#6D4127'],hair:'#120D0B',sho:['#434954','#2F343C'],shoe:['#F5F5F5','#C9CBCF'],sock:['#F5F5F5','#C4C6CA'],bun:1}};
-const dmN=n=>n.toFixed(2),dmP=p=>dmN(p[0])+' '+dmN(p[1]);
-/* one limb: a soft tapered shape with the muscle fullest part-way down (m = width there, k = how far down); s pushes the fullness to one side */
-function dmLimb(a,ra,b,rb,m,k,fill,s){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,u=[dx/L,dy/L],n=[-u[1],u[0]],at=(t,o)=>[a[0]+dx*t+n[0]*o,a[1]+dy*t+n[1]*o];
-  const e=s||0,m1=m*(1+e),m2=m*(1-e),q=(p,r)=>[p[0]+n[0]*r,p[1]+n[1]*r],o=.28;
-  const A1=q(a,ra),A2=q(a,-ra),B1=q(b,rb),B2=q(b,-rb),M1=at(k,m1),M2=at(k,-m2),t1=k*.5,t2=(1-k)*.5;
-  return `<path fill="${fill}" d="M${dmP(A1)}C${dmP(at(t1*.7,ra+(m1-ra)*.6))} ${dmP(at(k-t1*.7,m1))} ${dmP(M1)}C${dmP(at(k+t2*.8,m1))} ${dmP(at(1-t2*.7,rb+(m1-rb)*.18))} ${dmP(B1)}A${dmN(rb)} ${dmN(rb)} 0 0 0 ${dmP(B2)}C${dmP(at(1-t2*.7,-rb-(m2-rb)*.18))} ${dmP(at(k+t2*.8,-m2))} ${dmP(M2)}C${dmP(at(k-t1*.7,-m2))} ${dmP(at(t1*.7,-ra-(m2-ra)*.6))} ${dmP(A2)}A${dmN(ra)} ${dmN(ra)} 0 0 0 ${dmP(A1)}Z"/>`}
-const dmMix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-/* a shape given in the foot's (or head's) own directions: x forwards along d, y towards m */
-function dmLoc(o,d,m,pts){return pts.map(p=>typeof p==='string'?p:dmP([o[0]+d[0]*p[0]+m[0]*p[1],o[1]+d[1]*p[0]+m[1]*p[1]])).join(' ')}
-function dmShoe(a,t,C,i,front){const L=Math.hypot(t[0]-a[0],t[1]-a[1])||1;
-  if(front){const s=t[0]>a[0]?1:-1;return `<path fill="${C.shoe[i]}" d="${dmLoc(a,[s,0],[0,1],['M',[-3.4,-1.5],'C',[-3.8,2],[-3.6,4.4],[-2.6,4.8],'L',[5,4.8],'C',[7,4.6],[6.4,2],[3.4,-1.5],'Z'])}"/><path stroke="var(--dmkit)" stroke-width="1.3" fill="none" d="${dmLoc(a,[s,0],[0,1],['M',[-3,4.6],'L',[5.6,4.6]])}"/>`}
-  const d=[(t[0]-a[0])/L,(t[1]-a[1])/L],m=[-d[1],d[0]];
-  return `<path fill="${C.shoe[i]}" d="${dmLoc(a,d,m,['M',[-3.6,-2.6],'C',[-4.9,-.5],[-5,1.8],[-4.4,3],'L',[11.4,3],'C',[12.9,2.6],[12.6,.3],[10.4,-.5],'C',[7,-1.2],[5.4,-2.4],[3.2,-3.6],'Z'])}"/><path stroke="var(--dmkit)" stroke-width="1.5" stroke-linecap="round" fill="none" d="${dmLoc(a,d,m,['M',[-4.2,2.9],'L',[11.2,2.9]])}"/>`}
-function dmLeg(h,k,a,t,C,i,front){const c=C.skin[i],sh=C.sho[i],hem=dmMix(h,k,.56);
-  return dmLimb(h,6.2,k,3.9,6.2,.3,c)+dmLimb(k,3.9,a,2.4,4.6,.3,c,front?0:.2)+dmLimb(dmMix(k,a,.82),2.9,a,2.7,2.8,.5,C.sock[i])+dmShoe(a,t,C,i,front)+dmLimb(h,6.9,hem,6.3,7,.4,sh)}
-function dmArm(s,e,h,C,i){const c=C.skin[i],d=Math.hypot(h[0]-e[0],h[1]-e[1])||1,hd=[h[0]+(h[0]-e[0])/d*1.6,h[1]+(h[1]-e[1])/d*1.6];
-  return dmLimb(s,4,e,2.6,3.7,.32,c)+dmLimb(e,2.6,h,1.8,2.9,.28,c)+`<circle cx="${dmN(hd[0])}" cy="${dmN(hd[1])}" r="2.6" fill="${c}"/>`}
-function dmHead(J0,C,front){const J={sh:J0.sh,hd:dmMix(J0.hd,J0.sh,.13)};const L=Math.hypot(J.hd[0]-J.sh[0],J.hd[1]-J.sh[1])||1,u=[(J.hd[0]-J.sh[0])/L,(J.hd[1]-J.sh[1])/L],f=[-u[1],u[0]],up=[u[0],u[1]],P=a=>dmLoc(J.hd,f,up,a);
-  const neck=dmLimb(J.sh,4,dmMix(J.sh,J.hd,.72),3,3.2,.6,C.skin[1]);
-  if(front)return neck+`${C.bun?`<circle cx="${dmN(J.hd[0]+up[0]*9.5)}" cy="${dmN(J.hd[1]+up[1]*9.5)}" r="3.4" fill="${C.hair}"/>`:''}<path fill="${C.skin[0]}" d="${P(['M',[-5.8,2],'C',[-5.9,-4],[-3,-8],[0,-8],'C',[3,-8],[5.9,-4],[5.8,2],'C',[5.4,8],[-5.4,8],[-5.8,2],'Z'])}"/><path fill="${C.hair}" d="${P(['M',[-6.3,-1],'C',[-8.4,12.4],[8.4,12.4],[6.3,-1],'C',[5.6,2.4],[2,3],[0,3],'C',[-2,3],[-5.6,2.4],[-6.3,-1],'Z'])}"/>`;
-  return neck+(C.bun?`<path fill="${C.hair}" d="${P(['M',[-5,5],'C',[-10,7],[-12,2],[-11,-4],'C',[-9.6,-1],[-8,.6],[-5.6,1],'Z'])}"/>`:'')+
-   `<path fill="${C.skin[0]}" d="${P(['M',[-4.6,-4],'C',[-7.4,1],[-6,7.6],[0,7.8],'C',[4.6,7.8],[6.4,4.6],[6.1,1.4],'C',[7.6,-.6],[7.8,-1.4],[6.3,-1.9],'C',[6.5,-5],[5.4,-7],[2.8,-7],'C',[0,-7],[-2.6,-6.4],[-4.6,-4],'Z'])}"/><path fill="${C.hair}" d="${P(['M',[6.4,3.6],'C',[6.4,8.6],[1.6,9.4],[-1.4,8.9],'C',[-7.4,8],[-8.4,1],[-5.4,-4.4],'C',[-3.6,-3.6],[-2.8,-1.6],[-1.6,.6],'C',[-.4,2.2],[.6,4.4],[6.4,3.6],'Z'])}"/><circle cx="${dmP([J.hd[0]+f[0]*-1.4-u[0]*.9,J.hd[1]+f[1]*-1.4-u[1]*.9]).split(' ')[0]}" cy="${dmP([J.hd[0]+f[0]*-1.4-u[0]*.9,J.hd[1]+f[1]*-1.4-u[1]*.9]).split(' ')[1]}" r="1.5" fill="${C.skin[1]}"/>`}
-function dmTrunk(J,C,front){const s=J.sh,h=J.hp,L=Math.hypot(s[0]-h[0],s[1]-h[1])||1,u=[(s[0]-h[0])/L,(s[1]-h[1])/L],f=[-u[1],u[0]],cv=!front&&J._P&&J._P.cv||0,P=a=>dmLoc(h,f,u,a.map(p=>{if(typeof p==='string')return p;const t=Math.max(0,Math.min(1,p[1]/32));return [p[0]+cv*4*t*(1-t),p[1]*L/32]}));
-  if(front)return `<path fill="${C.sho[0]}" d="${P(['M',[-9.6,-4],'C',[-10.4,1],[-9,6],[-8,8],'L',[8,8],'C',[9,6],[10.4,1],[9.6,-4],'Z'])}"/><path fill="var(--dmkit)" d="${P(['M',[-8.4,5],'C',[-8,13],[-9.6,20],[-9.4,25],'C',[-9,30],[-7,33],[-5.4,34.6],'C',[-3,30],[3,30],[5.4,34.6],'C',[7,33],[9,30],[9.4,25],'C',[9.6,20],[8,13],[8.4,5],'Z'])}"/><path fill="var(--dmkit2)" d="${P(['M',[-9.2,18],'L',[9.2,18],'L',[9.4,22],'L',[-9.4,22],'Z'])}"/>`;
-  return `<path fill="${C.sho[0]}" d="${P(['M',[-7.2,-3],'C',[-8.6,2],[-7,7],[-6,9],'L',[6,9],'C',[6.8,5],[7,1],[6.6,-3],'C',[4,-7],[-4,-7],[-7.2,-3],'Z'])}"/><path fill="var(--dmkit)" d="${P(['M',[-6.4,6],'C',[-5.6,14],[-8.2,20],[-7.4,27],'C',[-6.8,31],[-4.6,34],[-2.4,35],'C',[.6,33.4],[2.4,33.4],[4,34],'C',[6.6,31],[8.2,26],[7.8,21],'C',[7.4,15],[6,12],[6.4,6],'Z'])}"/><path fill="var(--dmkit2)" d="${P(['M',[-7.2,18.4],'L',[7.6,18.4],'L',[7.9,22.4],'L',[-7.7,22.4],'Z'])}"/>`}
-function dmFig(J,v,who){const C=DMK[who||'a'];
-  if(v==='f')return dmArm(J.sL,J.fe,J.fh,C,0)+dmLeg(J.hL,J.fk,J.fa,J.ft,C,0,1)+dmLeg(J.hR,J.nk,J.na,J.nt,C,0,1)+dmTrunk(J,C,1)+dmArm(J.sR,J.ne,J.nh,C,0)+dmHead(J,C,1);
-  return dmArm(J.sh,J.fe,J.fh,C,1)+dmLeg(J.hp,J.fk,J.fa,J.ft,C,1)+dmHead(J,C)+dmLeg(J.hp,J.nk,J.na,J.nt,C,0)+dmTrunk(J,C)+dmArm(J.sh,J.ne,J.nh,C,0)}
-/* props: boxes, benches and walls sit behind the figure in the tile shape colour; weights are drawn at the hands */
-function dmProps(M,J,front){const f=n=>n.toFixed(1),out=[];
-  for(const p of M.props||[]){
-    if(!front&&p.t==='box')out.push(`<rect x="${f(DM.CX+p.x)}" y="${f(DM.FL-p.h)}" width="${p.w}" height="${p.h}" rx="2" class="dmsh"/>`);
-    if(!front&&p.t==='wall')out.push(`<rect x="${f(DM.CX+p.x)}" y="${f(DM.FL-p.h)}" width="5" height="${p.h}" class="dmsh"/>`);
-    if(!front&&p.t==='bar')out.push(`<rect x="${f(DM.CX+p.x)}" y="${f(p.y)}" width="${p.w}" height="3.5" rx="1.5" class="dmsh"/>`);
-    if(!front&&p.t==='hurdle')out.push(`<path d="M${f(DM.CX+p.x)} ${DM.FL} v-${p.h} h14 v${p.h}" fill="none" stroke-width="3" class="dmst"/>`);
-    if(!front&&p.t==='line')out.push(`<rect x="${f(DM.CX+p.x)}" y="${DM.FL-1}" width="${p.w||3}" height="4" class="dmsh"/>`);
-    if(front&&p.t==='db')for(const h of p.one?[J.nh]:[J.nh,J.fh])out.push(`<rect x="${f(h[0]-6)}" y="${f(h[1]-2.2)}" width="12" height="4.4" rx="1.5" class="dmw"/><rect x="${f(h[0]-7)}" y="${f(h[1]-4)}" width="3.4" height="8" rx="1" class="dmw"/><rect x="${f(h[0]+3.6)}" y="${f(h[1]-4)}" width="3.4" height="8" rx="1" class="dmw"/>`);
-    if(front&&p.t==='kb'){const h=[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1]+5)}" r="6.5" class="dmw"/>`)}
-    if(front&&p.t==='ball'){const h0=[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2+(p.dy||0)],P=J._P||{},bf=P.bf||0,tg=[DM.CX+(P.bx||0),DM.FL-7.5-(P.by||0)],h=[h0[0]+(tg[0]-h0[0])*bf,h0[1]+(tg[1]-h0[1])*bf];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1])}" r="7.5" class="dmw"/>`)}
-    if(front&&p.t==='plate'){const h=J[p.at||'nh'];out.push(`<circle cx="${f(h[0]+(p.ox||0))}" cy="${f(h[1]+(p.oy||0))}" r="10" class="dmw"/><circle cx="${f(h[0]+(p.ox||0))}" cy="${f(h[1]+(p.oy||0))}" r="2.2" class="dmhole"/>`)}
-    if(front&&p.t==='roll'&&p.x!=null)out.push(`<circle cx="${f(DM.CX+p.x)}" cy="${f(DM.FL-5.5)}" r="5.5" class="dmsh"/>`);if(front&&p.t==='roll'&&p.x==null){const h=J[p.at||'nk'];out.push(`<circle cx="${f(h[0])}" cy="${f(h[1]+(p.oy||0))}" r="5.5" class="dmsh"/>`)}
-    if(front&&p.t==='band'){const a=J[p.a],b=p.b?J[p.b]:[DM.CX+p.x,a[1]];out.push(`<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke-width="2" class="dmst dmband"/>`)}
-  }return out.join('')}
+/* ================= exercise figures: two athletes with real proportions, drawn in fgInk and flat colour over the same joints =================
+   Everything is worked out from the joints each frame. fgGZ is the size the bodies are drawn at, so the movements keep the lengths they were set up with. */
+const fgGZ=.875,fgINK='#15171B',fgGA=()=>isTarmo()?{a:'#F2A007',d:'#B87400',l:'#7A4E00'}:{a:'#E10600',d:'#A30400',l:'#7E0300'};
+/* smooth closed shape through points */
+const fgFN=n=>(+n).toFixed(2), fgFCR=(P,z)=>{const n=P.length,g=i=>z?P[(i+n)%n]:P[Math.max(0,Math.min(n-1,i))];let o='M'+fgFN(P[0][0])+' '+fgFN(P[0][1]);for(let i=0;i<(z?n:n-1);i++){const a=g(i-1),b=g(i),c=g(i+1),d=g(i+2),k=6;o+='C'+[b[0]+(c[0]-a[0])/k,b[1]+(c[1]-a[1])/k,c[0]-(d[0]-b[0])/k,c[1]-(d[1]-b[1])/k,c[0],c[1]].map(fgFN).join(' ')}return o+(z?'Z':'')};
+/* a limb from a front and a back outline: [how far down, width in front, width behind] */
+function fgSeg(a,b,T){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,u=[dx/L,dy/L],n=[-u[1],u[0]],at=(t,o)=>[a[0]+dx*t+n[0]*o,a[1]+dy*t+n[1]*o],W=(t,i)=>{let k=0;while(k<T.length-2&&t>T[k+1][0])k++;const A=T[k],B=T[k+1],P=T[k-1]||A,N=T[k+2]||B,h=B[0]-A[0],q=Math.max(0,Math.min(1,(t-A[0])/h)),m0=(B[i]-P[i])/((B[0]-P[0])||1)*h,m1=(N[i]-A[i])/((N[0]-A[0])||1)*h,q2=q*q,q3=q2*q;return (2*q3-3*q2+1)*A[i]+(q3-2*q2+q)*m0+(3*q2-2*q3)*B[i]+(q3-q2)*m1};return {at,W,u,n,L,T}}
+const fgRng=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+function fgSBody(S,t0,t1,c){const f=fgRng(t0,t1,9).map(t=>S.at(t,-S.W(t,1))),b=fgRng(t1,t0,9).map(t=>S.at(t,S.W(t,2))),r0=(S.W(t0,1)+S.W(t0,2))/2,r1=(S.W(t1,1)+S.W(t1,2))/2;
+  const e1=S.at(t1+r1*.62/S.L,(S.W(t1,2)-S.W(t1,1))/2),e0=S.at(t0-r0*.62/S.L,(S.W(t0,2)-S.W(t0,1))/2);return `<path fill="${c}" d="${fgFCR([...f,e1,...b,e0],1)}"/>`}
+/* a shaded or coloured patch between two depths across the limb: -1 is the front edge, 1 the back edge */
+function fgSPatch(S,t0,t1,d0,d1,c,op,pin){const X=(t,d)=>S.at(t,d<0?d*S.W(t,1):d*S.W(t,2)),m=t=>pin?Math.sin(Math.PI*Math.min(1,Math.max(0,(t-t0)/(t1-t0))))**.55:1,mid=(d0+d1)/2;
+  const A=fgRng(t0,t1,8).map(t=>X(t,pin?mid+(d0-mid)*m(t):d0)),B=fgRng(t1,t0,8).map(t=>X(t,pin?mid+(d1-mid)*m(t):d1));return `<path fill="${c}"${op?` opacity="${op}"`:''} d="${fgFCR([...A,...B],1)}"/>`}
+function fgLoc(o,f,u,pts){return pts.map(p=>[o[0]+f[0]*p[0]+u[0]*p[1],o[1]+f[1]*p[0]+u[1]*p[1]])}
+
+const fgInk=(p,w)=>`<g stroke="${fgINK}" stroke-width="${w||1.5}" stroke-linejoin="round">${p}</g><g>${p}</g>`;
+const fgLn=(P,c,w,o)=>`<path fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${o?` opacity="${o}"`:''} d="${fgFCR(P)}"/>`;
+const fgSl=(S,pts,c,w,o)=>fgLn(pts.map(([t,d])=>S.at(t,d<0?d*S.W(t,1):d*S.W(t,2))),c,w,o);
+const fgTH=[[0,7.6,7.8],[.3,7.9,7.2],[.65,6.2,5.5],[1,4.5,4.3]],fgCA=[[0,4.5,4.3],[.3,3.6,5.6],[.65,2.8,3.7],[1,2.5,2.7]],
+ fgUA=[[0,5.2,5],[.3,4.9,4.5],[.7,3.7,3.6],[1,3.1,3.2]],fgFA=[[0,3.1,3.2],[.25,3.6,3.3],[.65,2.7,2.5],[1,2.1,2]],
+ fgTR=[[-.05,7,8],[.12,6.8,7.2],[.36,6.8,6.3],[.64,8.3,7.3],[.84,7.9,7.4],[.96,5.6,6.3],[1.05,4,4.8]];
+const fgBz=(o,f,u,p)=>p.map(q=>typeof q==='string'?q:fgFN(o[0]+f[0]*q[0]+u[0]*q[1])+' '+fgFN(o[1]+f[1]*q[0]+u[1]*q[1])).join(' ');
+const fgWHOS={},fgWHO=w=>{const k=w+(isTarmo()?'t':'p');if(fgWHOS[k])return fgWHOS[k];const g=fgGA();return fgWHOS[k]=w?{s:['#8F5A39','#6C4027','#452513'],far:'#774829',hair:'#17100D',bun:1,lw:.79,aw:.77,top:['#F5F5F2','#D3D5DA'],lin:g.a,fold:'#AEB2BA'}:{s:['#E0A273','#B9784C','#8A5230'],far:'#C4875A',hair:'#2A1A12',bun:0,lw:.86,aw:.85,top:[g.a,g.d],lin:g.l,fold:g.l}};
+/* a fgCrease in cloth: widest in the middle, fading to nothing at both ends */
+const fgCrease=(P,w,c,o)=>{const n=P.length,L=[],R=[];P.forEach((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,h=w*Math.sin(Math.PI*i/(n-1));L.push([p[0]-dy/l*h,p[1]+dx/l*h]);R.unshift([p[0]+dy/l*h,p[1]-dx/l*h])});return `<path fill="${c}" opacity="${fgFN(o)}" d="${fgFCR([...L,...R.slice(1,-1)],1)}"/>`};
+/* how far the near or far hip is bent: 0 standing, 1 knees at the chest */
+const fgGBend=(J,k)=>{const a=[J.sh[0]-J.hp[0],J.sh[1]-J.hp[1]],b=[J[k][0]-J.hp[0],J[k][1]-J.hp[1]],c=(a[0]*b[0]+a[1]*b[1])/((Math.hypot(...a)*Math.hypot(...b))||1);return Math.max(0,Math.min(1,(c+1)/1.7))};
+const fgS2=(S,t,d)=>S.at(t,d<0?d*S.W(t,1):d*S.W(t,2)).map(fgFN).join(' ');
+const fgS2P=(S,t,d)=>S.at(t,d<0?d*S.W(t,1):d*S.W(t,2));
+/* the trunk, hips to shoulders, with the curve of the back */
+function fgGTrunk(J){const S=fgSeg(J.hp,J.sh,fgTR.map(r=>[r[0],r[2],r[1]])),cv=J._cv||0;if(cv){const a=S.at;S.at=(t,o)=>a(t,o+cv*4.6*Math.max(0,t)*Math.max(0,1-t))}return S}
+function fgShoe3(a,t,far){const L=Math.hypot(t[0]-a[0],t[1]-a[1])||1,d=[(t[0]-a[0])/L,(t[1]-a[1])/L],m=[-d[1],d[0]],B=(c,p)=>`<path fill="${c}" d="${fgBz(a,d,m,p)}"/>`,up=far?'#282B31':'#31353D',wh=far?'#CFD1D5':'#FFFFFF',rd=far?fgGA().d:fgGA().a;
+  const upper=['M',[-4.2,1.8],'C',[-4.8,-.4],[-4.4,-2.6],[-3.5,-4.3],'C',[-1.4,-3.7],[.6,-3.9],[2.5,-4.7],'C',[3.6,-3.1],[5.4,-2],[7.9,-1.4],'C',[10.6,-.8],[12.2,.1],[12.2,1.8],'Z'],sole=['M',[-5,1.1],'C',[-1.6,1.9],[6.400,2],[12.2,1],'C',[13.2,1.5],[12.900,2.900],[11.500,3.300],'L',[-3.900,3.300],'C',[-5.400,3.200],[-5.700,2],[-5,1.1],'Z'];
+  return fgInk(B(up,upper)+B(wh,sole),1.3)+B(rd,['M',[-4.05,-2.900],'L',[-3.5,-4.100],'C',[-2.900,-3.900],[-2.300,-3.800],[-1.700,-3.800],'C',[-2.300,-2.200],[-2.500,-.5],[-2.300,1.300],'C',[-3,1.300],[-3.700,1.200],[-4.200,1],'C',[-4.400,-.2],[-4.400,-1.600],[-4.05,-2.900],'Z'])+
+   B(wh,['M',[1.3,-4.200],'L',[2.5,-4.700],'C',[3.4,-3.3],[4.800,-2.400],[6.500,-1.800],'C',[5.300,-1.500],[4.200,-1.700],[3.200,-2.300],'C',[2.300,-2.800],[1.700,-3.400],[1.3,-4.200],'Z'])}
+function fgLeg3(h,k,a,t,far,K,bd){const lw=K.lw||.86,sc=T=>T.map(q=>[q[0],q[1]*(lw+(1-lw)*.35*q[0]),q[2]*(lw+(1-lw)*.35*q[0])]),S=fgSeg(h,k,sc(fgTH)),C=fgSeg(k,a,fgCA.map(q=>[q[0],q[1]*(lw+.05),q[2]*(lw+.02)])),b=far?K.far:K.s[0],sh=K.s[1],dk=K.s[2],kit=far?'#1B1D21':'#26292F';
+  const so=fgSeg(a,[a[0]-(a[0]-k[0]),a[1]-(a[1]-k[1])],[[0,1,1],[1,1,1]]);
+  let o=fgInk(fgSBody(C,0,1,b)+fgSBody(S,0,1,b));
+  if(!far)o+=fgSPatch(C,.02,.9,.3,1,sh,.5,1)+fgSPatch(S,.35,1,.35,1,sh,.5,1);
+  o+=fgSl(C,[[.12,.05],[.3,.3],[.52,.2]],dk,.55,far?.35:.55)+fgSl(C,[[-.05,-.55],[.02,-.3],[.09,-.5]],dk,.6,far?.35:.6);
+  const sk=fgSeg(k,a,fgCA.map(r=>[r[0],r[1]*(lw+.05)+.3,r[2]*(lw+.02)+.3]));o+=fgInk(fgSBody(sk,.72,1,far?'#D4D6DA':'#FFFFFF'),1.3)+(far?'':fgSPatch(sk,.72,1,.3,1,'#D4D6DA',1))+fgSl(sk,[[.745,-.9],[.755,0],[.745,.9]],'#B4B7BD',.6);
+  o+=fgShoe3(a,t,far);
+  /* loose shorts: wider than the leg at the hem */
+  const Q=fgSeg(h,k,[[0,7.3,8],[.25,7.5,7.6],[.5,7.5,7],[1,7,7]]),cut=.47;
+  return {leg:o,sh:`<path fill="${kit}" d="M${[[-.12,-.9],[.05,-1],[.25,-1],[cut-.02,-1],[cut+.035,-.3],[cut+.03,.4],[cut-.03,1],[.25,1],[.05,1],[-.12,.9]].map(([x,d])=>fgS2(Q,x,d)).join('L')}Z"/>`,
+    det:(()=>{const q=(p,w,o)=>fgCrease(p.map(([x,d])=>fgS2P(Q,x,d)),w*1.2,'#0D0E10',o)+fgCrease(p.map(([x,d])=>fgS2P(Q,x+.018,d)),w*.5,'#626A77',o*.85),b=bd||0,o=far?.55:1;
+      return q([[-.02,-.98],[.05,-.5],[.11,0],[.13,.45]],.45+b*.75,o)+q([[.05,-.98],[.15,-.62],[.24,-.2],[.28,.15]],.35+b*.6,o*.9)+(b>.45?q([[.13,-.98],[.22,-.75],[.31,-.45]],.3+b*.3,o*.8):'')+q([[.0,.95],[.1,.62],[.16,.2]],.4+b*.2,o*.8)+q([[.455,.42],[.36,.34],[.25,.52]],.45,o*.85)+q([[.45,-.42],[.37,-.38],[.3,-.55]],.4,o*.7)+
+       fgSl(Q,[[cut-.05,-.99],[cut-.005,-.3],[cut-.01,.4],[cut-.06,.98]],far?fgGA().d:fgGA().a,1.1)})()}}
+function fgHand3(h,e,far,K,mode){const F=fgSeg(e,h,fgFA);let u=F.u,n=F.n;if(mode==='flat'||mode==='flatb'){const q=mode==='flat'?1:-1;u=[q,0];n=[0,q]}else if(mode==='wall'){u=[0,-1];n=[1,0]}else if(mode==='wallb'){u=[0,-1];n=[-1,0]}const hz=K.bun?.86:.92,P=p=>fgLoc(h,u.map(q=>q*hz),n.map(q=>q*hz),p),b=far?K.far:K.s[0],dk=K.s[2];
+  if(mode==='grip')return [`<path fill="${b}" d="${fgFCR(P([[-1,-1.9],[.6,-2.9],[2.4,-3.3],[3.9,-3],[4.5,-1.6],[4.5,1.6],[3.9,2.9],[2.4,3.1],[.6,2.7],[-1,1.8]]),1)}"/>`,[-1.6,0,1.6].map(y=>fgLn(P([[1.5,y],[4.2,y]]),dk,.6)).join('')];
+  return [`<path fill="${b}" d="${fgFCR(P([[-1,-1.8],[1.4,-2.2],[4.6,-1.9],[8,-1.2],[9.1,-.2],[8,.7],[4.6,1.5],[1.4,2],[-1,1.7]]),1)}"/><path fill="${b}" d="${fgFCR(P([[.4,-1.2],[2,-3],[4.6,-3.2],[5,-2.4],[3.4,-1.6],[2.4,-.8]]),1)}"/>`,fgLn(P([[4.4,-.5],[6.4,-.3],[8.3,-.2]]),dk,.5)+fgLn(P([[4.4,.5],[6.2,.5],[7.6,.3]]),dk,.5)]}
+function fgArm3(s,e,h,far,K,mode){const aw=K.aw||.85,U=fgSeg(s,e,fgUA.map(q=>{const m=aw+(1-aw)*.35*(1-q[0]);return [q[0],q[1]*m,q[2]*m]})),F=fgSeg(e,h,fgFA.map(q=>[q[0],q[1]*aw,q[2]*aw])),b=far?K.far:K.s[0],sh=K.s[1],dk=K.s[2],[hp,hd]=fgHand3(h,e,far,K,mode);
+  let o=fgInk(hp+fgSBody(F,0,1,b)+fgSBody(U,0,1,b));
+  if(!far)o+=fgSPatch(U,.1,1,.3,1,sh,.5,1)+fgSPatch(F,.0,.9,.3,1,sh,.5,1);
+  return o+fgSl(U,[[.26,.7],[.42,.3],[.5,-.1]],dk,.6,far?.3:.6)+fgSl(F,[[.02,-.5],[.07,-.1]],dk,.55,far?.3:.5)+hd}
+function fgHead3(J,K){/* look ahead: the neck takes out some of the body's lean */
+  {const a=Math.atan2(J.hd[0]-J.sh[0],J.sh[1]-J.hd[1]),l=Math.hypot(J.hd[0]-J.sh[0],J.hd[1]-J.sh[1]),e=Math.atan2(J.sh[0]-J.hp[0],J.hp[1]-J.sh[1]),r=e>0?.34*(e<1.5?e:Math.max(0,1.5*(2.2-e)/.7)):0;if(r)J=Object.assign({},J,{hd:[J.sh[0]+l*Math.sin(a-r/2),J.sh[1]-l*Math.cos(a-r/2)],_a:a-r})}
+  const s=.93,hd=J.hd,L=Math.hypot(hd[0]-J.sh[0],hd[1]-J.sh[1])||1,u=J._a!=null?[Math.sin(J._a),-Math.cos(J._a)]:[(hd[0]-J.sh[0])/L,(hd[1]-J.sh[1])/L],f=[-u[1],u[0]],o0=[hd[0]+f[0]*1.5,hd[1]+f[1]*1.5],F=[f[0]*s,f[1]*s],U=[u[0]*s,u[1]*s],B=(c,p,x)=>`<path fill="${c}"${x||''} d="${fgBz(o0,F,U,p)}"/>`,[b,sh,dk]=K.s,l=p=>fgLoc(o0,F,U,p);
+  /* neck: from the base of the throat and the top of the back up into the head */
+  const nk=['M',[3.6,-13.5],'C',[2.6,-10.8],[2.2,-9],[2.6,-6.5],'L',[-5.6,-1.5],'C',[-5.7,-5],[-5.900,-8],[-7.2,-11.5],'C',[-7.4,-13.5],[-6.600,-15.500],[-5,-16],'C',[-2,-16.5],[1.500,-16],[3.6,-13.5],'Z'];
+  let o=fgInk(B(b,nk))+B(sh,['M',[2.5,-7],'C',[2.1,-9],[2.4,-10.600],[3.2,-12.800],'C',[.8,-11.600],[-1.2,-9],[-2.4,-5],'Z'],' opacity=".65"');
+  /* natural hair in a high puff with a band. H2 is the lighter brown for the texture */
+  const H2='#4A3730',hs=K.bun?'puff':'',cs=(x,y,R,n,a0,a1,r)=>fgRng(a0,a1,n).map(a=>{const q=l([[x+R*Math.cos(a),y+R*Math.sin(a)]])[0];return `<circle cx="${fgFN(q[0])}" cy="${fgFN(q[1])}" r="${r*s}" fill="${K.hair}"/>`}).join(''),
+   curl=(P)=>P.map(([x,y])=>fgLn(l([[x-.8,y-.2],[x-.2,y+.6],[x+.6,y+.3],[x+.5,y-.4]]),H2,.42)).join('');
+  if(hs==='puff'){const x=-6.2,y=9.6;o+=fgInk(cs(x,y,3.7,12,0,Math.PI*22/12,1.9)+cs(x,y,.01,2,0,1,4.4),1.3)+curl([[x-2.4,y+1.6],[x+.4,y+2.8],[x+2.3,y+.6],[x-1,y+.2],[x-3.2,y-1.2],[x+.8,y-1.6]])}
+  o+=fgInk(B(b,['M',[5.6,4.6],'C',[6.1,3.4],[6.1,2.4],[5.9,1.5],'C',[5.8,1],[5.7,.7],[5.8,.4],'C',[6.2,-.5],[6.7,-1.4],[7.2,-2.1],'C',[7.4,-2.7],[7,-3],[6.2,-3.1],'C',[6.1,-3.4],[6.2,-3.6],[6.5,-3.9],'C',[6.7,-4.2],[6.4,-4.4],[6.1,-4.5],'C',[6.5,-4.7],[6.4,-5.1],[6,-5.4],'C',[5.7,-5.7],[5.7,-6],[5.8,-6.5],'C',[5.8,-7.5],[5.1,-8.1],[3.9,-8.1],'C',[2.2,-8],[.4,-7.1],[-1.3,-5.7],'C',[-2.2,-5],[-2.7,-4],[-3,-2.8],'L',[-6,-2.8],'C',[-7.6,-.6],[-7.8,2.6],[-6.6,5],'C',[-5,8],[-1.4,9],[1.4,8.4],'C',[3.6,7.9],[5,6.4],[5.6,4.6],'Z']),1.3);
+  o+=B(sh,['M',[4.6,-8],'C',[2.4,-8],[.4,-7.1],[-1.3,-5.7],'C',[-2.2,-5],[-2.7,-4],[-3,-2.8],'C',[-1.600,-3.600],[0,-5.200],[1.700,-6.200],'C',[2.700,-6.800],[3.700,-7.200],[4.600,-8],'Z'],' opacity=".6"');
+  const cap=['M',[5.5,4.7],'C',[5.5,6.6],[4.6,8.1],[2.9,8.9],'C',[-.2,10],[-4,9.4],[-6.2,7.1],'C',[-8.1,5],[-8.400,1.500],[-7.500,-1],'C',[-7.100,-2.300],[-6.400,-2.900],[-5.400,-3.100],'C',[-4.200,-2.800],[-3.500,-1.800],[-3.100,-.4],'L',[-2.700,1.700],'L',[-1.300,1.700],'C',[-1,2.900],[.1,3.700],[1.600,3.900],'C',[3.200,4],[4.400,4.100],[5.500,4.700],'Z'];
+  o+=hs==='puff'?fgInk(B(K.hair,cap),1.1)+[[[4.6,5.4],[0,7.1],[-4.6,7.6]],[[2.4,4.5],[-1.800,5.300],[-5.500,6.300]],[[-1.800,2.600],[-4.200,3.600],[-6.400,5.100]],[[-4,-.6],[-6,1.200],[-7,3.600]]].map(p=>fgLn(l(p),H2,.5)).join('')+fgLn(l([[-7.6,5.6],[-5.3,6.9],[-3.2,8.9]]),fgGA().a,1.5)
+   :fgInk(B(K.hair,['M',[5.3,4.6],'C',[6.2,6.2],[5.900,8],[4.300,9.100],'C',[1.600,10.600],[-3,10.200],[-5.600,7.800],'C',[-7.900,5.600],[-8.500,2.200],[-7.700,-.8],'C',[-7.300,-2],[-6.800,-2.800],[-6,-3.300],'C',[-5,-3],[-4.100,-2.300],[-3.500,-1.300],'L',[-3,1],'C',[-2.300,1.700],[-1.700,1.600],[-1.200,.6],'C',[-.9,2],[-.5,3.400],[.6,4.200],'C',[2,4.900],[3.600,4.400],[5.300,4.600],'Z']),1.1)+fgLn(l([[4.4,7.6],[2.400,8.300],[.2,8.300]]),'#5A4032',.6)+fgLn(l([[2.6,6.2],[.2,6.7],[-2.400,6.300]]),'#5A4032',.6);
+  return o+fgInk(B(b,['M',[-2.7,.9],'C',[-1.700,1.700],[-.3,1.100],[-.5,-.4],'C',[-.6,-1.400],[-1.200,-1.700],[-1.400,-2.400],'C',[-2,-3],[-2.800,-2.400],[-2.700,-1.300],'Z']),.9)+fgLn(l([[-2,.4],[-1.3,.1],[-1.5,-1]]),dk,.5)+
+   fgLn(l([[3.2,2.4],[4.3,2.8],[5.5,2.3]]),K.hair,.85)+B('#FFFFFF',['M',[3.700,.5],'C',[4.200,1.200],[4.900,1.200],[5.300,.7],'C',[4.900,.1],[4.200,0],[3.700,.5],'Z'])+`<circle cx="${fgFN(l([[4.75,.62]])[0][0])}" cy="${fgFN(l([[4.75,.62]])[0][1])}" r=".52" fill="${fgINK}"/>`+fgLn(l([[3.500,.7],[4.3,1.15],[5.3,.9]]),fgINK,.55)+fgLn(l([[4.700,-4.5],[5.500,-4.45],[6.1,-4.5]]),dk,.6)+fgLn(l([[6,-2.9],[5.5,-2.7],[5.5,-2.1]]),dk,.5)}
+function fgVest3(J,K,bd){const S=fgGTrunk(J),[c,c2]=K.top,[b,sh,dk]=K.s,X=(t,o)=>S.at(t,o);
+  let o=fgInk(fgSBody(S,.5,.98,b))+fgSPatch(S,.72,1,-.9,-.3,sh,.5);
+  const edge=[X(1.0,-4.2),X(.9,-6.8),X(.76,-7.7),X(.56,-7.3),X(.34,-7.1),X(.12,-8.2),X(-.1,-9),X(-.125,-4.5),X(-.13,0),X(-.125,4.4),X(-.1,8.2),X(.12,7.7),X(.36,7.6),X(.62,8.7),X(.8,8.3),X(.9,6.2),X(1.0,2.8),X(1.03,-.6)];
+  o+=fgInk(`<path fill="${c}" d="${fgFCR(edge,1)}"/>`)+`<path fill="${c2}" opacity=".8" d="${fgFCR([X(.97,-4.3),X(.88,-6.6),X(.74,-7.3),X(.55,-7),X(.34,-6.8),X(.12,-7.8),X(-.08,-8.5),X(-.09,-5.4),X(.14,-5),X(.4,-4.4),X(.66,-4.8),X(.86,-4)],1)}"/>`;
+  /* the line artwork from the badges */
+  o+=fgRng(.24,.6,4).map((t,i)=>fgLn(fgRng(-1,1,7).map(q=>S.at(t+.1*Math.sin(q*2.1+.5),q*(q<0?S.W(t,1)*1.02:S.W(t,2)*1.0))),K.bun?(i===2?fgINK:K.lin):(i===2?'#F5F5F2':K.lin),i===2?1.9:.8)).join('');
+  /* creases: a few that always hang from the chest and armhole, and folds at the waist that deepen as the body bends */
+  const q=(p,w,a)=>fgCrease(p.map(([t,x])=>X(t,x)),w,K.fold,a),e=bd||0;
+  return o+q([[.64,7.9],[.52,6.2],[.4,5.3],[.3,5.6]],.55,.75)+q([[.84,-5.7],[.72,-4.4],[.6,-4.5]],.5,.7)+q([[.86,5.8],[.77,4.3],[.68,4.4]],.5,.7)+
+   q([[.3,7.1],[.245,4.4],[.25,1.6],[.29,-.6]],.35+e*.85,.6+e*.35)+q([[.2,7.3],[.15,4.8],[.16,2.2]],.3+e*.75,.6+e*.35)+(e>.4?q([[.38,7.2],[.34,5],[.36,2.8]],e*.7,.5+e*.4):'')+
+   q([[.24,-7],[.28,-4.4],[.26,-2]],.5-e*.2,.65)+q([[.12,-7.6],[.17,-5],[.15,-2.8]],.45-e*.2,.6)+q([[-.115,3.4],[-.02,2.7],[.07,3.5]],.5,.8)+q([[-.115,-4.8],[0,-4.9],[.09,-4]],.5,.8)+q([[-.12,-.4],[-.05,-.9],[.02,-.6]],.35,.7)}
+function fgBench3(x,y,w,h){const F=DM.FL,R=(a,b,c,d,f,r)=>`<rect x="${fgFN(a)}" y="${fgFN(b)}" width="${fgFN(c)}" height="${fgFN(d)}" fill="${f}"${r?` rx="${r}"`:''}/>`,u=[x+w*.2,x+w*.8],st='#A4A9B2',sh='#7D828C';let o='';
+  o+=fgInk(R(x+3,y+6.400,w-6,2.400,'#5B616C',.6),1.1);
+  for(const c of u)o+=fgInk(R(c-2.200,y+8.600,4.400,h-11,st),1.2)+R(c+.5,y+9.200,1.700,h-12.200,sh)+fgInk(R(c-3.600,y+8.200,7.200,2,st,.5),1)+[-2.300,2.300].map(d=>`<circle cx="${fgFN(c+d)}" cy="${fgFN(y+9.200)}" r=".45" fill="${fgINK}"/>`).join('')+fgInk(R(c-6.500,F-3.400,13,2.400,st,.5),1.1)+fgInk(R(c-8.200,F-3.900,3.200,3.900,'#26292F',.8)+R(c+5,F-3.900,3.200,3.900,'#26292F',.8),1.1);
+  return o+fgInk(`<path fill="#2B2F36" d="M${fgFN(x+2.5)} ${fgFN(y)}H${fgFN(x+w-2.5)}Q${fgFN(x+w+.3)} ${fgFN(y+.3)} ${fgFN(x+w+.2)} ${fgFN(y+3.400)}Q${fgFN(x+w)} ${fgFN(y+6.600)} ${fgFN(x+w-2.5)} ${fgFN(y+6.600)}H${fgFN(x+2.5)}Q${fgFN(x)} ${fgFN(y+6.600)} ${fgFN(x-.2)} ${fgFN(y+3.400)}Q${fgFN(x-.3)} ${fgFN(y+.3)} ${fgFN(x+2.5)} ${fgFN(y)}Z"/>`,1.4)+`<path fill="none" stroke="#4A4F59" stroke-width="1" stroke-linecap="round" d="M${fgFN(x+3)} ${fgFN(y+1.500)}H${fgFN(x+w-3)}"/><path fill="none" stroke="${fgGA().a}" stroke-width=".8" d="M${fgFN(x+.3)} ${fgFN(y+4.700)}H${fgFN(x+w-.3)}"/>`}
+function fgPlyo3(x,y,w,h){const F=DM.FL,sp=Math.min(4,h*.14),t=3,c='#2B2F36',hi='#555B66',L=(a,b,q,d,W,k)=>`<path fill="none" stroke="${k}" stroke-width="${W}" stroke-linejoin="round" stroke-linecap="butt" d="M${fgFN(a)} ${fgFN(b)}L${fgFN(q)} ${fgFN(d)}"/>`;
+  const bar=(a,b,q,d,W)=>[a,b,q,d,W],top=y+4.200,far=[bar(x+w*.2,top,x+w*.17,F-1.500,2),bar(x+w*.8,top,x+w*.83,F-1.500,2),bar(x+w*.18,F-5,x+w*.82,F-5,1.800)],
+   near=[bar(x+2.800,top,x-sp+1.800,F-1.400,3),bar(x+w-2.800,top,x+w+sp-1.800,F-1.400,3),bar(x-sp+.4,F-1.700,x+w+sp-.4,F-1.700,2.800)];
+  const draw=(a,k,e)=>a.map(b=>L(...b.slice(0,4),b[4]+1.5,fgINK)).join('')+a.map(b=>L(...b.slice(0,4),b[4],k)).join('');
+  return draw(far,'#1D2025')+draw(near,c)+near.slice(0,2).map(b=>L(b[0]-.6,b[1]+1,b[2]-.6,b[3]-2,.7,hi)).join('')+fgInk(`<path fill="#33373F" d="M${fgFN(x+1)} ${fgFN(y)}H${fgFN(x+w-1)}L${fgFN(x+w+.4)} ${fgFN(y+4.600)}H${fgFN(x-.4)}Z"/>`,1.4)+`<path stroke="#6A707B" stroke-width=".9" stroke-dasharray="1.600 1.400" d="M${fgFN(x+2.500)} ${fgFN(y+1.500)}H${fgFN(x+w-2)}"/><path stroke="${fgGA().a}" stroke-width=".9" d="M${fgFN(x+.3)} ${fgFN(y+3.400)}H${fgFN(x+w-.3)}"/>`}
+/* ---------- seen from the front ---------- */
+const fgTHF=[[0,6.6,6.6],[.35,6.5,6.5],[.7,5.1,5.1],[1,4,4]],fgCAF=[[0,4,4],[.28,4.7,4.5],[.65,3.2,3.2],[1,2.3,2.3]];
+function fgLegF(h,k,a,t,K,sd){const lw=K.lw+.06,lift=Math.max(0,Math.min(1,(DM.FL-4-a[1])/7)),m=T=>T.map(q=>[q[0],q[1]*lw,q[2]*lw]),S=fgSeg(h,k,m(fgTHF)),C=fgSeg(k,a,m(fgCAF)),[b,sh,dk]=K.s,u=C.u,w=Math.abs(u[1])>.45&&u[1]>0?lift:1,v0=[u[0]*w,1-w+u[1]*w],vl=Math.hypot(...v0)||1,v=[v0[0]/vl,v0[1]/vl],s=(t[0]-a[0])*-v[1]+(t[1]-a[1])*v[0]>=0?1:-1,d=[-v[1]*s,v[0]*s],B=(c,p)=>`<path fill="${c}" d="${fgBz(a,d,v,p)}"/>`,L=p=>fgLoc(a,d,v,p);
+  let o=fgInk(fgSBody(C,0,1,b)+fgSBody(S,.24,1,b))+fgSPatch(S,.34,.98,sd>0?.35:-1,sd>0?1:-.35,sh,.5,1)+fgSPatch(C,.02,.85,sd>0?.3:-1,sd>0?1:-.3,sh,.5,1)+fgSl(C,[[-.07,-.55],[.03,-.2],[.03,.25],[-.07,.55]],dk,.6,.6)+fgSl(C,[[.2,.35*sd],[.42,.45*sd]],dk,.5,.45);
+  const sk=fgSeg(k,a,m(fgCAF).map(q=>[q[0],q[1]+.3,q[2]+.3]));o+=fgInk(fgSBody(sk,.74,1.02,'#FFFFFF'),1.3)+fgSPatch(sk,.74,1,sd>0?.2:-1,sd>0?1:-.2,'#D4D6DA',1);
+  o+=fgInk(B('#31353D',['M',[-3.1,-1.6],'C',[-1.200,-2.300],[1.300,-2.300],[3,-1.500],'C',[4.800,.2],[5.700,2],[5.500,4],'L',[-3.900,4],'C',[-4.200,2],[-3.900,0],[-3.100,-1.600],'Z'])+B('#FFFFFF',['M',[-4.100,3.300],'C',[-1,3.900],[2.600,3.900],[5.600,3.200],'C',[6.100,4],[5.900,5],[5.100,5.100],'L',[-3.600,5.100],'C',[-4.500,5],[-4.600,4],[-4.100,3.300],'Z']),1.3)+B('#FFFFFF',['M',[-1.300,-1.900],'L',[1.500,-1.900],'L',[2,1],'C',[1.300,1.700],[-.4,1.700],[-1.200,1],'Z'])+fgLn(L([[-1.100,-.5],[1.700,-.6]]),'#9EA3AC',.5)+fgLn(L([[-1,.5],[1.900,.4]]),'#9EA3AC',.5);
+  const Q=fgSeg(h,k,[[0,4.300,4.300],[.22,6.700,6.700],[.5,7.300,7.300],[1,7,7]]),cut=.47,q=(p,w,x)=>fgCrease(p.map(([y,e])=>fgS2P(Q,y,e*sd)),w,'#0D0E10',x)+fgCrease(p.map(([y,e])=>fgS2P(Q,y+.018,e*sd)),w*.45,'#626A77',x*.85);
+  return {leg:o,sh:`<path fill="#26292F" d="M${[[-.14,-.8],[.05,-1],[.25,-1],[cut-.01,-1],[cut+.03,-.3],[cut+.03,.3],[cut-.01,1],[.25,1],[.05,1],[-.14,.8]].map(([x,e])=>fgS2(Q,x,e)).join('L')}Z"/>`,
+    det:q([[.04,.95],[.11,.5],[.15,0]],.5,.9)+q([[.13,.97],[.21,.6],[.26,.25]],.42,.8)+q([[.46,-.2],[.35,-.12],[.24,-.3]],.45,.8)+q([[.45,.5],[.36,.5],[.28,.62]],.4,.7)+fgSl(Q,[[cut-.035,-.99],[cut,-.3],[cut,.3],[cut-.035,.99]],fgGA().a,1.1)}}
+function fgNeckF(J,K){const s=.93,hd=J.hd,L=Math.hypot(hd[0]-J.sh[0],hd[1]-J.sh[1])||1,u=[(hd[0]-J.sh[0])/L,(hd[1]-J.sh[1])/L],f=[-u[1],u[0]];return `<path fill="${K.s[0]}" d="${fgBz(hd,[f[0]*s,f[1]*s],[u[0]*s,u[1]*s],['M',[-3.200,-5],'L',[-3.400,-10],'C',[-4,-12],[-5.500,-12.800],[-7,-13.400],'L',[7,-13.400],'C',[5.500,-12.800],[4,-12],[3.400,-10],'L',[3.200,-5],'Z'])}"/>`}
+function fgHeadF(J,K){const s=.93,hd=J.hd,L=Math.hypot(hd[0]-J.sh[0],hd[1]-J.sh[1])||1,u=[(hd[0]-J.sh[0])/L,(hd[1]-J.sh[1])/L],f=[-u[1],u[0]],F=[f[0]*s,f[1]*s],U=[u[0]*s,u[1]*s],[b,sh,dk]=K.s,B=(c,p,x)=>`<path fill="${c}"${x||''} d="${fgBz(hd,F,U,p)}"/>`,l=p=>fgLoc(hd,F,U,p),H2=K.bun?'#4A3730':'#5A4032';
+  let o='';if(K.bun){const cs=(x,y,R,n,r)=>fgRng(0,Math.PI*2*(n-1)/n,n).map(a=>{const q=l([[x+R*Math.cos(a),y+R*Math.sin(a)]])[0];return `<circle cx="${fgFN(q[0])}" cy="${fgFN(q[1])}" r="${r*s}" fill="${K.hair}"/>`}).join('');
+    o+=fgInk(cs(0,12,3.7,12,1.9)+cs(0,12,.01,2,4.4),1.3)+[[-2.4,13.4],[.4,14.600],[2.4,12.600],[-.6,11.800],[-3,11.200],[1.600,10.800]].map(([x,y])=>fgLn(l([[x-.8,y-.2],[x-.2,y+.6],[x+.6,y+.3],[x+.5,y-.4]]),H2,.42)).join('')}
+  o+=B(sh,['M',[-3.300,-7.500],'C',[-1.500,-9.600],[1.500,-9.600],[3.300,-7.500],'L',[3.400,-9.600],'C',[1.500,-11.200],[-1.500,-11.200],[-3.400,-9.600],'Z'],' opacity=".65"');
+  o+=fgInk(B(b,['M',[-5.700,1.600],'C',[-7.100,2.300],[-7.200,-1.200],[-5.600,-1.500],'Z'])+B(b,['M',[5.700,1.600],'C',[7.100,2.300],[7.200,-1.200],[5.600,-1.500],'Z']),1)+fgInk(B(b,['M',[-5.800,3.600],'C',[-6,-.6],[-5.700,-3.800],[-4.300,-5.900],'C',[-3,-7.800],[-1.500,-8.400],[0,-8.400],'C',[1.500,-8.400],[3,-7.800],[4.300,-5.900],'C',[5.700,-3.800],[6,-.6],[5.800,3.600],'C',[5.300,8.600],[-5.300,8.600],[-5.800,3.600],'Z']),1.3);
+  o+=fgInk(B(K.hair,K.bun?['M',[-5.900,1],'C',[-7.300,6],[-4.600,9.700],[0,9.700],'C',[4.600,9.700],[7.300,6],[5.900,1],'C',[5.300,3.600],[3.400,5.300],[0,5.500],'C',[-3.400,5.300],[-5.300,3.600],[-5.900,1],'Z']:['M',[-5.900,.8],'C',[-7.700,6],[-5.300,10.200],[-.6,10.400],'C',[4.400,10.600],[7.500,7],[5.900,.8],'C',[5.700,2.600],[5.300,3.800],[4.500,4.600],'C',[2,4.900],[-1.500,5.900],[-4,4.300],'C',[-5,3.600],[-5.600,2.400],[-5.900,.8],'Z']),1.1);
+  o+=(K.bun?[[[-4.700,4.600],[-2.500,7.400],[-.6,9]],[[-1.800,5.700],[-.9,7.600],[-.2,9]],[[1.800,5.700],[.9,7.600],[.3,9]],[[4.700,4.600],[2.500,7.400],[.7,9]]]:[[[-3.600,7.200],[-.8,8.300],[2.400,8]],[[-2,6.200],[.8,6.900],[3.800,6.300]]]).map(p=>fgLn(l(p),H2,.5)).join('')+(K.bun?fgLn(l([[-3.200,9],[0,9.900],[3.200,9]]),fgGA().a,1.5):'');
+  for(const q of [-1,1])o+=B('#FFFFFF',['M',[q*1.300,.3],'C',[q*1.700,1.100],[q*2.900,1.100],[q*3.400,.4],'C',[q*2.900,-.2],[q*1.800,-.2],[q*1.300,.3],'Z'])+(p=>`<circle cx="${fgFN(p[0])}" cy="${fgFN(p[1])}" r=".62" fill="${fgINK}"/>`)(l([[q*2.300,.45]])[0])+fgLn(l([[q*1.200,.5],[q*2.300,1.050],[q*3.500,.6]]),fgINK,.5)+fgLn(l([[q*1.200,2],[q*2.500,2.600],[q*3.800,1.900]]),K.hair,.8);
+  return o+fgLn(l([[.3,.4],[.8,-1.900],[-.5,-2.300]]),dk,.5)+fgLn(l([[-1.700,-4.500],[0,-4.850],[1.700,-4.500]]),dk,.65)+fgLn(l([[-.7,-5.800],[.7,-5.800]]),dk,.4)}
+function fgVestF(J,K){const h=J.hp,s=J.sh,L=Math.hypot(s[0]-h[0],s[1]-h[1])||1,u=[(s[0]-h[0])/L,(s[1]-h[1])/L],r=[-u[1],u[0]],X=(t,o)=>[h[0]+u[0]*L*t+r[0]*o,h[1]+u[1]*L*t+r[1]*o],[c,c2]=K.top,[b,sh]=K.s,w=K.bun?.93:1,Y=p=>p.map(([t,o])=>X(t,o*w));
+  let o=fgInk(fgNeckF(J,K)+`<path fill="${b}" d="${fgFCR(Y([[.6,-7],[.84,-8.400],[.98,-6.500],[1.04,-3],[1.04,3],[.98,6.500],[.84,8.400],[.6,7]]),1)}"/>`)+fgLn(Y([[.93,-4.600],[.9,-1]]),K.s[2],.5,.6)+fgLn(Y([[.93,4.600],[.9,1]]),K.s[2],.5,.6);
+  o+=fgInk(`<path fill="${c}" d="M${Y([[1.02,-6.300],[1.02,-3.300]]).map(p=>p.map(fgFN).join(' ')).join('L')}${fgFCR(Y([[1.02,-3.300],[.9,-2.500],[.84,0],[.9,2.500],[1.02,3.300]])).replace('M','L')}L${X(1.02,6.300*w).map(fgFN).join(' ')}${fgFCR(Y([[1.02,6.300],[.9,6.300],[.78,8.600],[.6,8.700],[.34,7.500],[.1,8.200],[-.12,8.900]])).replace('M','L')}${fgFCR(Y([[-.12,8.900],[-.15,3],[-.15,-3],[-.12,-8.900]])).replace('M','L')}${fgFCR(Y([[-.12,-8.900],[.1,-8.200],[.34,-7.500],[.6,-8.700],[.78,-8.600],[.9,-6.300],[1.02,-6.300]])).replace('M','L')}Z"/>`)+`<path fill="${c2}" opacity=".8" d="${fgFCR(Y([[.76,8.200],[.6,8.300],[.34,7.100],[.1,7.800],[-.1,8.400],[-.1,5.600],[.14,5],[.4,4.800],[.64,6]]),1)}"/>`;
+  o+=fgRng(.24,.6,4).map((t,i)=>fgLn(fgRng(-1,1,7).map(q=>X(t+.09*Math.sin(q*2.100+.5),q*(t>.5?8.500:7.500)*w)),K.bun?(i===2?fgINK:K.lin):(i===2?'#F5F5F2':K.lin),i===2?1.900:.8)).join('');
+  const q=(p,a,x)=>fgCrease(Y(p),a,K.fold,x);return o+q([[.72,7.600],[.6,5.800],[.5,5.400]],.5,.75)+q([[.72,-7.600],[.6,-5.800],[.5,-5.400]],.5,.75)+q([[.3,7.200],[.24,4.200],[.26,1.400]],.6,.75)+q([[.18,-7.400],[.13,-4.400],[.16,-1.600]],.6,.75)+q([[.42,-7.300],[.36,-4.800],[.38,-2.600]],.45,.6)+q([[-.13,-3.400],[-.03,-3],[.08,-3.900]],.5,.8)+q([[-.13,3.800],[-.02,3.400],[.07,4.200]],.5,.8)}
+/* ---------- how each hand is held ---------- */
+function fgGHand(M,J,s){const h=J[s+'h'],e=J[s+'e'],P=M.props||[],has=t=>P.some(p=>p.t===t),W=P.find(p=>p.t==='wall'&&p.h>60&&Math.abs(h[0]-DM.CX-p.x)<8);
+  if(W)return W.x>0?'wall':'wallb';if(h[1]>DM.FL-7||M.palms){const d=h[0]-e[0];return (Math.abs(d)>6&&!M.palms?d:J.hd[0]-J.hp[0])>=0?'flat':'flatb'}
+  return M.fist||has('db')||has('kb')||has('bar')||has('plate')||P.some(p=>p.t==='band'&&/h$/.test(p.a+''))?'grip':'open'}
+/* hands that pass in front of the body, in the front view, are drawn over the top: decided once for the whole movement */
+function fgGOver(M,s){const k='_ov'+s;if(M[k]!=null)return M[k];let o=0;for(let i=0;i<16;i++){const J=dmPose(M,i/16),h=J[s+'h'],L=Math.hypot(J.sh[0]-J.hp[0],J.sh[1]-J.hp[1])||1,x=((h[0]-J.hp[0])*(J.sh[1]-J.hp[1])-(h[1]-J.hp[1])*(J.sh[0]-J.hp[0]))/L,y=((h[0]-J.hp[0])*(J.sh[0]-J.hp[0])+(h[1]-J.hp[1])*(J.sh[1]-J.hp[1]))/L;if(Math.abs(x)<9&&y<L+3)o=1}return M[k]=o}
+function dmFig(M,J,who){const K=fgWHO(who==='b'?1:0),z=p=>[DM.CX+(p[0]-DM.CX)/fgGZ,DM.FL+(p[1]-DM.FL)/fgGZ],Q={_cv:(J._P&&J._P.cv||0)/fgGZ};for(const k in J)Q[k]=z(J[k]);const mn=fgGHand(M,J,'n'),mf=fgGHand(M,J,'f'),db=(M.props||[]).find(p=>p.t==='db');
+  if(M.v==='f'){const A=fgLegF(Q.hL,Q.fk,Q.fa,Q.ft,K,-1),B=fgLegF(Q.hR,Q.nk,Q.na,Q.nt,K,1),on=fgGOver(M,'n'),of=fgGOver(M,'f'),L=fgArm3(Q.sL,Q.fe,Q.fh,0,K,mf),R=fgArm3(Q.sR,Q.ne,Q.nh,0,K,mn),
+      pel=`<path fill="#26292F" d="${fgFCR([[Q.hL[0]-1.500,Q.hL[1]-2],[Q.hL[0]-3.400,Q.hL[1]+1],[Q.hp[0],Q.hp[1]+6.500],[Q.hR[0]+3.400,Q.hR[1]+1],[Q.hR[0]+1.500,Q.hR[1]-2]],1)}"/>`;
+    return (of?'':L)+(on?'':R)+(Q.fa[1]<=Q.na[1]?A.leg+B.leg:B.leg+A.leg)+fgInk(A.sh+B.sh+pel)+A.det+B.det+fgVestF(Q,K)+fgHeadF(Q,K)+(of?L:'')+(on?R:'')}
+  const F=fgLeg3(Q.hp,Q.fk,Q.fa,Q.ft,1,K,fgGBend(Q,'fk')),b=fgGBend(Q,'nk'),N=fgLeg3(Q.hp,Q.nk,Q.na,Q.nt,0,K,b),S=fgGTrunk(Q),
+    pel=`<path fill="#26292F" d="${fgFCR([S.at(.1,-6.6),S.at(.02,-8.4),S.at(-.12,-8.4),S.at(-.26,-5),S.at(-.24,3),S.at(-.06,7.2),S.at(.08,6.4)],1)}"/>`;
+  return fgArm3(Q.sh,Q.fe,Q.fh,1,K,mf)+(db&&!db.one?fgDb3(Q.fh,Q.fe):'')+F.leg+fgInk(F.sh)+F.det+N.leg+fgInk(pel+N.sh)+N.det+fgHead3(Q,K)+fgVest3(Q,K,Math.max(b,fgGBend(Q,'fk')*.6))+(db?fgDb3(Q.nh,Q.ne):'')+fgArm3(Q.sh,Q.ne,Q.nh,0,K,mn)}
+/* a hex dumbbell in the fist */
+function fgDb3(h,e){const L=Math.hypot(h[0]-e[0],h[1]-e[1])||1,x=h[0]+(h[0]-e[0])/L*2.200,y=h[1]+(h[1]-e[1])/L*2.200,hx=s=>{const c=x+s*7.400;return `<path fill="#33373F" d="M${fgFN(c-3.4)} ${fgFN(y-3)}L${fgFN(c-1.6)} ${fgFN(y-5)}H${fgFN(c+1.6)}L${fgFN(c+3.4)} ${fgFN(y-3)}V${fgFN(y+3)}L${fgFN(c+1.6)} ${fgFN(y+5)}H${fgFN(c-1.6)}L${fgFN(c-3.4)} ${fgFN(y+3)}Z"/>`};
+  return fgInk(`<rect x="${fgFN(x-4.600)}" y="${fgFN(y-.9)}" width="9.200" height="1.800" fill="#C9CCD2"/>`,.9)+fgInk(hx(-1)+hx(1),1.3)+[-1,1].map(s=>`<path fill="none" stroke="#5B616C" stroke-width=".9" d="M${fgFN(x+s*7.400-1.5)} ${fgFN(y-3.4)}V${fgFN(y+3.4)}"/>`).join('')}
+/* ---------- equipment: behind the athlete, or held in front ---------- */
+function dmProps(M,J,front){const f=fgFN,o=[],R=(x,y,w,h,c,r)=>`<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${c}"${r?` rx="${r}"`:''}/>`,C=(x,y,r,c)=>`<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}"/>`,mid=()=>[(J.nh[0]+J.fh[0])/2,(J.nh[1]+J.fh[1])/2],AC=fgGA().a,F=DM.FL;
+  for(const p of M.props||[]){const x=DM.CX+(p.x||0);
+    if(!front){
+      if(p.t==='box')o.push(M.bench?fgBench3(x,F-p.h,p.w,p.h):fgPlyo3(x,F-p.h,p.w,p.h));
+      if(p.t==='box'&&M.chair)o.pop();if(p.t==='box'&&M.chair)o.push(fgInk(R(x+1,F-p.h+4,2.800,p.h-4,'#8A8F99')+R(x+p.w-3.800,F-p.h+4,2.800,p.h-4,'#8A8F99')+R(x-3,F-44,2.800,44,'#8A8F99'),1.2)+fgInk(R(x-4.500,F-48,5,22,'#33373F',2)+R(x-2,F-p.h,p.w+1,4.600,'#33373F',2),1.3));if(p.t==='wall'&&!M.chair)o.push(p.h<=80?fgInk(R(x,F-p.h,4,p.h,'#A4A9B2',1.500),1.2)+R(x+2.300,F-p.h+1.500,1.100,p.h-2,'#7D828C'):p.x>0?`${R(x+2.500,-80,260,F+80,'#E1DFD9')}<path stroke="${fgINK}" stroke-width="1.3" d="M${f(x+2.500)} -80V${F}"/>`:`${R(x-256,-80,260,F+80,'#E1DFD9')}<path stroke="${fgINK}" stroke-width="1.3" d="M${f(x+4)} -80V${F}"/>`);
+      if(p.t==='bar')o.push(fgInk(R(x-14,p.y-.3,p.w+28,3.600,'#A4A9B2',1.600),1.2)+R(x-13,p.y+.3,p.w+26,.9,'#D5D8DD',.4));
+      if(p.t==='hurdle')o.push(`<path d="M${f(x)} ${F}v-${p.h}h14v${p.h}" fill="none" stroke="${fgINK}" stroke-width="4.400" stroke-linejoin="round"/><path d="M${f(x)} ${F}v-${p.h}h14v${p.h}" fill="none" stroke="${AC}" stroke-width="2.400" stroke-linejoin="round"/>`);
+      if(p.t==='line')o.push(R(x-1,F+.6,(p.w||3)+2,2.200,AC,.8));
+    }else{
+      if(p.t==='kb'){const h=mid();o.push(`<path fill="none" stroke="${fgINK}" stroke-width="4" d="M${f(h[0]-3)} ${f(h[1]+4)}C${f(h[0]-4.500)} ${f(h[1]-2.500)} ${f(h[0]+4.500)} ${f(h[1]-2.500)} ${f(h[0]+3)} ${f(h[1]+4)}"/><path fill="none" stroke="#4A4F59" stroke-width="2.200" d="M${f(h[0]-3)} ${f(h[1]+4)}C${f(h[0]-4.500)} ${f(h[1]-2.500)} ${f(h[0]+4.500)} ${f(h[1]-2.500)} ${f(h[0]+3)} ${f(h[1]+4)}"/>`+fgInk(C(h[0],h[1]+8,6.2,'#33373F'),1.3)+C(h[0],h[1]+8.300,2.600,AC)+`<path fill="none" stroke="#5B616C" stroke-width=".9" stroke-linecap="round" d="M${f(h[0]-4.300)} ${f(h[1]+6.500)}Q${f(h[0]-3.400)} ${f(h[1]+4)} ${f(h[0]-1)} ${f(h[1]+3.300)}"/>`)}
+      if(p.t==='ball'){const h0=mid();h0[1]+=p.dy||0;const P=J._P||{},bf=P.bf||0,tg=[DM.CX+(P.bx||0),F-7.5-(P.by||0)],h=[h0[0]+(tg[0]-h0[0])*bf,h0[1]+(tg[1]-h0[1])*bf];o.push(fgInk(C(h[0],h[1],7.300,'#33373F'),1.3)+`<path fill="none" stroke="${AC}" stroke-width="1.200" d="M${f(h[0]-7)} ${f(h[1]-1)}Q${f(h[0])} ${f(h[1]+3.500)} ${f(h[0]+7)} ${f(h[1]-1)}"/><path fill="none" stroke="#5B616C" stroke-width=".9" stroke-linecap="round" d="M${f(h[0]-4.600)} ${f(h[1]-2.600)}Q${f(h[0]-3)} ${f(h[1]-5.300)} ${f(h[0])} ${f(h[1]-5.500)}"/>`)}
+      if(p.t==='plate'){const h=J[p.at||'nh'],a=h[0]+(p.ox||0),b=h[1]+(p.oy||0);o.push(fgInk(C(a,b,9.400,'#2B2F36'),1.4)+`<circle cx="${f(a)}" cy="${f(b)}" r="7.500" fill="none" stroke="${AC}" stroke-width="1.100"/><circle cx="${f(a)}" cy="${f(b)}" r="5" fill="none" stroke="#4A4F59" stroke-width="1"/>`+fgInk(C(a,b,2,'#C9CCD2'),1))}
+      if(p.t==='roll'){const h=p.x!=null?[x,F-5.5]:[J[p.at||'nk'][0],J[p.at||'nk'][1]+(p.oy||0)];o.push(fgInk(C(h[0],h[1],5.400,'#33373F'),1.3)+`<circle cx="${f(h[0])}" cy="${f(h[1])}" r="3.400" fill="none" stroke="${AC}" stroke-width="1"/>`+C(h[0],h[1],1.700,fgINK))}
+      if(p.t==='band'){const a=J[p.a],b=p.b?J[p.b]:[x,a[1]],l=(w,c)=>`<path stroke="${c}" stroke-width="${w}" stroke-linecap="round" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`;o.push(l(3.200,fgINK)+l(1.900,AC))}
+    }}return o.join('')}
+const dmN=n=>n.toFixed(2);
 function dmWho(k){let h=0;for(const c of String(k||''))h=(h*31+c.charCodeAt(0))%97;return h%2?'b':'a'}
 function dmSVG(M,t,who){const J=dmPose(M,t),P=J._P,o=dmFade(M,t),fx=[J.na[0],J.fa[0]],low=Math.max(...Object.values(J).map(q=>q[1])),up=Math.max(0,DM.FL-3-low),x0=Math.min(...Object.values(J).filter(q=>q[1]>low-14).map(q=>q[0])),x1=Math.max(...Object.values(J).filter(q=>q[1]>low-14).map(q=>q[0]));
-  const sh=M.top||(P.ay||0)>4?'':`<ellipse cx="${dmN((x0+x1)/2+2)}" cy="${DM.FL+1.5}" rx="${dmN(Math.max(7,(x1-x0)/2+8)*(1-Math.min(.45,up/60)))}" ry="2.4" class="dmshade" style="opacity:${dmN((1-Math.min(.7,up/32))*o)}"/>`;
-  let gr='';if(M.go){const g=dmGo(M)*(M.go===1?1:M.go),off=(((-t*g)%44)+44)%44;for(let x=-198;x<420;x+=44)gr+=`<rect x="${dmN(x+off)}" y="${DM.FL+4}" width="16" height="1.6" rx=".8" class="dmtick"/>`}
-  const body=`${dmProps(M,J,false)}${gr}${sh}<g class="dmfig"${o<1?` style="opacity:${dmN(o)}"`:''}>${dmFig(J,M.v,who)}</g>${dmProps(M,J,true)}`;
-  return `${M.top?'':`<line x1="-200" y1="${DM.FL+0.5}" x2="400" y2="${DM.FL+0.5}" class="dmfl"/>`}${M.flip?`<g transform="translate(${2*DM.CX} 0) scale(-1 1)">${body}</g>`:body}`}
+  const sh=M.top||(P.ay||0)>4?'':`<ellipse cx="${dmN((x0+x1)/2+2)}" cy="${DM.FL+1.4}" rx="${dmN(Math.max(7,(x1-x0)/2+8)*(1-Math.min(.45,up/60)))}" ry="1.900" fill="${fgINK}" opacity="${dmN(.16*(1-Math.min(.7,up/32))*o)}"/>`;
+  let gr='';if(M.go){const g=dmGo(M)*(M.go===1?1:M.go),off=(((-t*g)%44)+44)%44;for(let x=-198;x<420;x+=44)gr+=`<rect x="${dmN(x+off)}" y="${DM.FL+4}" width="16" height="1.6" rx=".8" fill="#8A8F99"/>`}
+  const body=`${dmProps(M,J,false)}${gr}${sh}<g class="dmfig"${o<1?` style="opacity:${dmN(o)}"`:''}>${`<g transform="translate(${DM.CX} ${DM.FL}) scale(${fgGZ}) translate(${-DM.CX} ${-DM.FL})">${dmFig(M,J,who)}</g>`}</g>${dmProps(M,J,true)}`;
+  return `${M.top?'':`<line x1="-200" y1="${DM.FL+0.5}" x2="400" y2="${DM.FL+0.5}" stroke="${fgINK}" stroke-width="1.2"/>`}${M.flip?`<g transform="translate(${2*DM.CX} 0) scale(-1 1)">${body}</g>`:body}`}
 /* swap near and far limbs, so a cycle can be written for one side and mirrored */
 const dmSw=k=>{const o={};for(const [a,b] of [['na','fa'],['nk','fk'],['nf','ff'],['nu','fu'],['ne','fe'],['la','ra'],['lk','rk'],['lu','ru'],['le','re'],['lh','rh'],['lkb','rkb']]){if(a in k)o[b]=k[a];if(b in k)o[a]=k[b]}
   for(const x in k)if(!(x in o)&&!['na','fa','nk','fk','nf','ff','nu','fu','ne','fe','la','ra','lk','rk','lu','ru','le','re','lh','rh','lkb','rkb'].includes(x))o[x]=k[x];return o};
@@ -11808,7 +11912,7 @@ function dmTick(now){DMRAF=0;const els=document.querySelectorAll('.dmstage');if(
     if(svg.dataset.vb!==el.dataset.k){svg.setAttribute('viewBox',dmBox(M));svg.dataset.vb=el.dataset.k}svg.innerHTML=dmSVG(M,st.t,dmWho(el.dataset.x||el.dataset.k))});DMRAF=requestAnimationFrame(dmTick)}
 function dmStart(){if(!DMRAF)DMRAF=requestAnimationFrame(dmTick)}
 /* frame each movement to its own height range, so standing drills aren't lost in empty space */
-function dmBox(M){if(M._vb)return M._vb;let top=1e9;for(let i=0;i<24;i++){const J=dmPose(M,i/24);for(const k in J)top=Math.min(top,J[k][1]-(k==='hd'?8:5))}
+function dmBox(M){if(M._vb)return M._vb;let top=1e9;for(let i=0;i<24;i++){const J=dmPose(M,i/24);for(const k in J)top=Math.min(top,J[k][1]-(k==='hd'?17:7))}
   top=Math.min(DM.FL-60,Math.floor(top-6));const h=DM.FL+8-top,w=Math.max(200,h*1.6);return M._vb=`${(100-w/2).toFixed(0)} ${top} ${w.toFixed(0)} ${h}`}
 /* ================= exercise library: how-to steps and a demo video for every exercise ================= */
 /* each entry: v = YouTube video id, s = steps, k = the one thing to get right */
@@ -11840,7 +11944,7 @@ const EXL={
   bounds:{v:'xjC8fC3fHcM',s:['From a jog, push off one leg and drive the other knee forward and up.','Stay in the air briefly, then land on the front leg and push straight off again.','Alternate legs, covering ground with each stride.'],k:'Land under your hips with a stiff ankle and spend as little time on the ground as you can.'},
   boxjump:{v:'NvNrsZqrvaY',s:['Stand close to a low, stable box, feet hip-width.','Swing your arms back, dip, then jump onto the box.','Land softly with both feet, stand up fully, then step down.'],k:'Step down rather than jump down; pick a height you land on quietly.'},
   broadjump:{v:'z1IDJMMg024',s:['Feet hip-width. Swing your arms back as you dip into a quarter squat.','Swing the arms forward and jump as far forward as you can.','Land on both feet with soft knees and hips, and hold the landing.'],k:'Stick each landing for a second before the next rep.'},
-  bulgarian:{v:'-IpkZv8tZYM',s:['Back foot laces-down on a bench, front foot far enough forward that the shin can stay fairly upright.','Lower your back knee towards the floor, keeping most weight on the front foot.','Push through the front foot to stand back up.'],k:'Front knee tracks over the toes; don’t let it fall inwards.'},
+  bulgarian:{v:'-IpkZv8tZYM',s:['Back foot laces-down on a box or bench, front foot far enough forward that the shin can stay fairly upright.','Lower your back knee towards the floor, keeping most weight on the front foot.','Push through the front foot to stand back up.'],k:'Front knee tracks over the toes; don’t let it fall inwards.'},
   calfstretch:{v:'xDhzGbQ6dmM',s:['Hands on a wall, one foot back, heel down, back knee straight.','Lean in until you feel a stretch in the upper calf. Hold.','Now bend the back knee slightly, keeping the heel down, to stretch lower into the soleus. Hold.'],k:'Back foot points straight forward and the heel stays on the floor.'},
   catcow:{v:'5KYLaU6Lg2E',s:['On hands and knees.','Breathe out and round your back up towards the ceiling, tucking your chin.','Breathe in and let your belly drop and your chest lift.'],k:'Move one section of the spine at a time; slow is the point.'},
   chintuck:{v:'gIBoxQ6AlS0',s:['Sit or stand tall, eyes level.','Glide your head straight back, making a double chin.','Hold for a few seconds, then relax.'],k:'Move straight back, not down; your eyes stay level.'},
@@ -12112,7 +12216,7 @@ const EXT={
  bounds:["No kit", "Glutes and calves", "Push off hard from one leg", "Drive the knee through the air", "Land under you and go again"],
  boxjump:["Box", "Thighs and calves", "Dip and swing your arms back", "Jump up onto the box", "Land soft, stand, step down"],
  broadjump:["No kit", "Glutes and thighs", "Dip and swing your arms back", "Jump as far as you can", "Land soft and hold still"],
- bulgarian:["Bench", "Thighs and glutes", "Back foot up on the bench", "Lower the back knee", "Push up through the front foot"],
+ bulgarian:["Box or bench", "Thighs and glutes", "Back foot up on the box", "Lower the back knee", "Push up through the front foot"],
  calfstretch:["Wall", "Calves", "One foot back, heel down", "Lean in until you feel it", "Bend the back knee to go lower"],
  catcow:["No kit", "Back", "Round your back to the ceiling", "Come through flat", "Drop your belly, lift your chest"],
  chintuck:["No kit", "Neck", "Look straight ahead", "Glide your head straight back", "Hold, then relax"],
@@ -12241,15 +12345,21 @@ Object.assign(DMOT,{
  m_thorext:{v:'s',per:3.4,props:[{t:'box',x:-30,w:36,h:22},{t:'wall',x:-34,h:44}],K:[{na:88,nk:88,fa:88,fk:88,nu:128,ne:128,fu:128,fe:128,ax:'hp',dx:-14,T:4},{na:88,nk:88,fa:88,fk:88,nu:140,ne:128,fu:140,fe:128,ax:'hp',dx:-14,T:-20,cv:4,hn:-14,d:1},{na:88,nk:88,fa:88,fk:88,nu:140,ne:128,fu:140,fe:128,ax:'hp',dx:-14,T:-20,cv:4,hn:-14,d:.4}]},
  m_wrist:{v:'s',per:4,_vb:'60 8 104 70',K:[{...DST,nu:88,ne:0,fu:60,fe:30},{...DST,nu:88,ne:0,fu:74,fe:18,d:1},{...DST,nu:88,ne:0,fu:74,fe:18,d:.8}]}
 });
+/* settings for the drawn athletes: benches, chairs, palms on a box, loose fists for running and jumping, and equipment heights */
+for(const k of ['hipthrust','slthrust','bench','inclinepush'])DMOT[k].bench=1;DMOT.inclinepush.palms=1;DMOT.m_thorext.chair=1;
+for(const k in DMOT){const M=DMOT[k];if(M.soft||M.v!=='f'&&M.K.some(q=>q.air>0)||/^(pogo|slpogo|climber|nordic|quickfeet|kneehug)$/.test(k))M.fist=!/^(climber|nordic|kneehug)$/.test(k)&&!/plyopush|bear/.test(k)&&!(M.props||[]).some(p=>p.t==='ball')}
+for(const k of ['backsquat','goodmorning'])DMOT[k].props=[{t:'plate',at:'sh',ox:-6,oy:1}];DMOT.frontsquat.props=[{t:'plate',at:'nh',ox:0,oy:4}];
+DMOT.boxsquat.props=[{t:'box',x:-44,w:31,h:24}];DMOT.slbox.props=[{t:'box',x:-42,w:30,h:24}];DMOT.m_calf.K[0].dx=-4;
 /* the three moments worth a picture: the first position, the one furthest from it, and halfway back (or the landing) */
-function dmMoments(M){if(M._mo)return M._mo;if(M.soft)return M._mo=[0,.25,.5];const J0=dmPose(M,0),D=t=>{const J=dmPose(M,t);let a=0;for(const k in J)a+=Math.hypot(J[k][0]-J0[k][0],J[k][1]-J0[k][1]);return a},K=dmKeys(M);
+function dmMoments(M){if(M._mo)return M._mo;const L=dmMoments0(M).map(t=>{let q=t;for(let i=0;i<60&&dmFade(M,q)<.98;i++)q=(q-.01+1)%1;return q});return M._mo=L}
+function dmMoments0(M){if(M.soft)return [0,.25,.5];const J0=dmPose(M,0),D=t=>{const J=dmPose(M,t);let a=0;for(const k in J)a+=Math.hypot(J[k][0]-J0[k][0],J[k][1]-J0[k][1]);return a},K=dmKeys(M);
   const T=K.map(k=>k.t/K.T),air=Math.max(...K.map(k=>k.P.air||0));let m=0,b=-1;T.forEach((t,i)=>{const v=air>3?(K[i].P.air||0):D(t);if(v>b+.5){b=v;m=t}});
-  if(air>3){const i0=T.indexOf(m),land=T.slice(i0+1).find((t,j)=>!(K[i0+1+j].P.air>0)&&K[i0+1+j].d>=.1&&(j>0||!K[i0+2+j]));return M._mo=[m<.12&&K.length<5?.82:Math.max(0,m-.22),m,land==null?(m+.4)%1:land]}
-  const hold=T.filter(t=>t>m&&D(t)>b-1).pop()??m;return M._mo=[0,m,hold+(1-hold)*.55]}
+  if(air>3){const i0=T.indexOf(m),land=T.slice(i0+1).find((t,j)=>!(K[i0+1+j].P.air>0)&&K[i0+1+j].d>=.1&&(j>0||!K[i0+2+j]));return [m<.12&&K.length<5?.82:Math.max(0,m-.22),m,land==null?(m+.4)%1:land]}
+  const hold=T.filter(t=>t>m&&D(t)>b-1).pop()??m;return [0,m,hold+(1-hold)*.55]}
 /* one still picture, cropped to the body and any kit */
 function dmStill(k,t,who,sq){const M=DMOT[k];if(!M)return '';if(M._vb&&/^m_(neck|wrist|chin|open)/.test(k))return `<svg viewBox="${M._vb}" aria-hidden="true">${dmSVG(M,t,who)}</svg>`;
   const J=dmPose(M,t),X=Object.values(J).map(q=>q[0]),Y=Object.values(J).map(q=>q[1]);for(const q of M.props||[])if(q.t==='box'){X.push(DM.CX+q.x+6,DM.CX+q.x+q.w-6)}else if(q.t==='wall')X.push(DM.CX+q.x);
-  const x0=Math.min(...X)-13,x1=Math.max(...X)+13,r=sq||1.08,y0=Math.min(...Y)-13,H=Math.max((x1-x0)/r,126-y0,88),W=H*r;return `<svg viewBox="${dmN((x0+x1)/2-W/2)} ${dmN(126-H)} ${dmN(W)} ${dmN(H)}" aria-hidden="true">${dmSVG(M,t,who)}</svg>`}
+  const x0=Math.min(...X)-13,x1=Math.max(...X)+13,r=sq||1.08,y0=Math.min(...Y)-(who==='b'?19:13)-((M.props||[]).some(q=>q.t==='ball')?6:0),H=Math.max((x1-x0)/r,126-y0,88),W=H*r;return `<svg viewBox="${dmN((x0+x1)/2-W/2)} ${dmN(126-H)} ${dmN(W)} ${dmN(H)}" aria-hidden="true">${dmSVG(M,t,who)}</svg>`}
 /* exercises whose name offers a choice: the kit line covers each option */
 const EXKIT_OR={'Back squat or goblet squat':'Barbell or dumbbell','Back squat or trap-bar deadlift':'Barbell or trap bar','Back squat (or trap-bar deadlift)':'Barbell or trap bar',
  'Bench press or push-up':'Bench and weights, or no kit','Bench press or dumbbell press':'Bench with a barbell or dumbbells','One-arm dumbbell row or lat pulldown':'Dumbbell and bench, or cable machine',
