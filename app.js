@@ -7084,7 +7084,7 @@ function newsList(){const t=today(),off=onBreakNow(),N=[],add=(id,l,act)=>N.push
   const b=runBreakthrough();if(b)own('best',b.e.rid+b.e.d,`${tr('New')} ${esc(tr((PB_DIST.find(x=>x[0]===b.e.d)||[0,''])[1]))} ${tr('best')}: ${fmtClock(b.e.sec)}`);
   const K=stkNewList();if(K.length&&!off&&S.profile?.popStk!==false)add('stk:'+K.slice().sort().join(),K.length===1?`${tr('New sticker')}: ${esc(tr(stkDef(K[0])[2]))}`:`${K.length} ${tr('new stickers')}`,'data-act="stkNewOpen"');
   if(NEWS.ask())own('ask',mondayOf(t),tr('You’ve missed a few sessions'));
-  if(NEWS.pace())own('pace',t,tr(isTarmo()?'Your fitness test result':'Your new paces'));
+  if(NEWS.pace())own('pace',t,tr(ftpTodayHTML()?'Your fitness test result':'A suggested change to your FTP'));
   if(NEWS.rem())own('rem',t,tr('A reminder for you'));
   if(yearCardTodayHTML()){const md=t.slice(5),y=md<='01-07'?String(+t.slice(0,4)-1):t.slice(0,4);add('year:'+y,`${tr('Your')} ${y} ${tr(isTarmo()?'in rides':'in running')}`,`data-act="shareYear" data-y="${y}"`)}
   return N}
@@ -8818,7 +8818,7 @@ function paceCheckHTML_P(w,compact){
     ${c.rec?`<p class="small mut">Suggested: ${c.rec>0?'Faster':'Slower'} ${Math.abs(c.rec)}%.</p>`:''}</div>`;
 }
 /* the weekly pace check, on Today only when it suggests a change and this week hasn't been reviewed (it also lives in Amend week) */
-function paceTodayHTML(){if(typeof ftpTodayHTML==='function')return ftpTodayHTML();return '';/* turned off 29 Dec 2026: the weekly pace review replaces it */if(S.readonly||!hasPlan()||planMeta().sport==='ride')return '';const w=currentWeek();if(!w||w>planLen()||(S.profile?.paceChecks||{})[w])return '';
+function paceTodayHTML(){return ftpTodayHTML()||prvPowerHTML();/* turned off 29 Dec 2026: the weekly pace review replaces it */if(S.readonly||!hasPlan()||planMeta().sport==='ride')return '';const w=currentWeek();if(!w||w>planLen()||(S.profile?.paceChecks||{})[w])return '';
   let c;try{c=paceCheck()}catch(e){return ''}if(!c||!c.n||!c.rec)return '';const up=c.rec>0,a=Math.abs(c.rec);
   return `<div class="panel stack pctoday"><p class="pch">${tr(up?'Your paces look about':'Your paces look about')} ${a}% ${tr(up?'too slow':'too quick')}</p>${(up?c.up:c.down)[0]?`<p class="small mut" style="margin:0">${esc((up?c.up:c.down)[0])}</p>`:''}
    <div class="row" style="gap:8px"><button class="btn primary sm" data-act="paceShift" data-f="${up?-a:a}" data-w="${w}">${tr(up?'Faster':'Slower')} ${a}%</button><button class="btn sm" data-act="paceShift" data-f="0" data-w="${w}">${tr('Keep')}</button></div></div>`}
@@ -15906,6 +15906,7 @@ const ACT={
   pvOff:el=>{if(!S.bp)return;S.bp.recOffPick=el.dataset.v;ACT.bpPreview()},
   pvPair:()=>{if(!S.bp)return;S.bp.gymPlace='same';const f=$('#bpFields');if(f)f.innerHTML=builderFields();ACT.bpPreview();toast(tr('Strength now goes on a run day, so you have a rest day'))},
   ageDob:()=>ageDobSave().catch(e=>toast(errMsg(e),true)),
+  prvNo:()=>prvPowerDo(false),prvYes:()=>prvPowerDo(true),
   bpPreview:()=>{const er=$('#bpErr')||$('#setupErr');const {cfg,errs}=readBuilder();if(errs.length){er.textContent=errs.join(' ');er.hidden=false;return}er.hidden=true;S.bpPreview=previewHTML(buildPlan(cfg),cfg);const pv=$('#bpPrev');pv.innerHTML=S.bpPreview;const hd=document.querySelector('header.top'),off=(hd?hd.getBoundingClientRect().height:0)+14;requestAnimationFrame(()=>scrollTo({top:Math.max(0,scrollY+pv.getBoundingClientRect().top-off),behavior:'smooth'}))},
   copy:async el=>{const txt=$('#'+el.dataset.src).textContent;try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#'+el.dataset.src));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Text selected. Copy it from your phone’s menu.')}},
   pick:el=>{const g=el.closest('.pick');const v=+el.dataset.v;$$('button',g).forEach(b=>{const bv=+b.dataset.v;b.setAttribute('aria-checked',bv===v);if(g.classList.contains('stars'))b.classList.toggle('on',bv<=v)});
@@ -18120,6 +18121,19 @@ async function adjustWeek(w,dir){
   try{await save(weekRef(w),C);try{await S.refs.edits.doc(rid()).set({sessionId:'week-'+w,week:w,at:C.updatedAt,summary:`Made week ${w} ${dir} (${n} rides)`})}catch(e){}toast(`${tr('Week')} ${w} ${tr('made')} ${tr(dir)}`)}catch(e){toast(errMsg(e),true)}
 }
 function paceCheckHTML(w,compact){return planMeta().sport==='ride'?'':paceCheckHTML_P(w,compact)}
+/* ================= FTP review =================
+   The cycling version of Passo's pace review, for riders with a power meter and an FTP. At most once a week. It needs 3 hard rides from the last 4 weeks that agree (3 out of 3, or three quarters of more),
+   judged on the power of their intervals (rideOff). Sprints, hot days, cut-short rides and rides with pain don't count. Under 3% is normal day-to-day change; never more than 5% at once.
+   It never suggests a higher FTP with pain or illness, just after an injury, or for under-18s, and never a lower one when a 20-minute best says otherwise. Nothing changes without a yes */
+const PRVT={min:3,max:5,days:28,need:3,agree:.75,hot:28};
+function prvPower(){if(S.readonly||!hasPlan()||planMeta().sport!=='ride'||medStop()||under18()||typeof planReview==='function'&&planReview())return null;const R=rider();if(!R.pm||!R.ftp)return null;const t=today(),pr=planMeta().prv||{};if(pr.at&&diffDays(pr.at,t)<7)return null;
+  const E=S.reviews.filter(r=>r.type==='ride'&&r.sessionId&&r.date<=t&&r.date>=addDays(t,-PRVT.days)&&r.date>(pr.last||'')).map(r=>{const s=sessionById(r.sessionId);if(!s||r.wx&&r.wx.t>=PRVT.hot||['sprints','anaerobic'].includes(s.kind)||r.completion!=='done'||!rideFair(r,s))return null;return {r,v:rideOff(r,s)}}).filter(Boolean).sort((a,b)=>b.r.date.localeCompare(a.r.date));if(E.length<PRVT.need)return null;
+  const d=v=>v>=PRVT.min?1:v<=-PRVT.min?-1:0;for(const g of[1,-1]){const U=E.filter(x=>d(x.v)===g);if(U.length<PRVT.need||U.length/E.length<PRVT.agree)continue;if(g>0&&lateHurt())return null;
+    const pct=Math.min(PRVT.max,Math.floor(median(U.map(x=>Math.abs(x.v))))),ftp=Math.round(R.ftp*(1+g*pct/100)),B=Math.max(0,...S.reviews.filter(r=>r.type==='ride'&&r.date>=addDays(t,-42)&&r.bestW&&r.bestW[1200]).map(r=>ftpFromBest(r.bestW[1200])));if(g<0&&B>ftp*1.03)return null;
+    return {dir:g,pct,U,ftp,was:R.ftp,last:E[0].r.date}}return null}
+function prvPowerHTML(){const R=prvPower();if(!R)return '';const z=(k,f)=>TZ[k].p.map(q=>Math.round(f*q/100)).join(' to ')+' W';
+  return UI.card(tr(R.dir>0?'Your FTP could be higher':'Your FTP could be lower'),`<p>${tr('Based on')} ${R.U.length} ${tr('hard rides')}. ${tr(R.dir>0?`Your power was about ${R.pct}% higher than planned.`:`Your power was about ${R.pct}% lower than planned.`)}</p><dl class="upd">${[['FTP',R.was+' W',R.ftp+' W'],['Endurance',z('E',R.was),z('E',R.ftp)],['Threshold',z('TH',R.was),z('TH',R.ftp)]].map(([l,a,b])=>`<div><dt>${tr(l)}</dt><dd>${chg(a,b)}</dd></div>`).join('')}</dl><p class="m">${tr('Only rides still to come change, and only if you say yes.')}</p><button type="button" class="btn primary block" data-act="prvYes">${tr('Use the new FTP')}</button><button type="button" class="btn block" data-act="prvNo">${tr('Keep my FTP')}</button>`)}
+async function prvPowerDo(yes){const R=prvPower();if(!R)return;const P=clone(S.profile);if(yes)P.ride=Object.assign({},P.ride,{ftp:R.ftp});P.plan=Object.assign({},P.plan,{prv:{at:today(),last:R.last}});try{await save(S.refs.profile,P);S.profile=P;MEMO_GEN++;toast(yes?`${tr('FTP updated to')} ${R.ftp} W`:tr('FTP kept as it is'))}catch(e){return toast(errMsg(e),true)}if(S.sheetKind==='news')closeSheet();render()}
 /* FTP check on Today: when your best 20 minutes of power in the last six weeks, × 0.95, is over 3% above your set FTP (Allen and Coggan's 20-minute estimate) */
 function ftpTodayHTML(){if(S.readonly)return '';const R=rider();if(!R.pm||!R.ftp)return '';
   const from=addDays(today(),-42),best=S.reviews.filter(r=>r.type==='ride'&&r.date>=from&&r.bestW&&r.bestW[1200]).sort((a,b)=>b.bestW[1200]-a.bestW[1200])[0];if(!best)return '';
