@@ -11705,7 +11705,7 @@ function fgLegF(h,k,a,t,K,sd){const lw=K.bun?.83:.9,lift=Math.max(0,Math.min(1,(
   const boot=fgInk(B('#31353D',['M',[-3.1,-1.6],'C',[-1.200,-2.300],[1.300,-2.300],[3,-1.500],'C',[4.800,.2],[5.700,2],[5.500,4],'L',[-3.900,4],'C',[-4.200,2],[-3.900,0],[-3.100,-1.600],'Z'])+B('#FFFFFF',['M',[-4.100,3.300],'C',[-1,3.900],[2.600,3.900],[5.600,3.200],'C',[6.100,4],[5.900,5],[5.100,5.100],'L',[-3.600,5.100],'C',[-4.500,5],[-4.600,4],[-4.100,3.300],'Z']),1.3)+B('#FFFFFF',['M',[-1.300,-1.900],'L',[1.500,-1.900],'L',[2,1],'C',[1.300,1.700],[-.4,1.700],[-1.200,1],'Z'])+fgLn(L([[-1.100,-.5],[1.700,-.6]]),'#9EA3AC',.5)+fgLn(L([[-1,.5],[1.900,.4]]),'#9EA3AC',.5);
   let o=fgInk(fgSBody(C,0,1,b)+fgSBody(S,.24,1,b))+fgSPatch(S,.34,.98,sd>0?.35:-1,sd>0?1:-.35,sh,.5,1)+fgSPatch(C,.02,.85,sd>0?.3:-1,sd>0?1:-.3,sh,.5,1)+fgSl(C,[[-.09,-.7*sd],[-.02,-.62*sd],[.04,-.3*sd]],dk,.55,.55)+fgSl(C,[[-.09,.62*sd],[-.01,.55*sd],[.05,.22*sd]],dk,.55,.55)+fgSl(C,[[.2,-.5*sd],[.36,-.58*sd],[.5,-.35*sd]],dk,.5,.45)+fgSl(S,[[.55,-.5*sd],[.72,-.55*sd],[.85,-.3*sd]],dk,.5,.4);
   const sk=C.L<15?null:fgSeg(k,a,m(fgCAF).map(q=>[q[0],q[1]+.3,q[2]+.3]));if(sk)o+=fgInk(fgSBody(sk,.74,1.02,'#FFFFFF'),1.3)+fgSPatch(sk,.74,1,sd>0?.2:-1,sd>0?1:-.2,'#D4D6DA',1);
-  if(C.L>=15)o+=boot;
+  if(C.L>=15)o+=boot;else if(C.L>5)o=boot+fgInk(fgSBody(fgSeg(k,a,m(fgCAF).map(q=>[q[0],q[1]+.3,q[2]+.3])),.62,1.04,'#FFFFFF'),1.3)+o;
   const Q=fgSeg(h,k,fgSided([[0,4.600,3.600],[.2,6,4.700],[.5,6.600,5],[1,6.600,5]],sd,K.bun?.93:1)),cut=.47,q=(p,w,x)=>fgCrease(p.map(([y,e])=>fgS2P(Q,y,e*sd)),w,'#0D0E10',x)+fgCrease(p.map(([y,e])=>fgS2P(Q,y+.018,e*sd)),w*.45,'#626A77',x*.85);
   return {leg:o,sh:`<path fill="#26292F" d="M${[[-.14,-.8],[.05,-1],[.25,-1],[cut-.01,-1],[cut+.03,-.3],[cut+.03,.3],[cut-.01,1],[.25,1],[.05,1],[-.14,.8]].map(([x,e])=>fgS2(Q,x,e)).join('L')}Z"/>`,
     det:q([[.04,.95],[.11,.5],[.15,0]],.5,.9)+q([[.13,.97],[.21,.6],[.26,.25]],.42,.8)+q([[.46,-.2],[.35,-.12],[.24,-.3]],.45,.8)+q([[.45,.5],[.36,.5],[.28,.62]],.4,.7)+fgSl(Q,[[cut-.035,-.99],[cut,-.3],[cut,.3],[cut-.035,.99]],fgGA().a,1.1)}}
@@ -12399,7 +12399,12 @@ DMOT.boxsquat.props=[{t:'box',x:-44,w:31,h:24}];DMOT.slbox.props=[{t:'box',x:-42
  for(const k of ['shuffle','lathop','slathop','carioca'])set(k,B);for(const k of ['lateralwalk','cossack','curtsy'])set(k,C);
  const L={...B,lu:22,le:-142,afl:.8,ru:20,re:-60,afr:.5},R={...B,ru:22,re:-142,afr:.8,lu:20,le:-60,afl:.5};set('latskip',(q,i)=>i===1?L:i===3?R:B);
  set('skater',q=>(q.dx||0)<-20?{lu:30,le:-22,afl:.62,ru:22,re:-112,afr:.95}:(q.dx||0)>20?{ru:30,re:-22,afr:.62,lu:22,le:-112,afl:.95}:B);
- for(const k of ['shuffle','lathop','slathop','carioca','latskip','skater'])DMOT[k].fist=1}
+ for(const k of ['shuffle','lathop','slathop','carioca','latskip','skater'])DMOT[k].fist=1
+ /* the free leg bends away from us, not across the body */
+ DMOT.slathop.K.forEach(q=>Object.assign(q,{ra:9,rh:12,rkb:72,rk:3}));DMOT.skater.K.forEach(q=>{if(q.rkb===85)q.rkb=64;if(q.lkb===85)q.lkb=64});
+ /* curtsy: one foot stays flat, the other steps back and across, both knees bend */
+ {const A={lu:34,le:-121,ru:34,re:-121,afl:1,afr:1},S={la:5,ra:5,lk:0,rk:0,lh:0,rh:0,lkb:0,rkb:0},L={la:-44,lh:22,lkb:72,lk:-18,ra:20,rh:54,rkb:60,rk:30,T:-3},R={ra:-44,rh:22,rkb:72,rk:-18,la:20,lh:54,lkb:60,lk:30,T:3};
+  DMOT.curtsy={v:'f',per:4,base:A,K:[{...S,ax:'na'},{...L,ax:'na'},{...L,ax:'na',d:.35},{...S,ax:'na'},{...S,ax:'fa',d:.05},{...R,ax:'fa'},{...R,ax:'fa',d:.35},{...S,ax:'fa'},{...S,ax:'na',d:.05}].map(q=>Object.assign({},A,q))}}}
 /* the three moments worth a picture: the first position, the one furthest from it, and halfway back (or the landing) */
 function dmMoments(M){if(M._mo)return M._mo;const L=dmMoments0(M).map(t=>{let q=t;for(let i=0;i<60&&dmFade(M,q)<.98;i++)q=(q-.01+1)%1;return q});return M._mo=L}
 /* how far off the ground at this moment */
